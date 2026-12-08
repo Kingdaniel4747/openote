@@ -154,8 +154,6 @@ x64-DEB/RPM mit Menüeintrag, macOS eine Universal-DMG. Windows behält Vorrang.
 Zuerst die Windows-App zuverlässig und angenehm benutzbar machen.
 Der Nutzer prüft Bedienung, Stiftgefühl und Scanner am echten Gerät.
 Neue Funktionen oder größere Umbauten nur nach konkreter Anforderung.
-Sechs kurze zentrale Projektdateien statt zusätzlicher Planungs-, Prüfbericht-
-oder PDF-Sammlungen.
 
 ## Öffentliche Positionierung
 
