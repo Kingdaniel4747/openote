@@ -32,6 +32,12 @@ jobs:
         shell: bash
         run: bash .github/scripts/validate-build-version.sh
 
+      # The Windows runner image no longer ships unzip, which flutter-action
+      # needs to extract the SDK (failed 11.12.2026: "unzip: command not found").
+      - name: Install unzip for the Flutter setup
+        shell: pwsh
+        run: choco install unzip --yes --no-progress
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
