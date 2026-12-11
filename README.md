@@ -348,6 +348,13 @@ prevent the shared release; the website deploys independently.
 
 </details>
 
+## Contributing
+
+Bug reports, ideas, device tests and pull requests are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md), ask questions in
+[Discussions](https://github.com/Kingdaniel4747/openote/discussions) or pick a
+[good first issue](https://github.com/Kingdaniel4747/openote/labels/good%20first%20issue).
+
 ## Project origins
 
 This is an independently maintained continuation of

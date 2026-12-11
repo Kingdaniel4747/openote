@@ -593,8 +593,13 @@ void main() {
       // `_producedCharacter` a raw code point could collide with a marker, so
       // the undo chord is pressed with the character Windows really sends.
       final ctl = await editing(tester);
+      // Human pauses: the field's undo history records on a 500 ms throttle,
+      // and pumpAndSettle does not advance an idle clock. Without them the
+      // starting text is never recorded, so there is nothing to undo to.
+      await tester.pump(const Duration(milliseconds: 600));
       await press(tester, LogicalKeyboardKey.keyB, character: 'b', ctrl: true);
       expect(ctl.text, '**hello** world');
+      await tester.pump(const Duration(milliseconds: 600));
       await press(tester, LogicalKeyboardKey.keyZ,
           character: '', ctrl: true);
       expect(app.activeEditor!.controller.text, 'hello world',

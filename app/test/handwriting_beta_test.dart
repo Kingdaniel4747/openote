@@ -1148,6 +1148,9 @@ void main() {
           p: [.5, .5])
     ]);
     app.select(null);
+    // Inserting handwriting switches to the move tool (25.11.2026); pick the
+    // lasso again, as a user would.
+    app.setTool(Tool.lasso);
     await t.pump();
     final mouse = await t.startGesture(canvas + const Offset(170, 210),
         kind: PointerDeviceKind.mouse);

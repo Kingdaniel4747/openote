@@ -111,23 +111,25 @@ void main() {
     // steps are still called. A dropped line here is a 7 MB regression that
     // nothing else would notice until someone measured an installer.
     test('both tools are present', () {
-      expect(File('${root.path}/tool/strip_web_assets.dart').existsSync(),
-          isTrue);
+      expect(
+          File('${root.path}/tool/strip_web_assets.dart').existsSync(), isTrue);
       expect(File('${root.path}/tool/shake_icons.dart').existsSync(), isTrue);
     });
 
     test('the Windows package build runs all three trimming steps', () {
-      final release = File('${root.parent.path}/.github/workflows/release.yml');
-      expect(release.existsSync(), isTrue, reason: 'expected ${release.path}');
-      final text = release.readAsStringSync();
+      final build =
+          File('${root.parent.path}/.github/workflows/build-windows.yml');
+      expect(build.existsSync(), isTrue, reason: 'expected ${build.path}');
+      final text = build.readAsStringSync();
       expect(text, contains('pdfrx:remove_wasm_modules'));
       expect(text, contains('tool/strip_web_assets.dart'));
       expect(text, contains('tool/shake_icons.dart'));
     });
 
     test('each trimming step runs exactly once per Windows package', () {
-      final text = File('${root.parent.path}/.github/workflows/release.yml')
-          .readAsStringSync();
+      final text =
+          File('${root.parent.path}/.github/workflows/build-windows.yml')
+              .readAsStringSync();
       expect('pdfrx:remove_wasm_modules'.allMatches(text).length, 1);
       expect('tool/strip_web_assets.dart'.allMatches(text).length, 1);
       expect('tool/shake_icons.dart'.allMatches(text).length, 1);

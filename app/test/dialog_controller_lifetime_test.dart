@@ -145,6 +145,16 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, 'Second');
       await t.testTextInput.receiveAction(TextInputAction.done);
+      // Creating a notebook shows a progress indicator while real file work
+      // runs. Fake async never lets that I/O finish, so yield to the real
+      // event loop between frames until the indicator is gone.
+      var turns = 0;
+      do {
+        await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 50));
+      } while (++turns < 200 &&
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty);
       await t.pumpAndSettle();
       await t.pump(const Duration(milliseconds: 800));
       await t.pumpAndSettle();

@@ -134,6 +134,9 @@ void main() {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      // Before the no-pending-timers check: a save settling after the test
+      // body re-arms the 400 ms workspace write.
+      addTearDown(app.cancelPendingSave);
       await tester.pumpWidget(MaterialApp(
         theme: onoteTheme(Brightness.light),
         home: AppShell(app: app),
@@ -246,6 +249,9 @@ void main() {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      // Before the no-pending-timers check: a save settling after the test
+      // body re-arms the 400 ms workspace write.
+      addTearDown(app.cancelPendingSave);
       await tester.pumpWidget(MaterialApp(
         theme: onoteTheme(Brightness.light),
         home: AppShell(app: app),

@@ -174,6 +174,11 @@ class _BlockViewState extends State<BlockView> {
   /// to avoid. Resizing did the same thing, for the same reason.
   bool _pressOnChrome = false;
 
+  /// A finger went down on a resize or rotate handle. Its swipe is the
+  /// handle's gesture and must not be handed to PageCanvas as a page pan.
+  bool _handleGrabbed = false;
+  void _grabHandle(DragDownDetails _) => _handleGrabbed = true;
+
   Block get b => widget.block;
   AppState get app => widget.app;
   bool get selected => app.selectedIds.contains(b.id);
@@ -306,9 +311,12 @@ class _BlockViewState extends State<BlockView> {
     // BlockView sees an onTap. Selection belongs to the container, so establish
     // it from the raw primary down event. The child's button/cell still receives
     // the same pointer and keeps its normal short-tap behaviour.
+    // Never while this block is being edited: selecting it again would end
+    // the edit under the click that was meant to place the caret.
     if (_fastHoldMovable &&
         !_locked &&
         !selected &&
+        !editing &&
         (e.buttons & kPrimaryButton) != 0) {
       final additive = HardwareKeyboard.instance.isShiftPressed ||
           HardwareKeyboard.instance.isControlPressed ||
@@ -338,6 +346,7 @@ class _BlockViewState extends State<BlockView> {
     // object.
     if (_fastTouchPointer == e.pointer &&
         !_holdMovesObject &&
+        !_handleGrabbed &&
         from != null &&
         (e.position - from).distance > kTouchSlop) {
       app.relinquishedTouchPointers.add(e.pointer);
@@ -373,6 +382,7 @@ class _BlockViewState extends State<BlockView> {
   void _pointerUp(PointerEvent e) {
     _selectBase = null;
     _textDragging = false;
+    _handleGrabbed = false;
     if (_fastTouchPointer == e.pointer) _fastTouchPointer = null;
     // _pressGlobal is left for _tap, which fires after the pointer is up.
   }
@@ -957,10 +967,12 @@ class _BlockViewState extends State<BlockView> {
               app.settleSelected();
               app.setDragging(false);
             },
-      onLongPressStart: _fastHoldMovable || editing || _locked
+      // A locked object still answers a held finger with its menu (Unlock,
+      // Duplicate …); it just cannot be moved by it.
+      onLongPressStart: _fastHoldMovable || editing
           ? null
           : (d) {
-              if (selected) {
+              if (selected || _locked) {
                 showBlockMenu(context, app, b, d.globalPosition);
                 return;
               }
@@ -1070,10 +1082,17 @@ class _BlockViewState extends State<BlockView> {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           supportedDevices: devices,
+                          onPanDown: _grabHandle,
                           onPanStart: _rotateStart,
                           onPanUpdate: _rotateUpdate,
-                          onPanEnd: (_) => _rotationPointerAngle = null,
-                          onPanCancel: () => _rotationPointerAngle = null,
+                          onPanEnd: (_) {
+                            _rotationPointerAngle = null;
+                            _handleGrabbed = false;
+                          },
+                          onPanCancel: () {
+                            _rotationPointerAngle = null;
+                            _handleGrabbed = false;
+                          },
                           child: SizedBox(
                             width: 30, height: 30,
                             child: Icon(Icons.rotate_right, size: 20,
@@ -1099,7 +1118,12 @@ class _BlockViewState extends State<BlockView> {
                         behavior: HitTestBehavior.opaque,
                         supportedDevices: devices,
                         onPanUpdate: _resize,
-                        onPanEnd: (_) => _resizeUndoPushed = false,
+                        onPanDown: _grabHandle,
+                        onPanEnd: (_) {
+                          _resizeUndoPushed = false;
+                          _handleGrabbed = false;
+                        },
+                        onPanCancel: () => _handleGrabbed = false,
                         child: Center(
                           child: Container(
                             width: 10,
@@ -1131,7 +1155,12 @@ class _BlockViewState extends State<BlockView> {
                           supportedDevices: devices,
                           onPanUpdate: (d) =>
                               _resizeBy(d, width: false, height: true),
-                          onPanEnd: (_) => _resizeUndoPushed = false,
+                          onPanDown: _grabHandle,
+                          onPanEnd: (_) {
+                            _resizeUndoPushed = false;
+                            _handleGrabbed = false;
+                          },
+                          onPanCancel: () => _handleGrabbed = false,
                           child: Center(
                             child: Container(
                               width: 28,
@@ -1154,7 +1183,12 @@ class _BlockViewState extends State<BlockView> {
                           supportedDevices: devices,
                           onPanUpdate: (d) =>
                               _resizeBy(d, width: true, height: true),
-                          onPanEnd: (_) => _resizeUndoPushed = false,
+                          onPanDown: _grabHandle,
+                          onPanEnd: (_) {
+                            _resizeUndoPushed = false;
+                            _handleGrabbed = false;
+                          },
+                          onPanCancel: () => _handleGrabbed = false,
                           child: Container(
                             width: 14,
                             height: 14,

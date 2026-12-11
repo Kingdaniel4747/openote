@@ -1,0 +1,44 @@
+name: Bug report / Fehler melden
+description: Report a reproducible problem with Openote.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use sample notes. Do not share private notebooks, school material, backups or passwords. Deutsch und Englisch sind willkommen."
+  - type: input
+    id: version
+    attributes:
+      label: Openote version
+      description: Shown in Settings → About.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android scanner
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and input
+      placeholder: "Galaxy Book 360, pen + touch"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or video
+      description: Optional. Please only show sample content.

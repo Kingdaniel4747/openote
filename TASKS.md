@@ -75,7 +75,8 @@ Nächster sinnvoller Schritt ist
 die Geräteprüfung unten; bestehende Funktionen nicht wieder ergänzen, nur weil
 alte Tests oder Kommentare sie erwähnen. Vor Änderungen den lokalen Diff lesen.
 
-Aktueller automatisierter Stand, keine grüne Gesamtsuite:
+Gesamtsuite am 11.12.2026 grün: `flutter test` in `app/` mit 2563 bestanden, 23
+übersprungen (lokal Flutter 3.50.1). Die Tabelle darunter ist historisch:
 
 | Bereich | Letzte Prüfung |
 |---|---|

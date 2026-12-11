@@ -392,7 +392,7 @@ void main() {
     });
 
     // Opening a notebook a friend emailed you must not tell the app that
-    test('a stray notebook inside the workspace is adopted where it lies',
+    test('a stray notebook inside the workspace is adopted, not copied',
         () async {
       if (!haveSqlite) {
         markTestSkipped('sqlite3.dll not built');
@@ -408,14 +408,18 @@ void main() {
       final stray = p.join(dir.path, 'Lectures.onote');
       File(made.file).copySync(stray);
 
-      final before = containers(dir);
       final result = await app.openNotebookFile(stray);
 
       expect(result.outcome, OpenNotebookOutcome.opened);
-      expect(repo.notebooks.last.file, stray,
-          reason: 'registered where it already is');
-      expect(containers(dir), before,
-          reason: 'no second container beside the one they double-clicked');
+      // Adopted in place: the flat file is MOVED into the notebook's own
+      // `.onotebook` folder (the current layout), never copied.
+      expect(repo.notebooks.last.file,
+          p.join(dir.path, 'Lectures.onotebook', 'Lectures.onote'),
+          reason: 'structured where it lies');
+      expect(File(stray).existsSync(), isFalse,
+          reason: 'moved, so no second copy stays beside it');
+      expect(containers(dir), 0,
+          reason: 'no loose container left in the workspace root');
     });
 
     test('double-clicking a deleted notebook restores it', () async {

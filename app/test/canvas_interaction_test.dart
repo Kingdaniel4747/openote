@@ -73,6 +73,16 @@ void main() {
     });
 
     Future<void> pump(WidgetTester t) async {
+      // Runs before the framework's no-pending-timers check, unlike the group
+      // tearDown: a save that settles after the test body re-arms the 400 ms
+      // workspace write.
+      addTearDown(app.cancelPendingSave);
+      // A PDF page that never renders keeps its 30 s load timeout armed after
+      // the widget is gone; unmount and let it (and gesture timers) expire.
+      addTearDown(() async {
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 31));
+      });
       await t.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SizedBox(
@@ -356,6 +366,11 @@ void main() {
       await pump(t);
       final finger = await t.startGesture(const Offset(400, 400),
           kind: PointerDeviceKind.touch);
+      // The canvas times touch moves with the wall clock, which fake async
+      // does not advance. Without a real gap, a fast machine measures 0 µs
+      // between down and move and no fling velocity exists.
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
       await finger.moveBy(const Offset(0, -80));
       await finger.up();
       final liftedAt = app.canvas.offset.dy;
