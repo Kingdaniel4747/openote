@@ -66,6 +66,10 @@ void main() {
           body: ListenableBuilder(
               listenable: app,
               builder: (_, __) => Column(children: [
+                    // With custom chrome the shell moves Settings and the
+                    // caption buttons into a separate title bar row.
+                    if (window != null)
+                      CommandBar(app: app, titlebarOnly: true),
                     if (ribbon) CommandBar(app: app),
                     Expanded(
                         child: RepaintBoundary(
@@ -184,13 +188,15 @@ void main() {
     app.eraserMode = EraserMode.stroke;
     app.setEraserSize(4);
     await t.pump();
+    // The size slider has five fixed steps (4, 12, 24, 48, 80 px); its value
+    // is the step index.
     final slider = t.widget<Slider>(find.byKey(const ValueKey('eraser-size')));
-    expect(slider.value, 4);
+    expect(slider.value, 0);
     await t.tapAt(at(t, const Offset(200, 280)),
         kind: PointerDeviceKind.stylus);
     await t.pump();
     expect(strokes(), hasLength(1));
-    slider.onChanged!(80);
+    slider.onChanged!(4);
     await t.pump();
     expect(repo.getSetting('eraserSize'), 80);
     await t.tapAt(at(t, const Offset(200, 280)),
@@ -340,7 +346,8 @@ void main() {
     app.tool = Tool.select;
     await mount(t);
     await draw(t);
-    expect(app.tool, Tool.pen);
+    // Writing started from Select is temporary and returns to Select on lift.
+    expect(app.tool, Tool.select);
     expect(strokes(), hasLength(1));
     expect(app.editingBlockId, null);
     app.cancelPendingSave();
@@ -384,9 +391,17 @@ void main() {
 
   testWidgets('window buttons stay right beside Settings on narrow ribbon',
       (t) async {
+    // Caption buttons only appear once the native runner reports custom chrome.
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(WindowsWindowController.channel,
+        (call) async => call.method == 'customChrome' ? true : null);
+    addTearDown(() => messenger.setMockMethodCallHandler(
+        WindowsWindowController.channel, null));
     final window = WindowsWindowController(enabled: true);
     addTearDown(window.dispose);
     await mount(t, ribbon: true, window: window, width: 700);
+    await t.pump(); // the frame learns about custom chrome asynchronously
     final settings = t.getRect(find.byTooltip('Settings…'));
     final minimize = t.getRect(find.byTooltip('Minimize'));
     final close = t.getRect(find.byTooltip('Close Openote'));

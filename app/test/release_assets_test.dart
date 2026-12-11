@@ -9,29 +9,38 @@ void main() {
       loadYaml(File('${root.path}/.github/workflows/$name').readAsStringSync())
           as Map;
 
-  test('master pushes create a versioned Windows and Android release', () {
+  test('a manual main release builds every platform with one version', () {
     final release = workflow('release.yml');
     final triggers = release['on'] as Map;
     final jobs = release['jobs'] as Map;
 
-    expect(triggers.keys, unorderedEquals(['push', 'workflow_dispatch']));
-    expect(triggers['push']['branches'], ['master']);
-    expect(triggers['push']['tags'], isNull);
-    expect(jobs.keys,
-        unorderedEquals(['version', 'windows', 'android', 'publish']));
-    expect(jobs['windows']['needs'], 'version');
+    // Pushes no longer publish: only a manual "Main release" does.
+    expect(triggers.keys, ['workflow_dispatch']);
+    expect(
+        jobs.keys,
+        unorderedEquals(
+            ['version', 'windows', 'macos', 'linux', 'android', 'publish']));
+    for (final platform in ['windows', 'macos', 'linux']) {
+      expect(jobs[platform]['needs'], 'version');
+      expect(jobs[platform]['uses'], './.github/workflows/build-$platform.yml');
+      expect(jobs[platform]['with']['version'],
+          r'${{ needs.version.outputs.value }}');
+    }
     expect(jobs['android']['needs'], 'version');
-    expect(jobs['windows']['runs-on'], 'windows-latest');
     expect(jobs['android']['runs-on'], 'ubuntu-latest');
     expect(jobs['publish']['needs'],
-        unorderedEquals(['version', 'windows', 'android']));
+        unorderedEquals(['version', 'windows', 'macos', 'linux', 'android']));
     expect(release['permissions']['contents'], 'write');
     expect(release['concurrency']['group'], 'openote-release');
     expect(release['concurrency']['cancel-in-progress'], false);
   });
 
   test('the Windows package has the injected app version and native core', () {
-    final steps = workflow('release.yml')['jobs']['windows']['steps'] as List;
+    final windows = workflow('build-windows.yml');
+    expect((windows['on'] as Map).keys,
+        unorderedEquals(['workflow_dispatch', 'workflow_call']));
+    final steps = windows['jobs']['windows']['steps'] as List;
+    expect(windows['jobs']['windows']['runs-on'], 'windows-latest');
     final build =
         steps.singleWhere((s) => s['name'] == 'Build the Windows app');
     expect(build['run'], contains('--build-name='));
@@ -86,7 +95,8 @@ void main() {
 
   test('the website deploys independently with Pages permissions', () {
     final pages = workflow('pages.yml');
-    expect(pages['on']['push']['branches'], ['master']);
+    // Started by hand ("Publish website"), independent of app releases.
+    expect((pages['on'] as Map).keys, ['workflow_dispatch']);
     final deploy = pages['jobs']['deploy'];
     expect(deploy['needs'], isNull);
     expect(deploy['permissions']['pages'], 'write');
@@ -116,10 +126,10 @@ void main() {
     expect(standardHeader, lessThan(writing.indexOf('#include <winrt/')));
   });
 
-  test('Windows and Linux targets remain, Apple target is removed', () {
+  test('Windows, Linux and macOS desktop targets are present', () {
     expect(File('windows/CMakeLists.txt').existsSync(), true);
     expect(File('linux/CMakeLists.txt').existsSync(), true);
-    expect(Directory('macos').existsSync(), false);
+    expect(Directory('macos/Runner').existsSync(), true);
     final metadata = loadYaml(File('.metadata').readAsStringSync());
     final platforms =
         (metadata['migration']['platforms'] as List).map((p) => p['platform']);

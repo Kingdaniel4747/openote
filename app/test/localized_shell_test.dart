@@ -143,9 +143,11 @@ void main() {
     });
     await t.pumpWidget(MaterialApp(home: SizedBox(width: 200, height: 200,
         child: HandwritingSpellLayer(app: app))));
-    await t.pump(const Duration(milliseconds: 1000));
+    // Recognition waits 350 ms after the last ink change (shortened from
+    // 1200 ms on 12.09.2026) so marks follow the pen quickly.
+    await t.pump(const Duration(milliseconds: 300));
     expect(jobs, 0);
-    await t.pump(const Duration(milliseconds: 250));
+    await t.pump(const Duration(milliseconds: 100));
     await t.pump();
     expect(jobs, 1);
     final painter = t.widget<CustomPaint>(find.descendant(

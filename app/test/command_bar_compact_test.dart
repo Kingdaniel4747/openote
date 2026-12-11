@@ -85,7 +85,7 @@ void main() {
     expect(find.text('Show browser shortcut'), findsNothing);
     expect(find.text('Change Anki app'), findsNothing);
     expect(find.text('Integrations'), findsNothing);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
   });
 
@@ -97,7 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LearningAccessPanel), findsNothing);
     expect(find.text('AI learning access'), findsNothing);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('AI: off'));
     await tester.pumpAndSettle();
@@ -175,9 +175,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.descendant(
-            of: find.byType(AlertDialog), matching: find.text('Settings')),
+            of: find.byType(Dialog), matching: find.text('Settings')),
         findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
   });
   testWidgets(
