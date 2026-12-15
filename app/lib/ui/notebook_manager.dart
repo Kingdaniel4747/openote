@@ -5,6 +5,8 @@ import 'package:file_selector/file_selector.dart';
 import '../l10n/app_strings.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/platform_open.dart';
+import '../editor/video_block_view.dart' show formatBytes;
 import '../export/import_job.dart';
 import '../export/md_import.dart';
 import '../export/onenote_import.dart';
@@ -225,6 +227,7 @@ class _NotebookManagerState extends State<_NotebookManager> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   final _counts = <String, ({int sections, int pages})>{};
+  final _storage = <String, ({int total, int media})>{};
   bool _countsLoading = false;
 
   @override
@@ -251,7 +254,14 @@ class _NotebookManagerState extends State<_NotebookManager> {
         await Future<void>.delayed(const Duration(milliseconds: 16));
         if (!mounted) return;
         final counts = app.notebookCounts(nb.id);
-        setState(() => _counts[nb.id] = counts);
+        ({int total, int media})? storage;
+        try {
+          storage = app.notebookStorage(nb.id);
+        } catch (_) {} // a file that cannot be read only hides the size
+        setState(() {
+          _counts[nb.id] = counts;
+          if (storage != null) _storage[nb.id] = storage;
+        });
       }
     } finally {
       _countsLoading = false;
@@ -694,6 +704,7 @@ class _NotebookManagerState extends State<_NotebookManager> {
                   child: Text(
                     _counts.containsKey(nb.id)
                         ? '${counts.sections} ${tr(context, counts.sections == 1 ? 'section' : 'sections')} · ${counts.pages} ${tr(context, counts.pages == 1 ? 'page' : 'pages')}'
+                            '${_storage[nb.id] == null ? '' : ' · ${formatBytes(_storage[nb.id]!.total)}'}'
                         : tr(context, 'Loading…'),
                     style: OnoteType.small
                         .copyWith(color: context.surfaces.textSecondary),
@@ -704,6 +715,32 @@ class _NotebookManagerState extends State<_NotebookManager> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Where the notebook lives and what its size is made of.
+  Widget _storageInfo(NotebookRef nb) {
+    final storage = _storage[nb.id];
+    final style =
+        OnoteType.small.copyWith(color: context.surfaces.textSecondary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (storage != null)
+          Text(
+              '${tr(context, 'Pages')} ${formatBytes(storage.total - storage.media)}'
+              ' · ${tr(context, 'Pictures & files')} ${formatBytes(storage.media)}',
+              style: style),
+        Tooltip(
+          message: nb.file,
+          child: SizedBox(
+            width: 240,
+            child: Text(p.dirname(nb.file),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ),
+      ],
     );
   }
 
@@ -731,11 +768,25 @@ class _NotebookManagerState extends State<_NotebookManager> {
         if (value == 'delete') {
           await _confirmDeleteCard(nb);
         }
+        if (value == 'folder' &&
+            !await PlatformOpen.directory(p.dirname(nb.file)) &&
+            mounted) {
+          _toast(tr(context, 'Could not open the folder.'));
+        }
         if (value.startsWith('color:')) {
           app.setNotebookColor(nb.id, value.substring(6));
         }
       },
       itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          child: _storageInfo(nb),
+        ),
+        const PopupMenuItem(
+          value: 'folder',
+          child: AppText('Open folder'),
+        ),
+        const PopupMenuDivider(),
         const PopupMenuItem(
           value: 'rename',
           child: AppText('Rename'),

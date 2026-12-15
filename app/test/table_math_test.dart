@@ -8,6 +8,9 @@
 // Pure widget tests — no database. Read mode only *reads*
 // `app.editingBlockId`, so a repository stub is enough (same trick as
 // undo_redo_test.dart).
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,9 +20,16 @@ import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
 import 'package:openote/store/repository.dart';
 
-/// A repository stub: rendering a table never reaches storage, and a real
-/// repository would drag SQLite into a pure widget test.
+/// Only the picture cell needs a blob. Keep the widget test free of SQLite.
 class _NoopRepo implements Repository {
+  @override
+  Uint8List? getBlob(String notebookId, String hash) => notebookId == 'nb' &&
+          hash == 'sha256:picture'
+      ? base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwACh'
+          'wGA60e6kgAAAABJRU5ErkJggg==')
+      : null;
+
   @override
   final notebooksChanged = ChangeNotifier();
 
@@ -73,6 +83,25 @@ void main() {
     expect(find.text(r'$x^2$'), findsNothing,
         reason: 'the dollar signs are delimiters, not content; showing them '
             'is the v0.18 §13.6 defect this pins');
+  });
+
+  testWidgets('a table picture renders between the paragraphs of its cell',
+      (tester) async {
+    table.content['cells'] = [
+      ['Before\n![image](sha256:picture =100x50)\nAfter', 'Label'],
+    ];
+    await pump(tester);
+    final image = find.byType(Image);
+    expect(image, findsOneWidget);
+    expect(tester.getSize(image), const Size(100, 50));
+    expect(
+        tester.getTopLeft(image).dy,
+        greaterThanOrEqualTo(
+            tester.getBottomLeft(find.text('Before', findRichText: true)).dy));
+    expect(
+        tester.getBottomLeft(image).dy,
+        lessThanOrEqualTo(
+            tester.getTopLeft(find.text('After', findRichText: true)).dy));
   });
 
   testWidgets('a plain cell renders its text unchanged', (tester) async {

@@ -1,12 +1,22 @@
 # Status
-Stand: 12.12.2026
+Stand: 15.12.2026
 
 ## Zuletzt gemacht
+- 15.12.2026: Paket C11–C15: Bild im Text ganz löschen + speichern unter, SVG als Bild, Gruppieren (Strg+G), Strg+Y in Textfeldern; flutter_svg direkt eingetragen (war schon im Lock). 2624 Tests grün.
+- 15.12.2026: Paket C4/C5/C8/C9/C10: Tabellen (Klick in Zelle, Tab = neue Zeile, Zellmenü, Spalten ziehen), Strg+V unter letztem Kasten, Kopieren legt Markdown + HTML ab (export/clipboard_export.dart). 2617 Tests grün.
+- 15.12.2026: Paket B10/B11/C1/C2/C3/C6: Duplizieren, Papier wird übernommen, Strg+B für das Nächste, Fett-Wort löschen ohne Reste, Links nur als Wörter + Strg+K (ui/link_dialog.dart). 2607 Tests grün.
+- 15.12.2026: B7 war schon da, B8 abgelehnt. B9: Seite aus dem Navigator auf die offene Seite ziehen = Seitenlink an der Drop-Stelle (page_canvas.dart). 2597 Tests grün.
+- 15.12.2026: B6: Rechtsklick auf leere Fläche der Abschnitts-/Seitenliste legt Neues an (`_blankMenu`, ui/sidebar.dart). 2596 Tests grün.
+- 15.12.2026: B5: „Zuletzt“ und „Papierkorb“ fest unten in der Leiste (`_NavFoot`, ui/sidebar.dart). „Zuletzt“ war vorher unerreichbar. 2596 Tests grün.
+- 15.12.2026: Strg+Z/Strg+Y für den Navigator: letzte gelöschte oder neu angelegte Seite/Abschnitt/Gruppe zurücknehmen und wiederholen; Lösch-Meldung („Moved X to the recycle bin“, Taste und Menü) hat „Undo“ (`_navUndo`/`_navRedo` in app_state.dart)
+- 15.12.2026: Entf löscht einen Abschnitt/eine Gruppe nur noch, wenn er/sie zuletzt angeklickt wurde (vorher reichte früherer Klick)
+- 15.12.2026: Kopierte Bilder/PDFs/Dateien in ein anderes Notizbuch eingefügt bringen ihre Daten mit (vorher leer)
+- 15.12.2026: OneNote-Import speichert Bilder mit echtem Format (vorher alles PNG → Export schrieb JPEGs als .png)
+- 15.12.2026: Eingeklappte Seiten/Gruppen bleiben nach Neustart eingeklappt (Workspace-Einstellungen `collapsedPages`/`collapsedGroups`). Abgleich mit Upstream läuft Punkt für Punkt: docs/upstream-abgleich.md
+- 15.12.2026: Sicherheitslücke geschlossen: SQL-Box kann per `ATTACH`/`VACUUM INTO` keine Dateien mehr anlegen (SQLite-Limit, sonst kein Lauf; `code/code_runner.dart`, Test in `code_runner_test.dart`). Idee aus Upstream icmric/openote 1.0.3. Branch `fix/sql-box-no-attach`
 - 12.12.2026: Release v0.8.127 veröffentlicht (alle Plattformen grün). Windows-Workflow installiert jetzt unzip vor dem Flutter-Setup
-- 11.12.2026: Gesamt-Testsuite grün (2563 bestanden, 23 übersprungen; lokal Flutter 3.50.1). Veraltete Tests an heutiges Verhalten angepasst
+- 11.12.2026: Veraltete Tests an heutiges Verhalten angepasst
 - 11.12.2026: Zwei Touch-Fehler behoben: Finger am Größen-/Drehgriff verschiebt nicht mehr die Seite; Halten auf gesperrtem Text/Ink öffnet das Objektmenü. Klick in ein bearbeitetes Objekt beendet die Bearbeitung nicht mehr
-- 11.12.2026: Mitmachen vorbereitet: CONTRIBUTING.md, Issue-Vorlagen, README-Abschnitt „Contributing“
-- 27.11.2026: Radierte Striche bei Undo/Redo, Handschrift unter vorhandenem Inhalt, „Verschieben nach …“, Seiten umordnen im eingeklappten Navigator
 
 ## Nächste Schritte
 - Restliche Geräteprüfungen aus TASKS.md („Als Nächstes“); Touch-Korrekturen vom 11.12. von Daniel am 12.12. geprüft, laufen
@@ -14,5 +24,6 @@ Stand: 12.12.2026
 - Ersten macOS- und Linux-Build prüfen
 
 ## Offene Probleme
-- Lokal Flutter 3.50.1, CI baut mit 3.44.8; Suite unter 3.44.8 noch nicht geprüft. `flutter analyze` zeigt lokal nur 3.50-Hinweise (material.dart veraltet), keine Warnungen/Fehler
+- `media_import_layout_test` („picked images continue the phone scan stack“) schlug 1× in der Gesamtsuite fehl, einzeln und im zweiten Lauf grün: vermutlich wackelig
+- Lokal Flutter 3.50.1, CI baut mit 3.44.8. Analyse A21 ohne Warnungen/Fehler. Neben material.dart meldet Flutter drei bestehende Hinweise zu GlobalMaterialLocalizations in learning_access_test.dart.
 - macOS-Pakete nur ad-hoc signiert

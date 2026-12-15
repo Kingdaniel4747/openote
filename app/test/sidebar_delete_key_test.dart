@@ -137,7 +137,7 @@ void main() {
 
       // A whole page leaving the tree on one keystroke with nothing said is
       // the failure mode the snackbar exists for.
-      expect(find.textContaining('Deleted “Chapter 3”'), findsOneWidget);
+      expect(find.textContaining('Moved “Chapter 3”'), findsOneWidget);
       expect(find.textContaining('recycle bin'), findsOneWidget,
           reason: 'it is a 30-day soft delete, so say where it went');
       await quiesce(tester);
@@ -154,6 +154,31 @@ void main() {
       await press(tester, LogicalKeyboardKey.delete);
       expect(app.node(term2.id), isNull);
       expect(find.text('Term 2'), findsNothing);
+      await quiesce(tester);
+    });
+
+    testWidgets('clicking a blank patch takes Del off the section', (tester) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      await tester.pumpWidget(host(app));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Term 2'));
+      await tester.pumpAndSettle();
+      // Well below the last row: empty navigator.
+      await tester.tapAt(tester.getCenter(find.text('Year 12')) + const Offset(0, 150));
+      await tester.pumpAndSettle();
+
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(app.node(term2.id), isNotNull,
+          reason: 'a section goes only when it was just clicked');
+
+      // Same for a group.
+      await tester.tap(find.text('Year 12'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.text('Year 12')) + const Offset(0, 150));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(app.node(yearTwelve.id), isNotNull);
       await quiesce(tester);
     });
 

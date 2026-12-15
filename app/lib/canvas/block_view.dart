@@ -240,7 +240,8 @@ class _BlockViewState extends State<BlockView> {
       // fixed spot] every time").
       if (b.type == BlockType.text ||
           b.type == BlockType.code ||
-          b.type == BlockType.math) {
+          b.type == BlockType.math ||
+          b.type == BlockType.table) {
         app.pendingCaretGlobal = _pressGlobal;
       }
       // OneNote-style pending caret (owner): clicking into an EXISTING but

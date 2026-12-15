@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_strings.dart';
 import '../markdown/md_render.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
@@ -160,6 +161,15 @@ class _TableBlockViewState extends State<TableBlockView> {
       if (nc >= _cols) {
         nc = 0;
         nr = r + 1;
+        // Tab in the last cell adds a row, as in every spreadsheet (C4).
+        if (nr >= _rows) {
+          _write(_cells..add(List.filled(_cols, '', growable: true)),
+              structural: true);
+          setState(() {});
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _focusCell(nr, 0));
+          return null;
+        }
       } else if (nc < 0) {
         nc = _cols - 1;
         nr = r - 1;
@@ -167,6 +177,67 @@ class _TableBlockViewState extends State<TableBlockView> {
     }
     _focusCell(nr, nc, atEnd: m.dc <= 0);
     return null;
+  }
+
+  /// Insert or delete a row or column from a cell's right-click menu (C4).
+  void _structure(String action, int r, int c) {
+    final cells = _cells;
+    final rows = cells.length, cols = cells[0].length;
+    switch (action) {
+      case 'rowAbove' || 'rowBelow':
+        cells.insert(action == 'rowAbove' ? r : r + 1,
+            List.filled(cols, '', growable: true));
+      case 'colLeft' || 'colRight':
+        for (final row in cells) {
+          row.insert(action == 'colLeft' ? c : c + 1, '');
+        }
+        _dropWidths();
+      case 'deleteRow':
+        if (rows <= 1) return;
+        cells.removeAt(r);
+      case 'deleteCol':
+        if (cols <= 1) return;
+        for (final row in cells) {
+          row.removeAt(c);
+        }
+        _dropWidths();
+    }
+    _write(cells, structural: true);
+    setState(() {});
+  }
+
+  void _dropWidths() => widget.block.content.remove('colWidths');
+
+  /// The cell a click landed in gets the caret, so a click into a table is
+  /// typing in that cell (C4).
+  void _focusClickedCell() {
+    final at = widget.app.pendingCaretGlobal;
+    if (at == null || !editing) return;
+    widget.app.pendingCaretGlobal = null;
+    for (var r = 0; r < _rows; r++) {
+      for (var c = 0; c < _cols; c++) {
+        final box = _nodes[r][c].context?.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) continue;
+        final cell = box.localToGlobal(Offset.zero) & box.size;
+        if (cell.inflate(6).contains(at)) {
+          _focusCell(r, c);
+          return;
+        }
+      }
+    }
+  }
+
+  /// Column shares while a border is being dragged (C5).
+  List<double>? _dragFlex;
+
+  List<double> _flex(int cols) {
+    final stored = widget.block.content['colWidths'];
+    if (stored is List &&
+        stored.length == cols &&
+        stored.every((w) => w is num && w > 1)) {
+      return [for (final w in stored) (w as num).toDouble()];
+    }
+    return List.filled(cols, 100.0);
   }
 
   Object? _onEnter(int r, int c) {
@@ -207,6 +278,11 @@ class _TableBlockViewState extends State<TableBlockView> {
 
     if (editing) {
       _ensure(cells);
+      if (widget.app.pendingCaretGlobal != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusClickedCell();
+        });
+      }
     } else if (_undoPushed) {
       // Editing ended: the next session starts a new undo step.
       _undoPushed = false;
@@ -231,14 +307,21 @@ class _TableBlockViewState extends State<TableBlockView> {
                   : (widget.block.h! / rows)
                       .clamp(30 * tableScale, double.infinity)),
           padding: EdgeInsets.symmetric(
-              horizontal: 8 * tableScale, vertical: 6 * tableScale),
+              horizontal: OnoteSpace.x4 * tableScale, vertical: 6 * tableScale),
           color: r == 0 ? headerFill : null,
-          child: Text.rich(
-            TextSpan(
-                children: inlineSpans(
-                    cells[r][c].isEmpty ? ' ' : cells[r][c], style, dark)),
-            style: style,
-          ),
+          child: cells[r][c].contains('](sha256:')
+              ? MarkdownView(
+                  text: cells[r][c],
+                  baseStyle: style,
+                  imageResolver: (src) =>
+                      src.startsWith('sha256:') ? widget.app.blob(src) : null,
+                )
+              : Text.rich(
+                  TextSpan(
+                      children: inlineSpans(
+                          cells[r][c].isEmpty ? ' ' : cells[r][c], style, dark)),
+                  style: style,
+                ),
         );
       }
       return Container(
@@ -288,6 +371,29 @@ class _TableBlockViewState extends State<TableBlockView> {
               decoration: OnoteInput.bare.copyWith(
                   contentPadding:
                       EdgeInsets.symmetric(vertical: 6 * tableScale)),
+              // Right-click: the usual cut/copy/paste plus rows and columns.
+              contextMenuBuilder: (context, editable) {
+                ContextMenuButtonItem item(String label, String action) =>
+                    ContextMenuButtonItem(
+                      label: tr(context, label),
+                      onPressed: () {
+                        ContextMenuController.removeAny();
+                        _structure(action, r, c);
+                      },
+                    );
+                return AdaptiveTextSelectionToolbar.buttonItems(
+                  anchors: editable.contextMenuAnchors,
+                  buttonItems: [
+                    ...editable.contextMenuButtonItems,
+                    item('Insert row above', 'rowAbove'),
+                    item('Insert row below', 'rowBelow'),
+                    item('Insert column left', 'colLeft'),
+                    item('Insert column right', 'colRight'),
+                    if (rows > 1) item('Delete row', 'deleteRow'),
+                    if (cols > 1) item('Delete column', 'deleteCol'),
+                  ],
+                );
+              },
               onChanged: (v) {
                 final cur = _cells;
                 cur[r][c] = v;
@@ -302,23 +408,61 @@ class _TableBlockViewState extends State<TableBlockView> {
     // Imported tables carry OneNote's own per-column widths; honour them
     // exactly. A flex share each (the default) made every column equal, so an
     // imported table was the wrong shape and ran into its neighbours.
-    final stored = widget.block.content['colWidths'];
-    final colWidths = <int, TableColumnWidth>{
-      if (stored is List && stored.length == cols)
-        for (var c = 0; c < cols; c++)
-          if ((stored[c] as num?) != null && (stored[c] as num) > 1)
-            c: FlexColumnWidth((stored[c] as num).toDouble()),
-    };
-    final table = Table(
+    final flex = _dragFlex ?? _flex(cols);
+    final grid = Table(
       border: TableBorder.all(color: border, width: 1),
-      columnWidths: colWidths.isEmpty ? null : colWidths,
-      defaultColumnWidth: const FlexColumnWidth(),
+      columnWidths: {
+        for (var c = 0; c < cols; c++) c: FlexColumnWidth(flex[c]),
+      },
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
         for (var r = 0; r < rows; r++)
           TableRow(children: [for (var c = 0; c < cols; c++) cellWidget(r, c)]),
       ],
     );
+    // Column borders can be dragged whether or not the table is open (C5).
+    final table = cols < 2
+        ? grid
+        : LayoutBuilder(builder: (context, box) {
+            final total = flex.fold(0.0, (a, b) => a + b);
+            final perPx = total / box.maxWidth;
+            var x = 0.0;
+            final handles = <Widget>[];
+            for (var c = 0; c < cols - 1; c++) {
+              x += flex[c] / total * box.maxWidth;
+              handles.add(Positioned(
+                left: x - 4,
+                top: 0,
+                bottom: 0,
+                width: 8,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: GestureDetector(
+                    key: ValueKey('colBorder$c'),
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (_) =>
+                        setState(() => _dragFlex = [...flex]),
+                    onHorizontalDragUpdate: (d) => setState(() {
+                      final f = _dragFlex!;
+                      final min = 30 * perPx;
+                      final move = (d.delta.dx * perPx)
+                          .clamp(min - f[c], f[c + 1] - min);
+                      f[c] += move;
+                      f[c + 1] -= move;
+                    }),
+                    onHorizontalDragEnd: (_) {
+                      final f = _dragFlex!;
+                      _dragFlex = null;
+                      widget.block.content['colWidths'] = f;
+                      _write(_cells, structural: true);
+                      setState(() {});
+                    },
+                  ),
+                ),
+              ));
+            }
+            return Stack(children: [grid, ...handles]);
+          });
 
     if (!editing) return table;
 

@@ -2380,6 +2380,20 @@ class _PageCanvasState extends State<PageCanvas> {
       );
     }
 
+    // A page dragged from the navigator onto this one becomes a link to it,
+    // where it was dropped.
+    final linkable = canvas;
+    canvas = DragTarget<String>(
+      onWillAcceptWithDetails: (d) =>
+          d.data != app.pageId && app.node(d.data)?.kind == NodeKind.page,
+      onAcceptWithDetails: (d) {
+        final box = context.findRenderObject() as RenderBox;
+        app.insertPageLink(d.data,
+            at: controller.screenToPage(box.globalToLocal(d.offset)));
+      },
+      builder: (_, __, ___) => linkable,
+    );
+
     // Drag-and-drop (MEDIA-1): files dropped anywhere on the page land where
     // they were dropped. Wraps the whole canvas so the drop target matches
     // what the user sees, and highlights only while a drag is over it.

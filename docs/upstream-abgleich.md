@@ -1,0 +1,108 @@
+# Abgleich mit Upstream (icmric/openote)
+
+Gemeinsamer Stand bis 22.08.2026 (Commit ee0fa22). Verglichen mit upstream v1.0.3 (02.12.2026).
+Ablauf: Punkt für Punkt, Daniel sagt Ja/Nein, dann wird gebaut. Vorher jeweils prüfen, ob es bei uns schon da ist.
+Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war schon da · `[~]` zurückgestellt
+
+## A. Daten & Speichern (Kern)
+- [x] A1 SQL-Box kann keine Dateien schreiben (ATTACH/VACUUM INTO gesperrt) – 15.12.2026
+- [x] A2 Eingeklappte Gruppen/Seiten bleiben nach Neustart eingeklappt (bei uns nur im Speicher) – 15.12.2026
+- [=] A3 Handschrift vervielfacht sich nicht, wenn eine nicht offene Seite gespeichert wird (Planer-Haken, Duplizieren, PDF-Sperre); kaputte Seiten beim Lesen reparieren — bei uns nicht betroffen: Fehler kam von seinen losen Pro-Strich-Blöcken (1.0.2), die es bei uns nicht gibt; einziger Speicherweg läuft über persistAll (Code gelesen, 15.12.2026)
+- [=] A4 Radieren bis auf einen Strich holt die anderen nicht zurück — gleiche Ursache wie A3, bei uns nicht vorhanden (Code gelesen)
+- [=] A5 Jedes Notizbuch öffnet auf der zuletzt offenen Seite — schon da (`lastPages` in app_state.dart)
+- [x] A6 Strg+Z holt gelöschte Seite/Abschnitt/Gruppe zurück, Meldung mit „Rückgängig“ – 15.12.2026 (Strg+Z nur, solange nichts anderes passiert ist; Meldungs-Knopf holt immer genau diesen Eintrag)
+- [x] A7 Strg+Z nimmt auch das Anlegen von Seite/Abschnitt/Gruppe zurück – 15.12.2026 (Strg+Y bringt es wieder; Zurücknehmen legt es in den Papierkorb)
+- [=] A8 Ein Papierkorb für Notizbücher, Abschnitte, Gruppen und Seiten (je markiert, was es ist) — schon da (ein Papierkorb, Symbol je Art); Unterschied: Seiten/Abschnitte nur aus dem offenen Notizbuch, bei ihm aus allen
+- [x] A9 Löschen sagt „in den Papierkorb verschoben“; nach Löschen einer Seite bleibt man im selben Abschnitt – 15.12.2026 (im selben Abschnitt bleiben war schon da; neu: Meldung „Moved X to the recycle bin“ mit Undo auch beim Löschen über das Menü)
+- [x] A10 Entf löscht nicht mehr den ganzen Abschnitt, wenn man nicht auf ihn gezielt hat – 15.12.2026 (Abschnitts-/Gruppenzeile gibt Entf beim Klick woanders ab: TapRegion in ui/sidebar.dart)
+- [x] A11 Bild, das in ein anderes Notizbuch eingefügt wird, behält sein Bild – 15.12.2026 (fehlende Bild-/PDF-/Datei-Blobs werden beim Einfügen aus dem Quell-Notizbuch mitkopiert: `_carryClipboardBlobs`)
+- [-] A12 Verschollenes Bild wird gefunden, wenn ein Cloud-Ordner es umbenannt hat (Bytes geprüft, nichts gelöscht) — übersprungen: Bilder liegen bei uns im Container, kein Sync
+- [-] A13 Bild, das noch nachkommt, erscheint, sobald es da ist; Warnung verschwindet von selbst — übersprungen: kein getrenntes Nachladen bei uns
+- [x] A14 Importiertes Bild behält sein echtes Format – 15.12.2026 (OneNote-Import erkennt JPEG/GIF/WebP/BMP/TIFF an den Bytes: `imageMimeOf` in export/onenote_import.dart)
+- [~] A15 Frühere Versionen einer Seite ansehen/wiederherstellen (braucht Verlauf – bei uns entfernt, eigener Ansatz nötig) — vorerst zurückgestellt (15.12.2026)
+- [-] A16 Backups: ein Schalter pro Notizbuch in „Dateien und Speicher“ — übersprungen (15.12.2026), manuelle ZIP-Backups bleiben
+- [-] A17 Notizbücher zusammenführen (eins in ein anderes, als Gruppe oder lose Abschnitte, ein Strg+Z) — übersprungen (15.12.2026)
+- [-] A18 Mehrere OneNote-Notizbücher auf einmal importieren — abgelehnt (15.12.2026), die Mehrfachauswahl im Original gehört zum Microsoft-Import aus A20
+- [x] A19 Lokaler OneNote-Import erhält Nummerierungen (1, I, i, A, a) und Bilder in Tabellenzellen. Tabellen mit Bildern erscheinen nur einmal (15.12.2026).
+- [x] A21 Passcode pro Seitenfenster und Besuch, kein MCP-Zugriff auf geschützte Seiten, „Bei jedem Öffnen“ bleibt bis zum Seitenwechsel entsperrt (15.12.2026)
+- [-] A20 OneNote direkt per Microsoft-Anmeldung importieren (ohne Export) — abgelehnt (15.12.2026), keine Microsoft-Anmeldung in Openote
+
+## B. Navigator / Seitenleiste
+- [-] B1 Alle Notizbücher als Baum in einer Seitenleiste, eigene Farbe/Symbol, Reihenfolge per Ziehen, ausblenden — abgelehnt (15.12.2026), Navigator bleibt beim jeweils ausgewählten Notizbuch
+- [x] B2 Abschnitt/Gruppe in ein anderes Notizbuch ziehen (mit Strg+Z) – 15.12.2026 (über „Verschieben nach …“ statt Ziehen, da B1 abgelehnt; jetzt auch Gruppen, mit Unterabschnitten, Passcodes, Bildern; Strg+Z/Strg+Y über Notizbücher hinweg)
+- [x] B3 Notizbuch-Verwaltung neu: Ort, Größe nach Art (Seiten, Bilder, Verlauf), umbenennen, Farbe, duplizieren – 15.12.2026 teilweise: eigene Verwaltung bleibt; neu Größe (Seiten / Bilder & Dateien) und Speicherort mit „Ordner öffnen“. Abgelehnt: Liste+Details-Layout, Duplizieren, „Von diesem Gerät entfernen“
+- [x] B4 Ein Plus für Abschnitte; Abschnitt auf Abschnitt ziehen = Gruppe; „In Gruppe verschieben“ bietet neue Gruppe an – 15.12.2026 teilweise: „In Gruppe verschieben“ bietet „Neue Gruppe“ (an der Stelle des Abschnitts). Ein Plus: eigene zwei Knöpfe bleiben. Abschnitt 0,5 s über anderem Abschnitt halten = neue Gruppe (wie bei Unterseiten)
+- [x] B5 „Zuletzt“ und „Papierkorb“ als feste Orte unten in der Leiste – 15.12.2026: Fuß der Leiste mit „Zuletzt“ (war vorhanden, aber nicht erreichbar) und „Papierkorb“ (Knopf aus der Kopfzeile dorthin verschoben)
+- [x] B6 Rechtsklick auf leere Fläche der Liste (neue Seite/Abschnitt) – 15.12.2026: Abschnittsliste: Neuer Abschnitt / Neue Abschnittsgruppe; Seitenliste: Neue Seite (`_blankMenu`)
+- [=] B7 Seite/Abschnitt in den leeren Bereich unter der Liste ziehen → ans Ende – 15.12.2026 geprüft: war schon so (Test in nav_foot_test.dart)
+- [-] B8 Abschnittsspalte einklappbar
+- [x] B9 Seite aus dem Navigator auf die Seite ziehen → Live-Fenster bzw. Seitenlink – 15.12.2026 nur Seitenlink: Drop auf die offene Seite legt `[[Titel|id]]` an die Drop-Stelle. Kein Fenster (Seitenfenster-Einfügen bleibt entfernt)
+- [x] B10 Umbenennen und Duplizieren im Rechtsklickmenü – 15.12.2026: „Duplizieren“ für Seiten (mit Unterseiten) und Abschnitte; nicht bei eigenem Passcode (`duplicateNode`)
+- [x] B11 Neue Seite übernimmt Linien, Raster, Breite, Papier der Seite darüber (Vorlagen entfallen) – 15.12.2026: Hintergrund, Rastergröße und Breite kommen jetzt dazu (Papier/Querformat gab es schon)
+
+## C. Text & Editor
+- [x] C1 Strg+B/I/U gilt für das, was man als Nächstes tippt; Knopf leuchtet solange – 15.12.2026: Strg+B/I/U im leeren Raum wartet auf den nächsten Buchstaben, Knopf leuchtet (`pendingMarks`, `PendingMarksFormatter`)
+- [=] C2 Formatierungen frei kombinierbar; Entfernen klappt unabhängig von anderen Stilen; Rücktaste am Ende eines formatierten Worts – 15.12.2026 geprüft: kombinieren, einzeln entfernen und Rücktaste am Wortende gab es schon (Tests vorhanden)
+- [x] C3 Fett-Wort löschen nimmt alles; Markup taucht nie sichtbar auf – 15.12.2026: markiertes formatiertes Wort löschen nimmt die Markierungen mit; Markup bleibt unsichtbar
+- [x] C4 Tabelle gehört zum Absatz: in Zelle klicken und tippen, Tab nach Wort = Tabelle, Tab in letzter Zelle = neue Zeile, Rechtsklick-Menü – 15.12.2026 teilweise: Klick in Zelle tippt dort, Tab in letzter Zelle = neue Zeile, Rechtsklick: Zeilen/Spalten einfügen/löschen. Nicht: Tabelle im Absatz, Tab nach Wort = Tabelle (Tabelle bleibt eigener Kasten)
+- [x] C5 Tabellenspalten passen sich an, Spaltenbreite ziehen ohne Tabelle zu öffnen; Strg+Z in Zelle löscht nicht die Tabelle – 15.12.2026: Spaltenränder ziehbar, auch ohne die Tabelle zu öffnen; Strg+Z in Zelle war schon korrekt (Test). Nicht: automatische Breite nach Inhalt
+- [x] C6 Links: bleiben ihre Wörter, Strg+K setzt/bearbeitet Link, „Seitenlink“ heißt „Link“ – 15.12.2026: Links zeigen im Editor nur ihre Wörter, Strg+K setzt/ändert/entfernt einen Link, Einfügen-Eintrag heißt „Link“
+- [ ] C7 Seite scrollt beim Schreiben über den Fensterrand mit
+- [x] C8 Einfügen landet unter dem zuletzt bearbeiteten Kasten bzw. am Mauszeiger – 15.12.2026: Strg+V landet unter dem zuletzt bearbeiteten Kasten, Rechtsklick ▸ Einfügen am Zeiger (war schon); mehrere Blöcke behalten ihre Anordnung
+- [x] C9 Kasten in Kasten einfügen (ausschneiden, in anderen Kasten klicken, einfügen) – 15.12.2026: Kopieren/Ausschneiden legt die Wörter (Markdown) in die Zwischenablage; Einfügen in einen anderen Kasten übernimmt sie formatiert. Bilder/Handschrift nicht
+- [x] C10 Blöcke kopieren und in Word/Google Docs einfügen – 15.12.2026: Kopieren legt zusätzlich HTML ab (Überschriften, Listen, Fett/Kursiv, Links, Tabellen) für Word/Google Docs. Bilder nicht
+- [x] C11 Bilder: Klick wählt aus, Rücktaste neben Bild löscht es ganz, Bild hat eigene Zeile, „Bild speichern unter…“ – 15.12.2026: Rücktaste/Entf neben Bild löscht das ganze Bild, Rechtsklick ▸ „Bild speichern unter…“; eigene Zeile und Auswahlrahmen waren schon da
+- [x] C12 SVG-Zeichnungen; Bild auf leere Fläche = Kasten zum Tippen – 15.12.2026 teilweise: SVG wird beim Einfügen/Ziehen/Einfügen-Menü als scharfes Bild (1600 px) übernommen. „Bild auf leere Fläche = Textkasten“ abgelehnt (Bilder bleiben eigene Blöcke, PRODUCT.md)
+- [x] C13 Mehrere Dinge auswählen und gruppieren (auch Handschrift + Kasten) – 15.12.2026: Strg+G / Strg+Umschalt+G und Rechtsklick ▸ Gruppieren; Klick auf ein Teil wählt die ganze Gruppe, zweiter Klick das einzelne Teil
+- [=] C14 Seitentitel mit einem Klick bearbeitbar; Enter aus dem Titel springt in die Seite – war schon da: ein Klick öffnet den Titel, Enter springt in die Seite
+- [x] C15 Strg+Z/Y funktionieren beim Tippen eines Namens/Titels – 15.12.2026: Strg+Z ging schon; Strg+Y in allen Textfeldern ergänzt
+- [ ] C16 Tippen auf Seiten mit viel Mathe ist nicht mehr langsam
+- [ ] C17 Code-Box: Kommentare grün, Strings warm; neue Code-Box in letzter Sprache; fragt vor dem Ausführen
+- [ ] C18 Dollarzeichen werden beim Öffnen nicht gelöscht (bei uns vermutlich nicht betroffen, prüfen)
+
+## D. Stift, Handschrift, PDF
+- [ ] D1 Gerade Linien und einfache Formen mit dem Stift (als Tinte)
+- [ ] D2 Stift still halten zum Radieren
+- [ ] D3 Leertaste halten und ziehen = Seite verschieben
+- [ ] D4 Lasso wählt auch Kästen, Bilder, Graphen; Schleife wird beim Zeichnen sichtbar; ein Strich bietet Löschen an
+- [ ] D5 Lasso verschiebt Striche nicht mehr in andere Kästen
+- [ ] D6 Radierer zeigt seine Reichweite
+- [ ] D7 Strg+Umschalt+C tauscht die letzten zwei Farben
+- [ ] D8 Textmarker mit Farbwähler, getrennt von Textfarbe; im Dunkelmodus abgeschwächt
+- [ ] D9 Mittlere Maustaste schiebt auch über PDF/Bild; Auswahlrechteck über Folien
+- [ ] D10 PDF als Ganzes sperren/entsperren; gesperrte Folie verhält sich wie Hintergrund
+- [ ] D11 Auswahlrechteck nimmt nur, was es abdeckt
+- [ ] D12 Einstellungen ▸ Stift- und Touch-Test
+- [ ] D13 Finger zeichnet nicht mehr, sobald ein Stift benutzt wurde
+- [ ] D14 Touch: Zwei-Finger-Zoom auch auf Kasten, hält den Startpunkt; Finger über Kasten scrollt
+- [ ] D15 Gezogener Kasten folgt dem Zeiger bei jedem Zoom; Ziehen auf vollen Seiten flüssig
+- [ ] D16 Handschrift-Format als Spezifikation dokumentiert
+
+## E. Mathe
+- [ ] E1 Werte in Formeln mit mehreren Variablen einsetzen; Auswerten-Knopf in der Formelleiste
+- [ ] E2 Große Operatoren vorbefüllt; Symbol mit mehreren Kürzeln; Teil markieren + `(`/`[`/`{` umklammert
+- [ ] E3 Formelleiste logisch sortiert, passt in jedes Fenster
+- [ ] E4 Screenreader liest Gleichungen vor
+- [ ] E5 Graph-Fehler behoben („a graph that had opinions“)
+
+## F. Oberfläche & Einstellungen
+- [ ] F1 Design „Midnight“, neuer Farbwähler (ohne RGB-Regler)
+- [ ] F2 Oberflächengröße einstellbar; Seite ignoriert System-Schriftgröße
+- [ ] F3 Einstellungen: Gruppen links, Inhalt rechts
+- [ ] F4 Seiteneinstellungen als Tab „Seite“; Undo/Redo immer sichtbar; Wortzahl oben; Gliederung/Tags/Links ein Knopf
+- [ ] F5 Ein Export-Fenster (Achtung: bei uns „kein Exportknopf oben“)
+- [ ] F6 Meldungen unten verschwinden von selbst
+- [ ] F7 Knöpfe in voller Höhe gezeichnet; Mauszeiger ändert sich über allem Klickbaren
+- [ ] F8 Rechtsklickmenü flackert nicht, einheitlich, Einfügen immer angeboten
+- [ ] F9 Gerätename einmal für alle Notizbücher
+- [ ] F10 Einstellungen ▸ Hilfe verlinkt Issue-Tracker
+- [ ] F11 Rechtschreib- + Grammatikprüfung (Harper, nur Englisch, AGPL)
+- [ ] F12 Weitere Sprachen, automatische Sprachwahl („Systemstandard“)
+- [ ] F13 Willkommens-Ablauf erklärt die App
+- [ ] F14 Werkzeugleisten werden beim Tippen nicht neu aufgebaut (Leistung)
+
+## G. Bei uns bewusst entfernt oder anders (nur zur Info)
+- [-] G1 Lernkarten neu, Study-Panel, Wiederholungen (PRODUCT.md: entfernt)
+- [-] G2 Sync, Google Drive, Geräte-Identität, SSH-Schlüssel, Freigegebene Ordner (Sync bei uns entfernt)
+- [-] G3 KI-Helfer darf Seiten ändern (bei uns MCP nur lesend)
+- [-] G4 Web-Demo im Browser

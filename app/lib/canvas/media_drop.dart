@@ -10,9 +10,12 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 import '../editor/text_block_view.dart';
@@ -37,6 +40,38 @@ String mimeForExtension(String name) {
 }
 
 const _imageExtensions = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
+
+bool isSvgName(String name) => name.toLowerCase().endsWith('.svg');
+
+/// An SVG drawing as a PNG, long side 1600 px, so it lands as an ordinary
+/// picture that every view, export and copy already handles (C12). Null when
+/// the file is not a drawable SVG.
+/// shortcut: stored as pixels, so zooming far past 1600 px softens it; keep
+/// the SVG itself if that ever matters.
+Future<Uint8List?> svgToPng(Uint8List svg) async {
+  try {
+    final info = await vg.loadPicture(SvgBytesLoader(svg), null);
+    final size = info.size;
+    if (size.isEmpty) {
+      info.picture.dispose();
+      return null;
+    }
+    final s = 1600 / math.max(size.width, size.height);
+    final rec = ui.PictureRecorder();
+    Canvas(rec)
+      ..scale(s)
+      ..drawPicture(info.picture);
+    final image = await rec
+        .endRecording()
+        .toImage((size.width * s).ceil(), (size.height * s).ceil());
+    info.picture.dispose();
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return png?.buffer.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
 
 bool _looksLikeImage(String name) =>
     _imageExtensions.contains(name.split('.').last.toLowerCase());
@@ -297,7 +332,10 @@ Future<PasteResult> pasteOntoCanvas(AppState app, Offset at,
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
         final name = path.split(Platform.pathSeparator).last;
-        if (!_looksLikeImage(name)) {
+        final png = isSvgName(name) ? await svgToPng(bytes) : null;
+        if (png != null) {
+          insertImageBytes(app, png, 'image/png', at);
+        } else if (!_looksLikeImage(name)) {
           insertFileBytes(app, bytes, name, at);
         } else {
           insertImageBytes(app, bytes, mimeForExtension(name), at);
@@ -453,6 +491,9 @@ Future<int> dropFilesOntoCanvas(AppState app, List<String> paths, Offset at,
         // attachment, so the drop never simply vanishes.
         landed = insertTableFromFile(app, name, bytes, where).placed ||
             insertFileBytes(app, bytes, name, where) != null;
+      } else if ((isSvgName(name) ? await svgToPng(bytes) : null)
+          case final png?) {
+        landed = insertImageBytes(app, png, 'image/png', where) != null;
       } else if (!_looksLikeImage(name)) {
         landed = insertFileBytes(app, bytes, name, where) != null;
       } else {

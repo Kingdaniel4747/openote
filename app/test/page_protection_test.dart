@@ -154,6 +154,38 @@ void main() {
       expect(app.isLocked(section.id), isFalse);
     });
 
+    test('a move into a protected section closes access in the other pane',
+        () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      await app.selectPage(page.id);
+      final split = await app.createSplitEditor();
+      try {
+        app.protectNode(section.id, 'pw', UnlockPolicy.session);
+        expect(split.windowLocked('window', otherPage.id), isFalse);
+        app.movePageToSection(otherPage.id, section.id);
+        expect(split.windowLocked('window', otherPage.id), isTrue);
+        expect(split.isLearningPageLocked(otherPage.id), isTrue);
+      } finally {
+        split.cancelPendingSave();
+        split.dispose();
+      }
+    });
+
+    test('every time grants just the current page visit', () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      await app.selectPage(page.id);
+      app.protectNode(section.id, 'pw', UnlockPolicy.always);
+      expect(app.unlockNode(page.id, 'pw'), isTrue);
+      expect(app.isLocked(page.id), isFalse);
+      expect(app.isLocked(section.id), isTrue);
+      await app.selectPage(otherPage.id);
+      await app.selectPage(page.id);
+      expect(app.isLocked(page.id), isTrue);
+      expect(app.unlockNode(page.id, 'pw'), isTrue);
+      app.lockAll();
+      expect(app.isLocked(page.id), isTrue);
+    });
+
     test('"every time" never caches the unlock', () {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       app.protectNode(section.id, 'pw', UnlockPolicy.always);

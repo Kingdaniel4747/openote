@@ -201,7 +201,7 @@ class _LearningAccessPanelState extends State<LearningAccessPanel> {
             const SizedBox(height: OnoteSpace.x4),
             _ScopeOption(
               title: 'Whole notebook',
-              subtitle: 'All unlocked pages',
+              subtitle: 'Pages without a passcode',
               icon: Icons.menu_book_outlined,
               selected: selection == LearningScope.notebook,
               onPressed: !enabled || busy

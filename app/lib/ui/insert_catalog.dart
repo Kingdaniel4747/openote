@@ -362,7 +362,7 @@ final List<InsertGroup> kInsertGroups = [
     InsertItem(
       id: 'pagelink',
       icon: Icons.link,
-      label: 'Page link',
+      label: 'Link',
       opensPicker: true,
       size: Size(240, 40),
       run: insertPageLink,
@@ -400,7 +400,7 @@ Future<void> insertPickedImage(
     files = await openFiles(acceptedTypeGroups: const [
       XTypeGroup(
           label: 'Images',
-          extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'])
+          extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'])
     ]);
   } catch (e) {
     if (!context.mounted) return;
@@ -429,6 +429,15 @@ Future<void> insertPickedImage(
           failed++;
           continue;
         }
+        final ext = file.name.split('.').last.toLowerCase();
+        if (ext == 'svg') {
+          final png = await svgToPng(bytes);
+          if (png == null) {
+            failed++;
+            continue;
+          }
+          bytes = png;
+        }
         ui.Image? decoded;
         try {
           decoded = await decodeImageFromList(bytes);
@@ -436,7 +445,6 @@ Future<void> insertPickedImage(
           // Insert a normal placeholder for a format the current platform cannot
           // decode now; this must not cancel the rest of a multi-selection.
         }
-        final ext = file.name.split('.').last.toLowerCase();
         final mime = switch (ext) {
           'jpg' || 'jpeg' => 'image/jpeg',
           'gif' => 'image/gif',

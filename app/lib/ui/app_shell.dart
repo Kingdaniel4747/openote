@@ -20,6 +20,7 @@ import 'inline_section_strip.dart';
 import 'command_bar.dart';
 import 'context_menus.dart';
 import 'object_row.dart';
+import 'link_dialog.dart';
 import 'open_notice_dialog.dart';
 import 'planner_panel.dart';
 import 'side_panel.dart';
@@ -600,6 +601,11 @@ class _AppShellState extends State<AppShell> {
     // While typing: allow only formatting accelerators; everything else
     // flows to the field untouched.
     if (editable) {
+      // Ctrl+Y redoes in any text field, as everywhere on Windows; Flutter
+      // only knows Ctrl+Shift+Z (C15).
+      if (ctrl && !shift && k == LogicalKeyboardKey.keyY && !_mathFieldFocused()) {
+        return redoInFocusedField();
+      }
       // Undo/redo INSIDE an equation go to the app's own stack. Unclaimed,
       // Ctrl+Z reached nothing at all in a block equation (the 700ms
       // coalescing built for exactly this was toolbar-only), and in an
@@ -628,6 +634,10 @@ class _AppShellState extends State<AppShell> {
         }
         if (k == LogicalKeyboardKey.keyU) {
           app.wrapSelection('++'); // underline (TEXT-1)
+          return true;
+        }
+        if (k == LogicalKeyboardKey.keyK && !shift) {
+          showLinkDialog(context, app);
           return true;
         }
         // Ctrl+= / Ctrl+Shift+= — small text below / above the line
@@ -719,6 +729,10 @@ class _AppShellState extends State<AppShell> {
       if (k == LogicalKeyboardKey.keyD) {
         final s = app.selectedBlockId;
         if (s != null) app.duplicateBlock(s);
+        return true;
+      }
+      if (k == LogicalKeyboardKey.keyG) {
+        shift ? app.ungroupSelected() : app.groupSelected();
         return true;
       }
       if (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add) {
@@ -1250,8 +1264,11 @@ class _AppShellState extends State<AppShell> {
   /// Ctrl+V on the canvas: system clipboard media if there is any, else our
   /// own copied blocks.
   Future<void> _pasteFromSystemOrBlocks() async {
-    final at = app.canvas.screenToPage(
-        Offset(app.canvas.viewport.width / 2, app.canvas.viewport.height / 2));
+    // Under the box last typed in (C8); the page's middle when there is none.
+    // Right-click ▸ Paste puts it at the pointer instead.
+    final at = app.pastePointUnderLastEdited() ??
+        app.canvas.screenToPage(Offset(
+            app.canvas.viewport.width / 2, app.canvas.viewport.height / 2));
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Images and files keep first claim — a screenshot just taken must beat
     // a block copied minutes ago (the comment at the Ctrl+V key handler).
@@ -1263,7 +1280,7 @@ class _AppShellState extends State<AppShell> {
     final probe = await probeClipboard();
     if (probe.kind == PasteResult.text &&
         await app.blockClipboardIsNewer(probe.text)) {
-      app.pasteBlocks();
+      app.pasteBlocks(at: app.pastePointUnderLastEdited());
       return;
     }
     if (!mounted) return;
@@ -1276,7 +1293,7 @@ class _AppShellState extends State<AppShell> {
               })
             : await pasteOntoCanvas(app, at, dark: dark);
     if (result == PasteResult.nothing && app.canPasteBlocks) {
-      app.pasteBlocks();
+      app.pasteBlocks(at: app.pastePointUnderLastEdited());
     }
   }
 
@@ -2282,4 +2299,13 @@ class _NudgeIntent extends Intent {
   final int dx;
   final int dy;
   final bool fine;
+}
+
+/// Ctrl+Y in the focused text field: the field's own redo.
+bool redoInFocusedField() {
+  final ctx = FocusManager.instance.primaryFocus?.context;
+  if (ctx == null) return false;
+  Actions.maybeInvoke(
+      ctx, const RedoTextIntent(SelectionChangedCause.keyboard));
+  return true;
 }

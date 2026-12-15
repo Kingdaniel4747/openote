@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_strings.dart';
 import '../markdown/md_render.dart' show indentPx, kBulletGutter, subSupStyle;
 import '../math/math_view.dart' show mathStyleIn;
 import '../markdown/md_syntax.dart';
@@ -63,6 +64,10 @@ class LiveMarkdownController extends TextEditingController {
   /// caret leaves it. Null, or a reference this cannot resolve, falls back to
   /// the dimmed source text — which is all this editor used to do.
   Uint8List? Function(String src)? imageResolver;
+
+  /// "Save picture as…" on an in-flow picture's right-click menu (C11). Null
+  /// leaves pictures without a menu.
+  Future<void> Function(Uint8List bytes)? onSaveImage;
 
   /// Called after the controller has rewritten its own text, which an image
   /// resize and an inline-equation edit both do. A programmatic edit never
@@ -363,21 +368,15 @@ class LiveMarkdownController extends TextEditingController {
         ));
         continue;
       }
-      // Exactly the kinds [_inline] zeroes: their source stays legible, so
-      // there is nothing hidden for the caret to trip over.
-      switch (c.kind) {
-        case MdInline.wikiLink:
-        case MdInline.extLink:
-        case MdInline.bareUrl:
-          continue;
-        default:
-      }
-      if (c.openLen <= 0 && c.closeLen <= 0) continue;
+      // A bare URL is its own words: nothing hidden to trip over.
+      if (c.kind == MdInline.bareUrl) continue;
+      final (open, close) = _markerLengths(c, m.end - m.start);
+      if (open <= 0 && close <= 0) continue;
       out.add((
         start: regionStart + m.start,
         end: regionStart + m.end,
-        openLen: c.openLen,
-        closeLen: c.closeLen,
+        openLen: open,
+        closeLen: close,
         kind: MdRunKind.marker,
       ));
     }
@@ -456,7 +455,21 @@ class LiveMarkdownController extends TextEditingController {
   TextEditingValue? markerAwareDelete(TextEditingValue v,
       {required bool forward}) {
     final sel = v.selection;
-    if (!sel.isValid || !sel.isCollapsed) return null;
+    if (!sel.isValid) return null;
+    if (!sel.isCollapsed) {
+      // A selection holding a run's whole text takes the markers too, or
+      // deleting a bold word leaves `****` behind.
+      var from = sel.start, to = sel.end;
+      for (final r in _runs(v.text)) {
+        if (from <= r.start + r.openLen && to >= r.end - r.closeLen) {
+          if (from > r.start && from <= r.start + r.openLen) from = r.start;
+          if (to < r.end && to >= r.end - r.closeLen) to = r.end;
+        }
+      }
+      return from == sel.start && to == sel.end
+          ? null
+          : _spliced(v, from, to);
+    }
     final at = sel.baseOffset;
     final t = v.text;
     for (final r in _runs(t)) {
@@ -493,6 +506,35 @@ class LiveMarkdownController extends TextEditingController {
     return null;
   }
 
+  /// Backspace or Delete at a picture takes the whole picture (C11). Without
+  /// this one keystroke broke its hidden reference and the source appeared.
+  TextEditingValue? imageAwareDelete(TextEditingValue v,
+      {required bool forward}) {
+    final sel = v.selection;
+    if (!sel.isValid || !sel.isCollapsed) return null;
+    final t = v.text, at = sel.baseOffset;
+    int startOf(int i) => i == 0 ? 0 : t.lastIndexOf('\n', i - 1) + 1;
+    int endOf(int i) {
+      final e = t.indexOf('\n', i);
+      return e < 0 ? t.length : e;
+    }
+
+    bool picture(int s, int e) => _imageLineRe.hasMatch(t.substring(s, e));
+    TextEditingValue remove(int s, int e) => e < t.length
+        ? _spliced(v, s, e + 1)
+        : _spliced(v, s > 0 ? s - 1 : s, e);
+
+    final s = startOf(at), e = endOf(at);
+    if (picture(s, e) && (forward ? at < e : at > s)) return remove(s, e);
+    if (!forward && at == s && s > 0 && picture(startOf(s - 1), s - 1)) {
+      return remove(startOf(s - 1), s - 1);
+    }
+    if (forward && at == e && e < t.length && picture(e + 1, endOf(e + 1))) {
+      return remove(e + 1, endOf(e + 1));
+    }
+    return null;
+  }
+
   /// Surrogate-pair-safe neighbours must not split a supplementary character.
   static int _prevBoundary(String t, int at) {
     if (at <= 0) return 0;
@@ -510,6 +552,13 @@ class LiveMarkdownController extends TextEditingController {
     if (c >= 0xD800 && c <= 0xDBFF && i < t.length) return i + 1;
     return i;
   }
+
+  /// Hidden lengths either side of a run's visible text. A link shows only
+  /// its label: `[[` + label + `|id]]`, `[` + label + `](url)`.
+  static (int, int) _markerLengths(MdMatch c, int length) =>
+      c.kind == MdInline.wikiLink || c.kind == MdInline.extLink
+          ? (c.openLen, length - c.openLen - c.label!.length)
+          : (c.openLen, c.closeLen);
 
   static TextEditingValue _spliced(TextEditingValue v, int from, int to,
           {int? keep}) =>
@@ -1106,6 +1155,7 @@ class LiveMarkdownController extends TextEditingController {
             label: line,
             labelStyle: refStyle,
             onResize: (w, h) => resizeImageLine(lineStart, lineEnd, line, w, h),
+            onSave: onSaveImage == null ? null : () => onSaveImage!(bytes),
           ),
         ));
         out.add(TextSpan(text: line.substring(1), style: _hidden(base)));
@@ -1357,11 +1407,14 @@ class LiveMarkdownController extends TextEditingController {
                   : Color(0xFF000000 | v));
         case MdInline.wikiLink:
         case MdInline.extLink:
+          // A link is its words (C6): the target hides like any marker and
+          // Ctrl+K edits it.
+          (openLen, closeLen) = _markerLengths(c, m.end - m.start);
+          inner = cBase.copyWith(
+              color: dark ? OnoteColors.ink300 : OnoteColors.ink600,
+              decoration: TextDecoration.underline);
         case MdInline.bareUrl:
         case MdInline.math: // handled above; listed to keep the switch total
-          // The editor has no live form for these yet, so they stay legible
-          // source. Zero-width markers would hide half a URL and leave the
-          // caret walking through characters nobody can see.
           openLen = closeLen = 0;
           inner = cBase.copyWith(
               color: dark ? OnoteColors.ink300 : OnoteColors.ink600);
@@ -1525,9 +1578,11 @@ class _EditImage extends StatefulWidget {
     required this.labelStyle,
     required this.onResize,
     required this.onNeedWidth,
+    this.onSave,
   });
 
   final Uint8List bytes;
+  final Future<void> Function()? onSave;
 
   /// The ` =WxH` suffix, if the reference carries one.
   final double? width, height;
@@ -1662,7 +1717,7 @@ class _EditImageState extends State<_EditImage> {
       });
       return const SizedBox.shrink();
     });
-    return Padding(
+    final picture = Padding(
       padding: EdgeInsets.only(
           left: widget.indent, top: sized ? 0 : 4, bottom: sized ? 0 : 4),
       child: Stack(
@@ -1686,6 +1741,21 @@ class _EditImageState extends State<_EditImage> {
           Positioned(right: 0, bottom: 0, child: _handle()),
         ],
       ),
+    );
+    if (widget.onSave == null) return picture;
+    return GestureDetector(
+      onSecondaryTapUp: (d) async {
+        final at = d.globalPosition;
+        final pick = await showMenu<bool>(
+          context: context,
+          position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+          items: [
+            PopupMenuItem(value: true, child: Text(tr(context, 'Save picture as…'))),
+          ],
+        );
+        if (pick == true) await widget.onSave!();
+      },
+      child: picture,
     );
   }
 

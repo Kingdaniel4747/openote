@@ -658,7 +658,7 @@ pub(crate) fn import_one(bytes: &[u8]) -> ImportedSection {
         {
             let mut lines = Vec::new();
             let mut guard = HashSet::new();
-            collect_tree(&r, &objs[ti], &res, 0, &mut lines, &mut guard);
+            collect_tree(&r, &objs[ti], &res, &HashMap::new(), &mut lines, &mut guard);
             let plains: Vec<String> = lines.iter().map(|l| l.plain()).collect();
             date_text = plains.join("\n");
             title_plains.extend(plains);
@@ -966,7 +966,7 @@ pub(crate) fn import_one(bytes: &[u8]) -> ImportedSection {
             let w = ps.f32(PID_IMG_DISPW).filter(|v| *v > 0.5).map(|v| v * UNIT_PX);
             let mut lines: Vec<Line> = Vec::new();
             let mut guard = HashSet::new();
-            collect_tree(&r, child, &res, 0, &mut lines, &mut guard);
+            collect_tree(&r, child, &res, &img_idx, &mut lines, &mut guard);
             // De-duplicate the title only where it is genuinely a duplicate:
             // the LEADING lines of the FIRST box. JCID_TITLE children are
             // already skipped above, so the old page-wide `retain` could only
@@ -3591,7 +3591,7 @@ fn parse_table(
             }
             let mut lines: Vec<Line> = Vec::new();
             let mut guard = HashSet::new();
-            collect_tree(r, cell, res, 0, &mut lines, &mut guard);
+            collect_tree(r, cell, res, img_idx, &mut lines, &mut guard);
             let refs: Vec<&Line> = lines.iter().collect();
             cells.push(outline_markdown(&refs, img_idx, None).trim().to_string());
         }
@@ -3941,11 +3941,13 @@ fn collect_tree(
     r: &Reader,
     o: &Obj,
     res: &Resolver,
-    depth: usize,
+    img_idx: &HashMap<u32, String>,
     out: &mut Vec<Line>,
     guard: &mut HashSet<usize>,
 ) {
-    collect_inner(r, o, res, depth, false, String::new(), out, guard);
+    let start = out.len();
+    collect_inner(r, o, res, img_idx, 0, false, String::new(), out, guard);
+    number_lists(&mut out[start..]);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3953,6 +3955,7 @@ fn collect_inner(
     r: &Reader,
     o: &Obj,
     res: &Resolver,
+    img_idx: &HashMap<u32, String>,
     depth: usize,
     list_ctx: bool,
     bullet_ctx: String,
@@ -4018,7 +4021,10 @@ fn collect_inner(
                 .collect();
             let norm = |x: &str| x.split_whitespace().collect::<Vec<_>>().join(" ");
             let notation = norm(&latex) != norm(&folded);
-            if all_math && notation && !latex.trim().is_empty() {
+            // A standalone equation block has no list marker. Keep numbered
+            // equations inline, just like a formula next to ordinary text.
+            let numbered = ctx && bullet.contains(NUMBER_SLOT);
+            if all_math && notation && !latex.trim().is_empty() && !numbered {
                 out.push(Line {
                     depth,
                     tags: tags.clone(),
@@ -4127,7 +4133,9 @@ fn collect_inner(
                 // surrounding text as loose paragraphs, which is how table
                 // content used to arrive (or vanish, when the table hung off
                 // something the outline walk never reached).
-                let grid = parse_table(r, child, res, &HashMap::new());
+                // Use the same images as the orphan pass. An empty index
+                // drops cell pictures and makes that pass see a different grid.
+                let grid = parse_table(r, child, res, img_idx);
                 if !grid.is_empty() {
                     out.push(Line {
                         depth,
@@ -4166,6 +4174,7 @@ fn collect_inner(
                 r,
                 child,
                 res,
+                img_idx,
                 if deeper { depth + 1 } else { depth },
                 ctx,
                 bullet.clone(),
@@ -4176,8 +4185,70 @@ fn collect_inner(
     }
 }
 
-/// If any child is a NumberListNode, return its bullet string (control chars
-/// stripped; empty → a plain dash). None if the paragraph isn't a list item.
+/// OneNote stores U+FFFD followed by a control character for the style,
+/// then the punctuation. The actual number depends on the preceding items.
+const NUMBER_SLOT: char = '\u{fffd}';
+
+fn list_number(mut n: usize, style: char) -> String {
+    match style {
+        '\x01' | '\x02' => {
+            let mut s = String::new();
+            for (value, digits) in [
+                (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"),
+                (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
+                (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+            ] {
+                while n >= value {
+                    s.push_str(digits);
+                    n -= value;
+                }
+            }
+            if style == '\x01' { s.make_ascii_uppercase(); }
+            s
+        }
+        '\x03' | '\x04' => {
+            let base = if style == '\x03' { b'A' } else { b'a' };
+            let mut s = String::new();
+            while n > 0 {
+                n -= 1;
+                s.insert(0, (base + (n % 26) as u8) as char);
+                n /= 26;
+            }
+            s
+        }
+        _ => n.to_string(),
+    }
+}
+
+fn number_lists(lines: &mut [Line]) {
+    let mut counts = Vec::new();
+    for line in lines {
+        if line.is_blank() {
+            continue;
+        }
+        // Returning to a parent closes its sub-list. A paragraph or plain
+        // bullet ends the list at its own depth, but leaves ancestors intact.
+        if !line.is_list || !line.bullet.contains(NUMBER_SLOT) {
+            counts.truncate(line.depth);
+            continue;
+        }
+        counts.resize(line.depth + 1, 0usize);
+        counts[line.depth] += 1;
+        let mut pattern = line.bullet.chars().peekable();
+        let mut marker = String::new();
+        while let Some(c) = pattern.next() {
+            if c == NUMBER_SLOT {
+                let style = pattern.next_if(|ch| ch.is_control()).unwrap_or('\0');
+                marker.push_str(&list_number(counts[line.depth], style));
+            } else if !c.is_control() {
+                marker.push(c);
+            }
+        }
+        line.bullet = marker;
+    }
+}
+
+/// Keep the style byte on numbered markers until the whole outline is known.
 fn list_bullet(r: &Reader, children: &[u32], res: &Resolver, rev: usize) -> Option<String> {
     for &cid in children {
         if let Some(idx) = res.get(cid, rev) {
@@ -4186,10 +4257,10 @@ fn list_bullet(r: &Reader, children: &[u32], res: &Resolver, rev: usize) -> Opti
                 let mut bullet = String::new();
                 for (pid, bytes) in string_props(r, c.stp, c.cb) {
                     if pid == PID_BULLET {
-                        bullet = decode_utf16(&bytes)
-                            .chars()
-                            .filter(|ch| !ch.is_control() && *ch != '\0')
-                            .collect();
+                        bullet = decode_utf16(&bytes);
+                        if !bullet.contains(NUMBER_SLOT) {
+                            bullet.retain(|ch| !ch.is_control());
+                        }
                         break;
                     }
                 }
@@ -6161,7 +6232,7 @@ mod tests {
         let r = Reader { d: &blob };
         let mut out = Vec::new();
         let mut guard = HashSet::new();
-        collect_tree(&r, &objs[0], &res, 0, &mut out, &mut guard);
+        collect_tree(&r, &objs[0], &res, &HashMap::new(), &mut out, &mut guard);
         out
     }
 
@@ -7768,6 +7839,96 @@ mod tests {
     /// filters them out, and a blank line is the whole subject here.
     fn box_markdown(page: &ImportedPage) -> Vec<&str> {
         page.boxes.iter().map(|b| b.markdown.as_str()).collect()
+    }
+
+    // Exercise the binary importer, including the second pass for orphan tables.
+    fn import_outline(mut items: Vec<Decl>, children: &[u8], extra: &[u8]) -> ImportedPage {
+        let mut f = OneFile::new();
+        let (space_guid, page_guid, dir_guid) = ([0xC3; 16], [0x51; 16], [0xDE; 16]);
+        items.extend([
+            decl(1, JCID_PAGE_NODE, kids_blob(&[2])),
+            decl(2, JCID_OUTLINE, kids_blob(&[3])),
+            decl(3, JCID_OUTLINE_ELEMENT, placed_kids_blob(children, 1.0, 2.0)),
+            decl(4, JCID_PAGE_METADATA, page_id_blob(&page_guid)),
+        ]);
+        let page = f.space(space_guid, &[Rev::live(&[1], items)]);
+        let dir = dir_space(&mut f, dir_guid, &[(space_guid, page_guid, "Notes")], &[0]);
+        let root = f.root(&[(dir, dir_guid), (page, space_guid)]);
+        let mut bytes = f.finish(root);
+        bytes.extend_from_slice(extra);
+        let mut section = import_one(&bytes);
+        assert!(section.ok, "{:?}", section.error);
+        section.pages.remove(0)
+    }
+
+    #[test]
+    fn import_numbered_lists_preserves_styles_and_nested_counters() {
+        let mut items = Vec::new();
+        for (n, marker, kids) in [
+            (10, "\u{fffd}\0.", vec![11, 12, 13]),
+            (14, "\u{fffd}\u{4})", vec![15, 16]),
+            (17, "\u{fffd}\u{4})", vec![18, 19]),
+            (20, "\u{fffd}\0.", vec![21, 22, 23]),
+            (24, "\u{fffd}\u{4})", vec![25, 26]),
+            (30, "\u{fffd}\u{1}.", vec![31, 32]),
+            (33, "\u{fffd}\u{1}.", vec![34, 35]),
+            (36, "•", vec![37, 38]),
+            (40, "\u{fffd}\u{2}.", vec![41, 42]),
+            (43, "•", vec![44, 45]),
+            (46, "\u{fffd}\u{3}.", vec![47, 48]),
+        ] {
+            items.push(decl(n, JCID_RICHTEXT, kids_blob(&kids)));
+            items.push(decl(n + 1, JCID_RICHTEXT_RUN, run_blob("item")));
+            let props = propset_blob(&[], &[(PID_BULLET, 0x07, utf16_data(marker))]);
+            items.push(decl(n + 2, JCID_NUMBER_LIST, props));
+        }
+        items.push(decl(13, JCID_OUTLINE_GROUP, kids_blob(&[14, 17])));
+        items.push(decl(23, JCID_OUTLINE_GROUP, kids_blob(&[24])));
+        items.extend(para(27, Some("break")));
+        let page = import_outline(items, &[10, 20, 27, 30, 33, 36, 40, 43, 46], &[]);
+        assert_eq!(page_lines(&page), [
+            "1. item", "a) item", "b) item", "2. item", "a) item", "break",
+            "I. item", "II. item", "• item", "i. item", "• item", "A. item",
+        ]);
+    }
+
+    #[test]
+    fn import_numbered_formula_keeps_its_marker() {
+        let marker = propset_blob(&[], &[(PID_BULLET, 0x07, utf16_data("\u{fffd}\0."))]);
+        let formula = runs_blob("\u{FDD0}n\u{FDEE}2\u{FDEF}", &[], &[30], None);
+        let items = vec![
+            decl(10, JCID_RICHTEXT, kids_blob(&[11, 12])),
+            decl(11, JCID_RICHTEXT_RUN, formula),
+            decl(12, JCID_NUMBER_LIST, marker),
+            style_decl(30, &[(PID_FONT, 0x07, utf16_data("Cambria Math"))]),
+        ];
+        let page = import_outline(items, &[10], &[]);
+        assert_eq!(page_lines(&page), [r"1. $\frac{n}{2}$"]);
+    }
+
+    #[test]
+    fn import_table_picture_stays_in_the_original_table_exactly_once() {
+        let size = 1.0f32.to_bits();
+        let image = propset_blob(&[], &[
+            u32_prop(PID_IMG_NATW, size),
+            u32_prop(PID_IMG_NATH, size),
+        ]);
+        let items = vec![
+            decl(10, JCID_TABLE, kids_blob(&[11])),
+            decl(11, JCID_TABLE_ROW, kids_blob(&[12])),
+            decl(12, JCID_TABLE_CELL, kids_blob(&[13])),
+            decl(13, JCID_IMAGE, image),
+        ];
+        // The importer scans only the PNG signature, IHDR dimensions and IEND.
+        let mut png = PNG_SIG.to_vec();
+        png.extend_from_slice(b"\0\0\0\rIHDR\0\0\0\x3c\0\0\0\x3cIEND\0\0\0\0");
+        let page = import_outline(items, &[10], &png);
+        assert_eq!(page.images.len(), 1);
+        assert!(page.images[0].in_flow);
+        let tables: Vec<_> = page.boxes.iter().filter(|b| b.kind == "table").collect();
+        assert_eq!(tables.len(), 1, "an image must not make a second, orphan table");
+        assert_eq!(tables[0].cells[0][0], "![image](onote-img://0 =60x60)");
+        assert_eq!((tables[0].x, tables[0].y), (60.0, 120.0));
     }
 
     /// Backlog #56, "collisions across flow groups", half one: the same

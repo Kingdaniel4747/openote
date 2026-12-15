@@ -116,6 +116,13 @@ void main() {
       }
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text('Search'), findsNothing);
+      // Size on the card; its parts, the folder and "Open folder" in the menu.
+      expect(find.textContaining(RegExp(r'· [\d.]+ (B|KB|MB)$')), findsOneWidget);
+      await tester.tap(find.byTooltip('Notebook options'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pictures & files'), findsOneWidget);
+      expect(find.text('Open folder'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

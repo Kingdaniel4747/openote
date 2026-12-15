@@ -20,7 +20,9 @@ void main() {
   late AppState app;
   late NotebookRef source, destination;
   late TreeNode section, target, page, child;
+  late bool workspaceFlushed;
   setUp(() async {
+    workspaceFlushed = false;
     directory = Directory.systemTemp.createTempSync('openote_move_');
     repo = await Repository.openAt(directory);
     source = await repo.createNotebook('Source book');
@@ -47,7 +49,7 @@ void main() {
   });
   tearDown(() async {
     await app.flushSave();
-    await repo.flushWorkspace();
+    if (!workspaceFlushed) await repo.flushWorkspace();
     app.dispose();
     directory.deleteSync(recursive: true);
   });
@@ -110,6 +112,235 @@ void main() {
     await app.selectNotebook(destination.id);
     await app.moveNodeTo(page.id, source.id, sectionId: section.id);
     expect(repo.loadNodes(source.id).any((n) => n.id == child.id), isTrue);
+  });
+
+  TreeNode groupWithSection() {
+    final group = app.importNode(source.id,
+        TreeNode(kind: NodeKind.sectionGroup, title: 'Maths', color: 'blue'));
+    repo.upsertNode(source.id, section..parentId = group.id);
+    app.reloadNodes();
+    return group;
+  }
+
+  test('group keeps hierarchy, passcodes, pictures and recycled sections',
+      () async {
+    final group = groupWithSection();
+    final old = app.importNode(source.id,
+        TreeNode(kind: NodeKind.section, parentId: group.id, title: 'Old'));
+    final oldPage = app.importNode(source.id,
+        TreeNode(kind: NodeKind.page, parentId: old.id, title: 'Old page'));
+    repo.softDeleteNode(source.id, old.id);
+    app.reloadNodes();
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final hash = repo.putBlob(source.id, bytes, 'image/png');
+    repo.writePage(
+        source.id,
+        child.id,
+        [
+          Block(type: BlockType.image, x: 0, y: 200, content: {'blob': hash})
+        ],
+        PageProps());
+    app.protectNode(group.id, 'group', UnlockPolicy.session);
+    app.protectNode(child.id, 'child', UnlockPolicy.session);
+    await expectLater(
+        app.moveNodeTo(group.id, destination.id), throwsStateError);
+    expect(app.unlockNode(group.id, 'group'), isTrue);
+    await app.moveNodeTo(group.id, destination.id);
+    expect(app.node(group.id), isNull);
+    expect(repo.getBlob(destination.id, hash), bytes);
+    expect(repo.loadDeletedNodes(destination.id).map((n) => n.id),
+        containsAll([old.id, oldPage.id]));
+    repo.restoreNode(destination.id, old.id);
+    await app.selectNotebook(destination.id);
+    expect(app.node(group.id)!.color, 'blue');
+    expect(app.node(section.id)!.parentId, group.id);
+    expect(app.node(oldPage.id)!.parentId, old.id);
+    expect(app.node(child.id)!.parentId, section.id);
+    expect(app.node(child.id)!.level, 1);
+    expect(app.isLocked(page.id), isTrue);
+    expect(app.unlockNode(page.id, 'group'), isTrue);
+    expect(app.isLocked(child.id), isTrue);
+    expect(app.unlockNode(child.id, 'child'), isTrue);
+  });
+
+  testWidgets('group menu offers another notebook without a section picker',
+      (tester) async {
+    final group = groupWithSection();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => showNodeMenu(context, app, group,
+                        canIndent: false, position: const Offset(100, 100)),
+                    child: const Text('Open menu'))))));
+    await tester.tap(find.text('Open menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move to…'), findsOneWidget);
+    await tester.tap(find.text('Move to…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Destination book'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    app.cancelPendingSave();
+  });
+
+  for (final kind in NodeKind.values) {
+    test('cross-book undo and redo restore $kind at its original position',
+        () async {
+      final group = groupWithSection();
+      final root = switch (kind) {
+        NodeKind.sectionGroup => group,
+        NodeKind.section => section,
+        NodeKind.page => child,
+      };
+      final parent = root.parentId;
+      final position = root.position;
+      final level = root.level;
+      await app.selectPage(child.id);
+      await app.moveNodeTo(root.id, destination.id,
+          sectionId: kind == NodeKind.page ? target.id : null);
+      expect(app.canUndo, isTrue);
+      app.undo();
+      await app.runMediaImport(() async {});
+      expect(app.node(root.id)!.parentId, parent);
+      expect(app.node(root.id)!.position, position);
+      expect(app.node(root.id)!.level, level);
+      expect(app.node(child.id)!.level, 1);
+      expect(
+          repo.loadNodes(destination.id).any((n) => n.id == child.id), isFalse);
+      expect(app.canRedo, isTrue);
+      app.redo();
+      await app.runMediaImport(() async {});
+      expect(app.node(root.id), isNull);
+      expect(
+          repo.loadNodes(destination.id).any((n) => n.id == child.id), isTrue);
+    });
+  }
+
+  testWidgets(
+      'a group with an every-visit passcode can move after verification',
+      (tester) async {
+    final group = groupWithSection();
+    app.protectNode(group.id, 'pw', UnlockPolicy.always);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => showNodeMenu(context, app, group,
+                        canIndent: false, position: const Offset(100, 100)),
+                    child: const Text('Open menu'))))));
+    await tester.tap(find.text('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'pw');
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    for (var i = 0; app.node(group.id) != null && i < 100; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    // This write belongs to the widget clock. Drain it before leaving the
+    // fake-async zone, where the normal tearDown can no longer pump it.
+    repo.flushWorkspace().then((_) => workspaceFlushed = true);
+    for (var i = 0; !workspaceFlushed && i < 100; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(workspaceFlushed, isTrue);
+    app.cancelPendingSave();
+    expect(app.node(group.id), isNull);
+    expect(repo.getSetting('protect:${destination.id}:${group.id}'), isNotNull);
+  });
+
+  test('removing the old parent passcode cannot undo into an open group',
+      () async {
+    final group = groupWithSection();
+    app.protectNode(group.id, 'pw', UnlockPolicy.session);
+    app.unlockNode(group.id, 'pw');
+    await app.moveNodeTo(section.id, destination.id);
+    expect(app.unprotectNode(group.id, 'pw'), isTrue);
+    app.undo();
+    await app.runMediaImport(() async {});
+    expect(app.node(section.id), isNull);
+    await app.selectNotebook(destination.id);
+    expect(app.isLocked(page.id), isTrue);
+  });
+
+  test('a new parent passcode prevents redo from dropping protection',
+      () async {
+    final group = groupWithSection();
+    await app.moveNodeTo(section.id, destination.id);
+    app.undo();
+    await app.runMediaImport(() async {});
+    app.protectNode(group.id, 'pw', UnlockPolicy.session);
+    app.redo();
+    await app.runMediaImport(() async {});
+    expect(app.node(section.id), isNotNull);
+    expect(app.isLocked(page.id), isTrue);
+  });
+
+  test('undo refuses a group that acquired a new section', () async {
+    final group = groupWithSection();
+    await app.moveNodeTo(group.id, destination.id);
+    final extra = repo.upsertNode(destination.id,
+        TreeNode(kind: NodeKind.section, title: 'Added', parentId: group.id));
+    app.undo();
+    await app.runMediaImport(() async {});
+    expect(app.node(group.id), isNull);
+    expect(repo.loadNodes(destination.id).map((n) => n.id),
+        containsAll([extra.id, group.id, section.id, page.id, child.id]));
+    expect(app.canRedo, isFalse);
+  });
+
+  test('a missing picture aborts the entire group and leaves no target lock',
+      () async {
+    final group = groupWithSection();
+    app.protectNode(child.id, 'pw', UnlockPolicy.session);
+    repo.writePage(
+        source.id,
+        child.id,
+        [
+          Block(
+              type: BlockType.image,
+              x: 0,
+              y: 200,
+              content: {'blob': List.filled(64, 'b').join()})
+        ],
+        PageProps());
+    await expectLater(
+        app.moveNodeTo(group.id, destination.id), throwsStateError);
+    expect(repo.loadNodes(source.id).map((n) => n.id),
+        containsAll([group.id, section.id, page.id, child.id]));
+    expect(repo.loadNodes(destination.id).map((n) => n.id),
+        isNot(contains(group.id)));
+    expect(repo.getSetting('protect:${destination.id}:${child.id}'), isNull);
+    expect(app.isLocked(child.id), isTrue);
+  });
+
+  test('undo restores inherited protection and redo carries it again',
+      () async {
+    final group = groupWithSection();
+    app.protectNode(group.id, 'secret', UnlockPolicy.session);
+    expect(app.unlockNode(group.id, 'secret'), isTrue);
+    await app.moveNodeTo(section.id, destination.id);
+    await app.selectNotebook(destination.id);
+    expect(app.isLocked(page.id), isTrue);
+    app.undo();
+    await app.runMediaImport(() async {});
+    await app.selectNotebook(source.id);
+    expect(app.governingNode(page.id), group.id);
+    expect(app.isLocked(page.id), isTrue);
+    app.redo();
+    await app.runMediaImport(() async {});
+    await app.selectNotebook(destination.id);
+    expect(app.isLocked(page.id), isTrue);
+    expect(app.unlockNode(page.id, 'secret'), isTrue);
   });
 
   test('section keeps live and deleted pages and passcodes', () async {

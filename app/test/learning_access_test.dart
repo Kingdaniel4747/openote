@@ -242,7 +242,7 @@ void main() {
         throwsFormatException);
   });
 
-  test('protection changes in another pane revoke stale learning unlocks',
+  test('a local unlock in another pane never grants MCP access',
       () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final split = await app.createSplitEditor();
@@ -254,8 +254,12 @@ void main() {
         access.call('read_page', {'pageId': first}), throwsFormatException);
     split.reloadProtection();
     expect(split.unlockNode(first, 'first-passcode'), true);
-    expect(body(await access.call('read_page', {'pageId': first}))['text'],
-        contains('Unsaved first'));
+    expect(split.isLocked(first), isFalse);
+    await expectLater(
+        access.call('read_page', {'pageId': first}), throwsFormatException);
+    await expectLater(
+        access.call('read_page_image', {'pageId': first}), throwsFormatException);
+    expect(body(await access.call('list_pages', {}))['total'], 1);
     app.protectNode(first, 'new-passcode', UnlockPolicy.session);
     await expectLater(
         access.call('read_page', {'pageId': first}), throwsFormatException);

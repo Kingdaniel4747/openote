@@ -251,6 +251,71 @@ void main() {
     expect(repo.getBlob(ref.id, hash), bytes);
   });
 
+  test('a table picture survives storage and fits its own column', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final (repo, app, ref) = await fixture('onote_writer_cell_');
+    final bytes = Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]);
+    final source = page('P', imageBase64: base64Encode(bytes));
+    source['images'].single['in_flow'] = true;
+    source['boxes'] = [
+      {
+        'kind': 'table',
+        'flow': 1,
+        'y': 100.0,
+        'col_w': [240.0, 116.0],
+        'cells': [
+          ['Label![x](onote-img://9)', '![image](onote-img://0 =200x400)'],
+          ['![small](onote-img://0 =30x60)', 'Caption'],
+        ],
+      },
+      {'kind': 'text', 'flow': 1, 'y': 120.0, 'markdown': 'After'},
+    ];
+    await startImportWriter(
+      config(ref, packageJson([section('S', [source])])),
+      frameYield: tick,
+    ).result;
+    app.endExclusiveImport(ref.id);
+    final pageId =
+        repo.loadNodes(ref.id).firstWhere((n) => n.kind == NodeKind.page).id;
+    final blocks = repo.readPage(ref.id, pageId).blocks;
+    final table = blocks.singleWhere((b) => b.type == BlockType.table);
+    final cells = table.content['cells'] as List;
+    final image = cells[0][1] as String;
+    expect(image, matches(r'^!\[image\]\(sha256:[0-9a-f]{64} =100x200\)$'));
+    final hash = image.split('sha256:').last.split(' ').first;
+    expect(repo.getBlob(ref.id, hash), bytes);
+    expect(cells[0][0], 'Label');
+    expect(cells[1], ['![small](sha256:$hash =30x60)', 'Caption']);
+    expect(blocks.where((b) => b.type == BlockType.image), isEmpty);
+    expect(blocks.singleWhere((b) => b.type == BlockType.text).y,
+        closeTo(table.y + 200 + 60 + 2 * 13 + 20, 1));
+  });
+
+  test('an imported JPEG is labelled a JPEG, not a PNG', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final (repo, app, ref) = await fixture('onote_writer_jpeg_');
+    final bytes = Uint8List.fromList(
+        [0xff, 0xd8, 0xff, 0xe0, ...List.generate(512, (i) => i & 0xFF)]);
+
+    await startImportWriter(
+      config(
+          ref,
+          packageJson([
+            section('S', [page('P', imageBase64: base64Encode(bytes))])
+          ])),
+      frameYield: tick,
+    ).result;
+
+    app.endExclusiveImport(ref.id);
+    final pageId =
+        repo.loadNodes(ref.id).firstWhere((n) => n.kind == NodeKind.page).id;
+    final img = repo
+        .readPage(ref.id, pageId)
+        .blocks
+        .firstWhere((b) => b.type == BlockType.image);
+    expect(img.content['mime'], 'image/jpeg');
+  });
+
   test('cancel stops it, and stops it cleanly', () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final (repo, app, ref) = await fixture('onote_writer_cancel_');

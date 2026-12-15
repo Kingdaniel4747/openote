@@ -24,6 +24,47 @@ void main() {
     expect(flushed, isTrue);
   }
 
+  testWidgets('Delete in the menu says where it went, and Undo brings it back',
+      (tester) async {
+    late Directory directory;
+    late AppState app;
+    late TreeNode page;
+    late Repository repo;
+    await tester.runAsync(() async {
+      directory = Directory.systemTemp.createTempSync('onote_menu_delete_');
+      repo = await Repository.openAt(directory);
+      final nb = await repo.createNotebook('Menu delete');
+      app = AppState(repo)
+        ..notebookId = nb.id
+        ..spellCheckEnabled = false;
+      app.reloadNodes();
+      page = app.nodes.firstWhere((n) => n.kind == NodeKind.page);
+    });
+    addTearDown(() {
+      app.cancelPendingSave();
+      app.dispose();
+      repo.dispose();
+      directory.deleteSync(recursive: true);
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => showNodeMenu(context, app, page,
+                        canIndent: false, position: const Offset(100, 100)),
+                    child: const Text('Open page menu'))))));
+    await tester.tap(find.text('Open page menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(app.node(page.id), isNull);
+    expect(find.textContaining('to the recycle bin'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(app.node(page.id), isNotNull);
+    await flushWorkspace(tester, repo);
+  });
+
   for (final isGroup in [false, true]) {
     testWidgets(
         'section/group menu keeps colours without removed actions (group: $isGroup)',

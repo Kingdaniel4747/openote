@@ -108,6 +108,63 @@ void main() {
       app.setPdfEditorView(true);
     }
 
+    testWidgets('a page dragged onto the page becomes a link where it fell',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      late String other;
+      await t.runAsync(() async {
+        await app.addPage();
+        other = app.pageId!;
+        app.renameNode(other, 'Elsewhere');
+        await app.selectPage(app.pagesOf(app.node(other)!.parentId!).first.id);
+      });
+      t.view.physicalSize = const Size(1000, 600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      addTearDown(app.cancelPendingSave);
+      addTearDown(() async {
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 31));
+      });
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Row(children: [
+            SizedBox(
+              width: 200,
+              child: Draggable<String>(
+                data: other,
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                feedback: const SizedBox.shrink(),
+                child: const Text('Elsewhere row'),
+              ),
+            ),
+            SizedBox(width: 800, height: 600, child: PageCanvas(state: app)),
+          ]),
+        ),
+      ));
+      await t.pump();
+      await t.pump();
+
+      const drop = Offset(200 + 420, 450);
+      final drag =
+          await t.startGesture(t.getCenter(find.text('Elsewhere row')));
+      await drag.moveTo(const Offset(300, 300));
+      await t.pump();
+      await drag.moveTo(drop);
+      await t.pump();
+      await drag.up();
+      await t.pump();
+
+      final link = app.blocks.singleWhere((b) =>
+          b.type == BlockType.text &&
+          '${b.content['text']}'.contains('[[Elsewhere|$other]]'));
+      final at = app.canvas.screenToPage(drop - const Offset(200, 0));
+      // smartTextPosition lifts a box 12px and snaps it to neighbours.
+      expect(link.y, closeTo(at.dy, 24),
+          reason: 'it lands where it was dropped');
+      expect(link.x, closeTo(at.dx, 60));
+    });
+
     testWidgets('top-right rotation handle rotates media and supports undo',
         (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');

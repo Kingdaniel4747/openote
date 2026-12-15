@@ -34,10 +34,10 @@ class NotebookWriter {
   /// exits).
   final Database db;
 
-  List<TreeNode> loadNodes() {
+  List<TreeNode> loadNodes({bool includeDeleted = false}) {
     final rows = db.select(
         'SELECT id,kind,parent_id,title,position,color,level,created_at,updated_at '
-        'FROM nodes WHERE deleted_at IS NULL ORDER BY position');
+        'FROM nodes ${includeDeleted ? '' : 'WHERE deleted_at IS NULL'} ORDER BY position');
     return [
       for (final r in rows)
         TreeNode(

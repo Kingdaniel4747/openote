@@ -52,6 +52,11 @@ Future<void> showBlockMenu(
       _item('cut', Icons.cut_outlined, 'Cut', shortcut: 'Ctrl+X'),
       _item('duplicate', Icons.copy_all_outlined, 'Duplicate',
           shortcut: 'Ctrl+D'),
+      if (app.canGroupSelection)
+        _item('group', Icons.workspaces_outlined, 'Group', shortcut: 'Ctrl+G'),
+      if (app.canUngroupSelection)
+        _item('ungroup', Icons.workspaces_outlined, 'Ungroup',
+            shortcut: 'Ctrl+Shift+G'),
       // An imported PDF slide is locked so the pen can't shove it around.
       // Without a way back out, "won't move" reads as a broken control rather
       // than a state — and the slides now land on the user's own page.
@@ -123,6 +128,10 @@ Future<void> showBlockMenu(
       app.cutSelectedBlocks();
     case 'duplicate':
       app.duplicateBlock(b.id);
+    case 'group':
+      app.groupSelected();
+    case 'ungroup':
+      app.ungroupSelected();
     case 'front':
       app.bringToFront(b.id);
     case 'back':

@@ -36,7 +36,9 @@ Future<({String notebookId, String? sectionId})?> showMoveNodeDialog(
                 Text(node.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 20),
                 if (notebooks.isEmpty)
-                  const AppText('Create another notebook to move this section.')
+                  AppText(node.kind == NodeKind.sectionGroup
+                      ? 'Create another notebook to move this group.'
+                      : 'Create another notebook to move this section.')
                 else ...[
                   DropdownButtonFormField<String>(
                     initialValue: notebookId,

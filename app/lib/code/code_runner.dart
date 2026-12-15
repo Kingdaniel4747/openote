@@ -202,6 +202,25 @@ String _identifier(String raw, String fallback) {
   return s;
 }
 
+typedef _LimitC = Int32 Function(Pointer<Void>, Int32, Int32);
+typedef _LimitDart = int Function(Pointer<Void>, int, int);
+
+/// No attached databases (blocks ATTACH and VACUUM INTO) and at most 16 MB per
+/// value. True only when SQLite reports the attach limit back as 0.
+bool _lockDown(Database db) {
+  try {
+    final limit = open
+        .openSqlite()
+        .lookupFunction<_LimitC, _LimitDart>('sqlite3_limit');
+    final h = db.handle.cast<Void>();
+    limit(h, 7, 0); // SQLITE_LIMIT_ATTACHED
+    limit(h, 0, 16 * 1024 * 1024); // SQLITE_LIMIT_LENGTH
+    return limit(h, 7, -1) == 0;
+  } catch (_) {
+    return false;
+  }
+}
+
 Map<String, dynamic> _runSql(Map<String, Object?> p) {
   final lib = p['sqlite'] as String?;
   if (lib != null) {
@@ -209,6 +228,13 @@ Map<String, dynamic> _runSql(Map<String, Object?> p) {
   }
   final db = sqlite3.openInMemory();
   try {
+    // ATTACH and VACUUM INTO would let a notebook's SQL create files anywhere
+    // the user can write. Unconfirmed lockdown → do not run at all.
+    if (!_lockDown(db)) {
+      return const CodeOutput.error(
+              'SQL could not be run safely on this computer.')
+          .toJson();
+    }
     // Every table block on the page, mounted twice: as t1…tn (predictable)
     // and, when the first header cell yields a usable name, as a view under
     // that name (readable). Numbers are inserted AS numbers so AVG and

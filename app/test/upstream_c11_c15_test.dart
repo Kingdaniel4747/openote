@@ -1,0 +1,121 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:openote/canvas/media_drop.dart';
+import 'package:openote/editor/live_markdown_controller.dart';
+import 'package:openote/model/models.dart';
+import 'package:openote/state/app_state.dart';
+import 'package:openote/store/repository.dart';
+import 'package:openote/ui/app_shell.dart' show redoInFocusedField;
+
+class _NoopRepo implements Repository {
+  @override
+  final notebooksChanged = ChangeNotifier();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void main() {
+  group('a picture in the text (C11)', () {
+    const ref = '![](sha256:abc)';
+    TextEditingValue at(String text, int caret) => TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: caret));
+
+    test('Backspace just after a picture takes all of it', () {
+      final c = LiveMarkdownController(text: '', dark: false);
+      final out = c.imageAwareDelete(at('a\n$ref\nb', 2 + ref.length + 1),
+          forward: false)!;
+      expect(out.text, 'a\nb');
+      expect(out.selection.baseOffset, 2);
+    });
+
+    test('Delete just before a picture takes all of it', () {
+      final c = LiveMarkdownController(text: '', dark: false);
+      expect(c.imageAwareDelete(at('a\n$ref', 1), forward: true)!.text, 'a');
+    });
+
+    test('ordinary text is left to the usual delete', () {
+      final c = LiveMarkdownController(text: '', dark: false);
+      expect(c.imageAwareDelete(at('ab\ncd', 4), forward: false), isNull);
+    });
+  });
+
+  group('grouping (C13)', () {
+    late AppState app;
+    late Block ink, box, other;
+    setUp(() {
+      final repo = _NoopRepo();
+      app = AppState(repo)
+        ..notebookId = 'nb'
+        ..pageId = 'pg';
+      addTearDown(() {
+        app.cancelPendingSave();
+        app.dispose();
+        repo.notebooksChanged.dispose();
+      });
+      ink = Block(type: BlockType.ink, x: 0, y: 0, content: {'strokes': []});
+      box = Block(type: BlockType.text, x: 50, y: 0, content: {'text': 'x'});
+      other = Block(type: BlockType.text, x: 90, y: 0, content: {'text': 'y'});
+      app.blocks.addAll([ink, box, other]);
+    });
+
+    test('a click on one grouped thing selects the whole group', () {
+      app.selectMany([ink.id, box.id]);
+      expect(app.canGroupSelection, isTrue);
+      app.groupSelected();
+      app.select(null);
+      app.select(box.id);
+      expect(app.selectedIds, {ink.id, box.id});
+      app.select(other.id);
+      expect(app.selectedIds, {other.id});
+    });
+
+    test('ungroup, and undo brings the group back', () {
+      app.selectMany([ink.id, box.id]);
+      app.groupSelected();
+      app.ungroupSelected();
+      app.select(box.id);
+      expect(app.selectedIds, {box.id});
+      app.undo();
+      final b = app.blocks.firstWhere((b) => b.id == box.id);
+      expect(b.content['group'], isNotNull);
+    });
+  });
+
+  testWidgets('Ctrl+Y redoes in a name field (C15)', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final c = TextEditingController();
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: TextField(controller: c, autofocus: true))));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'New');
+    await t.pump(const Duration(seconds: 1));
+    await t.enterText(find.byType(TextField), 'New name');
+    await t.pump(const Duration(seconds: 1));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pump();
+    expect(c.text, 'New');
+    redoInFocusedField();
+    await t.pump();
+    expect(c.text, 'New name');
+  });
+
+  testWidgets('an SVG drawing becomes a picture (C12)', (t) async {
+    final svg = utf8.encode('<svg xmlns="http://www.w3.org/2000/svg" '
+        'width="20" height="10"><rect width="20" height="10" fill="red"/></svg>');
+    final png = await t.runAsync(() => svgToPng(Uint8List.fromList(svg)));
+    expect(png, isNotNull);
+    expect(png!.sublist(1, 4), utf8.encode('PNG'));
+    expect(await t.runAsync(() => svgToPng(Uint8List.fromList([1, 2]))),
+        isNull);
+  });
+}

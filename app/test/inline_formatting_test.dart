@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openote/editor/list_editing.dart';
+import 'package:openote/editor/live_markdown_controller.dart';
+import 'package:openote/editor/live_markdown_engine.dart';
 import 'package:openote/markdown/md_syntax.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
@@ -107,6 +109,100 @@ void main() {
         app.wrapSelection(m);
         expect(c.text, 'a ${m}word$m b', reason: 'mark "$m"');
       }
+    });
+  });
+
+  group('Ctrl+B in empty space applies to what is typed next (C1)', () {
+    TextEditingValue type(String ch) {
+      final at = c.selection.baseOffset;
+      final next = TextEditingValue(
+          text: c.text.replaceRange(at, at, ch),
+          selection: TextSelection.collapsed(offset: at + ch.length));
+      final v = PendingMarksFormatter(app, c).formatEditUpdate(c.value, next);
+      c.value = v;
+      return v;
+    }
+
+    test('the button lights, and the next letters come out bold', () {
+      if (!haveSqlite) return;
+      edit('word |');
+      app.wrapSelection('**');
+      expect(c.text, 'word ', reason: 'still no markers written');
+      expect(app.marksAtCaret(), contains(MdInline.bold));
+      type('n');
+      type('e');
+      type('w');
+      expect(c.text, 'word **new**');
+      expect(app.marksAtCaret(), contains(MdInline.bold));
+    });
+
+    test('bold and italic together, and pressing again disarms', () {
+      if (!haveSqlite) return;
+      edit('word |');
+      app.wrapSelection('**');
+      app.wrapSelection('*');
+      type('x');
+      expect(c.text, 'word ***x***');
+      edit('word |');
+      app.wrapSelection('**');
+      app.wrapSelection('**');
+      type('x');
+      expect(c.text, 'word x');
+    });
+
+    test('moving the caret first disarms it', () {
+      if (!haveSqlite) return;
+      edit('word |');
+      app.wrapSelection('**');
+      final moved = c.value.copyWith(
+          selection: const TextSelection.collapsed(offset: 0));
+      c.value = PendingMarksFormatter(app, c).formatEditUpdate(c.value, moved);
+      type('x');
+      expect(c.text, 'xword ');
+    });
+  });
+
+  group('Ctrl+K (C6)', () {
+    test('turns the selection into a link and edits it in place', () {
+      if (!haveSqlite) return;
+      edit('see «docs» now');
+      app.setLink(app.linkAtCaret()!, 'docs', 'x.test');
+      expect(c.text, 'see [docs](https://x.test) now');
+      c.selection = const TextSelection.collapsed(offset: 6);
+      final at = app.linkAtCaret()!;
+      expect(at.target, 'https://x.test');
+      app.setLink(at, 'the docs', 'https://y.test');
+      expect(c.text, 'see [the docs](https://y.test) now');
+      c.selection = const TextSelection.collapsed(offset: 6);
+      app.setLink(app.linkAtCaret()!, 'the docs', '');
+      expect(c.text, 'see the docs now', reason: 'no address = no link');
+    });
+
+    test('a page link keeps its page', () {
+      if (!haveSqlite) return;
+      // Not edit(): its `|` marks the caret.
+      c.value = const TextEditingValue(
+          text: 'go [[Old|p1]] now',
+          selection: TextSelection.collapsed(offset: 6));
+      app.setLink(app.linkAtCaret()!, 'New', '');
+      expect(c.text, 'go [[New|p1]] now');
+    });
+  });
+
+  group('deleting a selected formatted word (C3)', () {
+    test('takes the markers with it', () {
+      final lc = LiveMarkdownController(text: '', dark: false);
+      addTearDown(lc.dispose);
+      const v = TextEditingValue(
+          text: 'a **bold** c',
+          selection: TextSelection(baseOffset: 4, extentOffset: 8));
+      lc.text = v.text;
+      expect(lc.markerAwareDelete(v, forward: false)?.text, 'a  c');
+      const part = TextEditingValue(
+          text: 'a **bold** c',
+          selection: TextSelection(baseOffset: 4, extentOffset: 6));
+      expect(lc.markerAwareDelete(part, forward: false), isNull,
+          reason: 'part of a word is the ordinary delete');
     });
   });
 

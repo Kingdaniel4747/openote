@@ -9,7 +9,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart'; // ThemeMode + widgets
 import 'package:path/path.dart' as p;
 import 'package:super_clipboard/super_clipboard.dart'
-    show Formats, SystemClipboard;
+    show DataWriterItem, Formats, SystemClipboard;
 
 import '../canvas/align_guides.dart';
 import '../api/learning_access.dart';
@@ -30,6 +30,7 @@ import '../ink/ink_codec.dart';
 import '../ink/ink_storage.dart';
 import '../ink/handwriting_profile.dart';
 import '../editor/list_editing.dart';
+import '../export/clipboard_export.dart';
 import '../markdown/md_syntax.dart';
 import '../update/app_update.dart';
 import '../store/repository.dart';
@@ -210,6 +211,15 @@ class SaveProblem {
   @override
   String toString() => message;
 }
+
+// Only tree metadata is held for undo. Page contents are always read from
+// the current notebook, including edits made after the move.
+typedef _MoveEnd = ({
+  String notebook,
+  List<TreeNode> nodes,
+  Map<String, Object?> protections,
+});
+typedef _Move = ({_MoveEnd from, _MoveEnd to});
 
 /// App-wide state. Deliberately simple (ChangeNotifier) for the MVP; the
 /// domain layer beneath it is what carries forward.
@@ -431,7 +441,26 @@ class AppState extends ChangeNotifier
   /// Replaces the `app.nodes = repo.loadNodes(id)` line that used to be copied
   /// at every mutation site, importers included.
   void reloadNodes() {
-    if (notebookId != null) nodes = _repo.loadNodes(notebookId!);
+    if (notebookId == null) return;
+    nodes = _repo.loadNodes(notebookId!);
+    _refreshProtectionPeers();
+  }
+
+  // Inherited protection depends on both position and parent. A second pane
+  // must not keep showing a page that has just moved under a passcode.
+  void _refreshProtectionPeers() {
+    if (!_anyProtection || notebookId == null) return;
+    final owner = _editorOwner ?? this;
+    if (owner._editors.isEmpty) return;
+    for (final editor in [owner, ...owner._editors]) {
+      if (editor == this ||
+          editor._disposed ||
+          editor.notebookId != notebookId) {
+        continue;
+      }
+      editor.nodes = _repo.loadNodes(notebookId!);
+      editor.notifyListeners();
+    }
   }
 
   // ── Read access to ANY notebook, for the external API (spec 14) ───────
@@ -483,25 +512,42 @@ class AppState extends ChangeNotifier
 
   bool isPageLocked(String pageId) => isLocked(pageId);
 
-  final Map<String, String> _learningUnlockRecords = {};
+  // A visit ends when this editor leaves its page. Each window is independent
+  // of the source page and of other windows onto the same source.
+  String? _visitRoot;
+  final Map<String, (String, String)> _windowUnlocks = {};
 
-  /// Consult persisted protection as well as the focused pane's unlocks.
-  /// A lock changed in the other split pane must take effect immediately.
+  // A recycled source has lost its ancestry. Its former section may have
+  // protected it even if the page itself has no passcode.
+  bool windowSourceUnavailable(String id) => _anyProtection && node(id) == null;
+
+  bool windowLocked(String blockId, String sourceId) {
+    final root = governingNode(sourceId);
+    return root != null && _windowUnlocks[blockId] != (sourceId, root);
+  }
+
+  bool unlockWindow(String blockId, String sourceId, String passcode) {
+    final root = governingNode(sourceId);
+    if (root == null || protectionFor(root)?.matches(passcode) != true) {
+      return false;
+    }
+    _windowUnlocks[blockId] = (sourceId, root);
+    notifyListeners();
+    return true;
+  }
+
+  void _endVisit() {
+    _visitRoot = null;
+    _windowUnlocks.clear();
+  }
+
+  /// MCP never inherits a local unlock. Read shared settings so a change in
+  /// another pane also takes effect for requests already in progress.
   bool isLearningPageLocked(String pageId) {
     String? current = pageId;
     final visited = <String>{};
     while (current != null && visited.add(current)) {
-      final raw = _repo.getSetting(_protectKey(current));
-      if (raw != null) {
-        final record = ProtectionRecord.fromJson(raw);
-        if (record == null ||
-            !_unlocked.containsKey(current) ||
-            _learningUnlockRecords[current] != jsonEncode(record.toJson())) {
-          return true;
-        }
-        final until = _unlocked[current];
-        return until != null && !DateTime.now().isBefore(until);
-      }
+      if (_repo.getSetting(_protectKey(current)) != null) return true;
       current = _protectionParent(node(current));
     }
     return current != null; // Corrupt ancestry fails closed.
@@ -526,7 +572,7 @@ class AppState extends ChangeNotifier
   void reloadProtection() {
     _protectedIds.clear();
     _unlocked.clear();
-    _learningUnlockRecords.clear();
+    _endVisit();
     if (notebookId == null) return;
     final prefix = 'protect:${notebookId!}:';
     for (final k in _repo.settingKeys()) {
@@ -593,6 +639,7 @@ class AppState extends ChangeNotifier
   bool isLocked(String nodeId) {
     final root = governingNode(nodeId);
     if (root == null) return false;
+    if (nodeId == pageId && root == _visitRoot) return false;
     if (!_unlocked.containsKey(root)) return true;
     final until = _unlocked[root];
     if (until == null) return false; // session-length unlock
@@ -610,10 +657,10 @@ class AppState extends ChangeNotifier
     final rec = protectionFor(root);
     if (rec == null || !rec.matches(passcode)) return false;
     final d = rec.policy.duration;
-    // `always` is not cached at all: the next open asks again.
-    if (rec.policy != UnlockPolicy.always) {
+    if (rec.policy == UnlockPolicy.always) {
+      if (nodeId == pageId) _visitRoot = root;
+    } else {
       _unlocked[root] = d == null ? null : DateTime.now().add(d);
-      _learningUnlockRecords[root] = jsonEncode(rec.toJson());
     }
     _gateRevision++;
     notifyListeners();
@@ -626,10 +673,7 @@ class AppState extends ChangeNotifier
       _protectKey(nodeId),
       newProtection(passcode, policy).toJson(),
     );
-    _protectedIds.add(nodeId);
-    _unlocked.remove(nodeId);
-    _gateRevision++;
-    notifyListeners();
+    _protectionChanged(nodeId, protected: true);
   }
 
   /// Take the passcode off [nodeId] — only for someone who can supply it.
@@ -638,16 +682,45 @@ class AppState extends ChangeNotifier
     if (rec == null) return true;
     if (!rec.matches(passcode)) return false;
     _repo.setSetting(_protectKey(nodeId), null);
-    _protectedIds.remove(nodeId);
-    _unlocked.remove(nodeId);
-    _gateRevision++;
-    notifyListeners();
+    _protectionChanged(nodeId, protected: false);
     return true;
+  }
+
+  void _protectionChanged(String id, {required bool protected}) {
+    final owner = _editorOwner ?? this;
+    for (final editor in [owner, ...owner._editors]) {
+      // Replaying a move after changing an ancestor's passcode could return
+      // the subtree without its inherited protection, even in another pane.
+      final move = editor._moveUndo ?? editor._moveRedo;
+      if (move != null &&
+          (move.from.notebook == notebookId ||
+              move.to.notebook == notebookId)) {
+        editor._moveUndo = editor._moveRedo = null;
+        if (editor.notebookId != notebookId && !editor._disposed) {
+          editor.notifyListeners();
+        }
+      }
+      if (editor.notebookId != notebookId || editor._disposed) continue;
+      if (protected) {
+        editor._protectedIds.add(id);
+        if (editor != this) editor.nodes = _repo.loadNodes(notebookId!);
+      } else {
+        editor._protectedIds.remove(id);
+      }
+      editor._unlocked.remove(id);
+      if (editor._visitRoot == id) editor._visitRoot = null;
+      editor._windowUnlocks.removeWhere((_, grant) => grant.$2 == id);
+      editor._gateRevision++;
+      editor.notifyListeners();
+    }
   }
 
   /// Forget every unlock now — the "Lock now" action, and what shutdown does.
   void lockAll() {
-    if (_unlocked.isEmpty) return;
+    if (_unlocked.isEmpty && _visitRoot == null && _windowUnlocks.isEmpty) {
+      return;
+    }
+    _endVisit();
     _unlocked.clear();
     _gateRevision++;
     notifyListeners();
@@ -2153,6 +2226,7 @@ class AppState extends ChangeNotifier
     collapsedPages.contains(id)
         ? collapsedPages.remove(id)
         : collapsedPages.add(id);
+    _repo.setSetting('collapsedPages', collapsedPages.toList());
     navRevision++; // lengths can alias (one collapse + one expand); this can't
     notifyListeners();
   }
@@ -2190,6 +2264,7 @@ class AppState extends ChangeNotifier
     OnoteEditSession? session,
   }) {
     activeEditor = (controller: c, block: b, contentKey: key);
+    lastEditedBlockId = b.id;
     if (session != null) activeSession = session;
     // Watch the caret so the toolbar can light up. Nothing rebuilt when the
     // selection moved, so any caret-derived state was stale by construction —
@@ -2279,6 +2354,76 @@ class AppState extends ChangeNotifier
     ae.block.content[ae.contentKey] = ae.controller.text;
     ae.block.updatedAt = nowMs();
     markDirty();
+  }
+
+  /// Ctrl+K: the link the caret or selection sits in, or else the selection
+  /// that would become one. Null outside a text box.
+  ({int start, int end, String label, String? target, bool page})?
+      linkAtCaret() {
+    final ae = activeEditor;
+    if (ae == null || ae.block.type != BlockType.text) return null;
+    final sel = ae.controller.selection;
+    if (!sel.isValid) return null;
+    final t = ae.controller.text;
+    final lineStart =
+        sel.start == 0 ? 0 : t.lastIndexOf('\n', sel.start - 1) + 1;
+    var lineEnd = t.indexOf('\n', sel.end);
+    if (lineEnd < 0) lineEnd = t.length;
+    if (lineStart <= lineEnd) {
+      for (final m in mdInlineRe.allMatches(t.substring(lineStart, lineEnd))) {
+        final c = classifyInline(m);
+        if (c.kind != MdInline.wikiLink && c.kind != MdInline.extLink) continue;
+        final s0 = lineStart + m.start, e0 = lineStart + m.end;
+        if (sel.start >= s0 && sel.end <= e0) {
+          return (
+            start: s0,
+            end: e0,
+            label: c.label!,
+            target: c.target,
+            page: c.kind == MdInline.wikiLink,
+          );
+        }
+      }
+    }
+    return (
+      start: sel.start,
+      end: sel.end,
+      label: t.substring(sel.start, sel.end),
+      target: null,
+      page: false,
+    );
+  }
+
+  /// Write a link (or, with an empty [url], plain text) over [at]. A page
+  /// link keeps its page; [url] is ignored for it.
+  void setLink(
+      ({int start, int end, String label, String? target, bool page}) at,
+      String label,
+      String url) {
+    final ae = activeEditor;
+    if (ae == null) return;
+    final t = ae.controller.text;
+    if (at.end > t.length) return;
+    label = label.replaceAll(RegExp(r'[\[\]|]'), '').trim();
+    url = url.trim();
+    if (!at.page &&
+        url.isNotEmpty &&
+        !RegExp(r'^(https?://|mailto:)', caseSensitive: false).hasMatch(url)) {
+      url = 'https://$url';
+    }
+    if (label.isEmpty) label = at.page ? at.label : url;
+    final source = at.page
+        ? (at.target == null ? '[[$label]]' : '[[$label|${at.target}]]')
+        : url.isEmpty
+            ? label
+            : '[$label]($url)';
+    pushUndo();
+    ae.controller.value = TextEditingValue(
+      text: t.replaceRange(at.start, at.end, source),
+      selection: TextSelection.collapsed(offset: at.start + source.length),
+    );
+    _commitActiveEditor();
+    notifyListeners();
   }
 
   /// True when the block being edited is a text box (enables the Home-tab
@@ -2573,9 +2718,20 @@ class AppState extends ChangeNotifier
         return;
       }
       final w = _wordAt(t, s);
-      // Nothing to format and nothing to un-format: better to do nothing
-      // than to write markers into the file and hope the user types.
-      if (w == null) return;
+      // No word here: the mark waits for what is typed next (C1), so no
+      // markers are written until there is something for them to hold.
+      if (w == null) {
+        final p = pendingMarks;
+        final marks = p != null && identical(p.controller, c) && p.at == s
+            ? [...p.marks]
+            : <(String, String)>[];
+        final i = marks.indexWhere((m) => m.$1 == mark);
+        i >= 0 ? marks.removeAt(i) : marks.add((mark, close));
+        pendingMarks =
+            marks.isEmpty ? null : (controller: c, at: s, marks: marks);
+        notifyListeners();
+        return;
+      }
       s = w.start;
       e = w.end;
     } else {
@@ -2708,6 +2864,14 @@ class AppState extends ChangeNotifier
   /// The mark that must come OFF when this one goes on. Only sub/superscript
   /// have one: nothing else in the grammar is mutually exclusive.
   static const _oppositeMark = <String, String>{'~': '^', '^': '~'};
+
+  /// Ctrl+B/I/U pressed where there is no word yet: the marks wait at [at]
+  /// for the next thing typed there (applied by the live editor).
+  ({
+    TextEditingController controller,
+    int at,
+    List<(String, String)> marks
+  })? pendingMarks;
 
   /// Marks whose grammar forbids whitespace between the markers — see the
   /// long note on `_sub`/`_sup` in markdown/md_syntax.dart.
@@ -3027,6 +3191,14 @@ class AppState extends ChangeNotifier
       scan = inner.inner;
       if (lo < 0 || hi > scan.length) break;
     }
+    final p = pendingMarks;
+    if (p != null &&
+        identical(p.controller, ae.controller) &&
+        p.at == sel.start) {
+      for (final (m, _) in p.marks) {
+        if (_markKinds[m] case final kind?) out.add(kind);
+      }
+    }
     // Bold+italic lights BOTH buttons — it is both, and a student pressing
     // Ctrl+B on it expects the bold to come off.
     if (out.contains(MdInline.boldItalic)) {
@@ -3097,6 +3269,10 @@ class AppState extends ChangeNotifier
   String? _blockClipboard;
   bool get canPasteBlocks => _blockClipboard != null;
 
+  /// The notebook the clipboard was filled in: its pictures, PDFs and files
+  /// live there, so a paste elsewhere carries them across.
+  String? _blockClipboardNotebook;
+
   /// When the block clipboard was filled (ms since epoch), and what the
   /// SYSTEM clipboard's plain text was at that same moment. Together they
   /// let a canvas Ctrl+V answer "which clipboard is newer?" — the OS cannot
@@ -3133,16 +3309,49 @@ class AppState extends ChangeNotifier
 
   void copySelectedBlocks() {
     if (selectedIds.isEmpty) return;
-    _blockClipboard = jsonEncode([
-      for (final b in blocks.where((b) => selectedIds.contains(b.id)))
-        b.toJson(),
-    ]);
+    final copied = blocks.where((b) => selectedIds.contains(b.id)).toList();
+    _blockClipboard = jsonEncode([for (final b in copied) b.toJson()]);
     _blockClipboardAt = DateTime.now().millisecondsSinceEpoch;
+    _blockClipboardNotebook = notebookId;
+    // Their words go on the system clipboard too (C9, C10): Markdown for
+    // another text box, HTML for Word and Google Docs.
+    final out = blocksForClipboard(copied);
     // Kept as a Future rather than its value: Ctrl+X → Ctrl+V can land
     // before a clipboard read completes, and the paste decision awaits the
-    // snapshot instead of racing it.
-    _systemTextWhenCopied = readSystemClipboardText();
+    // snapshot instead of racing it. Taken AFTER the write, so the blocks
+    // still count as the newer clipboard.
+    _systemTextWhenCopied = out.plain.isEmpty
+        ? readSystemClipboardText()
+        : writeSystemClipboard(out.plain, out.html)
+            .then((_) => readSystemClipboardText());
     notifyListeners();
+  }
+
+  /// The text box last typed in: where Ctrl+V puts what it pastes (C8).
+  String? lastEditedBlockId;
+
+  /// Just under the box last typed in, or null when there is none.
+  Offset? pastePointUnderLastEdited() {
+    final b = blocks.where((b) => b.id == lastEditedBlockId).firstOrNull;
+    if (b == null) return null;
+    return Offset(b.x, b.y + (b.h ?? renderSizes[b.id]?.height ?? 60) + 14);
+  }
+
+  @visibleForTesting
+  Future<void> Function(String plain, String html) writeSystemClipboard =
+      _systemWrite;
+
+  static Future<void> _systemWrite(String plain, String html) async {
+    try {
+      final clipboard = SystemClipboard.instance;
+      if (clipboard == null) return;
+      final item = DataWriterItem()
+        ..add(Formats.htmlText(html))
+        ..add(Formats.plainText(plain));
+      await clipboard.write([item]);
+    } catch (_) {
+      // Copying blocks inside Openote must work even if the system refuses.
+    }
   }
 
   /// Should a canvas Ctrl+V paste OUR copied blocks instead of the plain
@@ -3169,6 +3378,7 @@ class AppState extends ChangeNotifier
     final raw = _blockClipboard;
     if (raw == null) return;
     pushUndo();
+    _carryClipboardBlobs(raw);
     final list = (jsonDecode(raw) as List)
         .map((j) => Block.fromJson((j as Map).cast<String, dynamic>()))
         .toList();
@@ -3181,13 +3391,18 @@ class AppState extends ChangeNotifier
     // to prevent). The format is the copy, the way it is the API.
     final newIds = <String>[];
     final oldToNew = <String, String>{};
+    // A paste point moves the group as one, keeping its layout.
+    final origin = list.isEmpty
+        ? Offset.zero
+        : Offset(list.map((b) => b.x).reduce(math.min),
+            list.map((b) => b.y).reduce(math.min));
     for (final src in list) {
       final fresh = Block.fromJson({
         ...jsonDecode(jsonEncode(src.toJson())) as Map<String, dynamic>,
         'id': newId(),
       });
-      fresh.x = at?.dx ?? src.x + 28;
-      fresh.y = at?.dy ?? src.y + 28;
+      fresh.x = at == null ? src.x + 28 : at.dx + src.x - origin.dx;
+      fresh.y = at == null ? src.y + 28 : at.dy + src.y - origin.dy;
       if (fresh.type == BlockType.ink) {
         final dx = fresh.x - src.x, dy = fresh.y - src.y;
         for (final sj in (fresh.content['strokes'] as List)) {
@@ -3207,6 +3422,48 @@ class AppState extends ChangeNotifier
     selectMany(newIds);
     markDirty();
   }
+
+  /// Copies every blob the clipboard's blocks name from the notebook they were
+  /// copied in, when pasting into another one that lacks it. Content-addressed,
+  /// so every reference stays valid. Best effort per blob: one that cannot be
+  /// found stays as blank as it would have been.
+  void _carryClipboardBlobs(String raw) {
+    final from = _blockClipboardNotebook;
+    final to = notebookId;
+    if (from == null || to == null || from == to) return;
+    final wanted = <String, String>{}; // bare hash -> mime
+    void want(Object? h, String mime) {
+      if (h is! String || h.isEmpty) return;
+      wanted.putIfAbsent(
+          h.replaceFirst('sha256:', '').toLowerCase(), () => mime);
+    }
+
+    for (final j in (jsonDecode(raw) as List)) {
+      final c = ((j as Map)['content'] as Map?)?.cast<String, dynamic>();
+      if (c == null) continue;
+      final mime = c['mime'];
+      want(c['blob'], mime is String ? mime : 'application/octet-stream');
+      want(c['pdf'], 'application/pdf');
+      for (final ref in InkStorage.refsOf(c)) {
+        want(ref, inkMimeType);
+      }
+    }
+    // Pictures inside text or table cells are written as `sha256:<hex>`.
+    for (final m in _sha256Ref.allMatches(raw)) {
+      want(m.group(1), 'application/octet-stream');
+    }
+    for (final e in wanted.entries) {
+      try {
+        if (_repo.getBlob(to, e.key) != null) continue;
+        final bytes = _repo.getBlob(from, e.key);
+        if (bytes != null) importBlob(to, bytes, e.value);
+      } catch (err) {
+        debugPrint('[openote] could not carry blob ${e.key} across: $err');
+      }
+    }
+  }
+
+  static final _sha256Ref = RegExp(r'sha256:([0-9a-fA-F]{64})');
 
   /// Keeps a graph or substitute block pointing at the equation it was made
   /// from when that equation is copied or cut.
@@ -3284,8 +3541,8 @@ class AppState extends ChangeNotifier
       _editors.any((editor) => !editor._disposed && editor.hasUnsavedChanges);
   final List<String> _undo = [];
   final List<String> _redo = [];
-  bool get canUndo => _undo.isNotEmpty;
-  bool get canRedo => _redo.isNotEmpty;
+  bool get canUndo => _undo.isNotEmpty || _navUndo != null || _moveUndo != null;
+  bool get canRedo => _redo.isNotEmpty || _navRedo != null || _moveRedo != null;
 
   // ── Document engine (Rust core, optional) ─────────────────────────────
 
@@ -3315,6 +3572,13 @@ class AppState extends ChangeNotifier
     if (npw is num) navPagesW = npw.toDouble().clamp(80, 320);
     final nc = _repo.getSetting('navCollapsed');
     if (nc is bool) navCollapsed = nc;
+    for (final (key, set) in [
+      ('collapsedPages', collapsedPages),
+      ('collapsedGroups', collapsedGroups),
+    ]) {
+      final v = _repo.getSetting(key);
+      if (v is List) set.addAll(v.whereType<String>());
+    }
     final stap = _repo.getSetting('sectionTabsAbovePage');
     if (stap is bool) sectionTabsAbovePage = stap;
     final slp = _repo.getSetting('sectionLastPage');
@@ -3809,6 +4073,9 @@ class AppState extends ChangeNotifier
   ({int sections, int pages}) notebookCounts(String id) =>
       _repo.notebookCounts(id);
 
+  ({int total, int media}) notebookStorage(String id) =>
+      _repo.notebookStorage(id);
+
   /// Soft-delete a notebook to the recycle bin. Refuses the last one (there's
   /// always somewhere to be). Returns false if it couldn't (only notebook).
   Future<bool> deleteNotebook(String id) async {
@@ -3885,6 +4152,7 @@ class AppState extends ChangeNotifier
     }
     _rememberView(); // keep your place when flicking between pages (§7a.5)
     await flushSave();
+    if (pageId != id) _endVisit();
     pageId = id;
     select(null);
     _undo.clear();
@@ -4558,11 +4826,12 @@ class AppState extends ChangeNotifier
     );
     reloadNodes();
     await addPage(sectionId: n.id);
+    _recordNav(n.id, created: true); // the section, not its first page
   }
 
   void addSectionGroup() {
     final count = nodes.where((n) => n.kind == NodeKind.sectionGroup).length;
-    _putNode(
+    final g = _putNode(
       notebookId!,
       TreeNode(
         kind: NodeKind.sectionGroup,
@@ -4572,6 +4841,7 @@ class AppState extends ChangeNotifier
       ),
     );
     reloadNodes();
+    _recordNav(g.id, created: true);
     notifyListeners();
   }
 
@@ -4634,8 +4904,20 @@ class AppState extends ChangeNotifier
     final inherit = pageProps.isPaged
         ? (paper: pageProps.paperSize, landscape: pageProps.landscape)
         : null;
+    // Lines, grid and width come along too, so a ruled exercise book stays
+    // ruled page after page.
+    final paper = (
+      background: pageProps.background,
+      grid: pageProps.gridSize,
+      width: pageProps.pageWidth,
+    );
     reloadNodes();
     await selectPage(n.id);
+    pageProps
+      ..background = paper.background
+      ..gridSize = paper.grid
+      ..pageWidth = paper.width;
+    markDirty();
     if (inherit != null) {
       setPageLayout(
         'paged',
@@ -4643,7 +4925,84 @@ class AppState extends ChangeNotifier
         landscape: inherit.landscape,
       );
     }
+    _recordNav(n.id, created: true); // after the layout, which may push undo
     pendingTitleEdit = n.id; // cursor lands in the title (OneNote behaviour)
+    notifyListeners();
+  }
+
+  /// Duplicate is offered only where the copy keeps the same protection: a
+  /// copy of a page with its own passcode would come out unlocked.
+  bool canDuplicate(String id) {
+    final n = node(id);
+    if (n == null || isLocked(id)) return false;
+    if (n.kind == NodeKind.page) return !_protectedIds.contains(id);
+    if (n.kind != NodeKind.section) return false;
+    return !_protectedIds.contains(id) &&
+        !pagesOf(id).any((p) => _protectedIds.contains(p.id));
+  }
+
+  /// A full copy of a page (with its sub-pages) or a section, right below it.
+  Future<void> duplicateNode(String id) async {
+    if (!canDuplicate(id)) return;
+    await flushSave();
+    final nb = notebookId!;
+    final src = node(id)!;
+    TreeNode copyPage(TreeNode p, String parentId, String title) {
+      final copy = _putNode(
+          nb,
+          TreeNode(
+              kind: NodeKind.page,
+              parentId: parentId,
+              title: title,
+              level: p.level,
+              color: p.color,
+              position: p.position));
+      final data = _repo.readPage(nb, p.id);
+      _repo.writePage(nb, copy.id, data.blocks, data.props);
+      return copy;
+    }
+
+    final siblings = nodes
+        .where((n) => n.kind == src.kind && n.parentId == src.parentId)
+        .toList();
+    final at = siblings.indexWhere((n) => n.id == id);
+    var end = at + 1;
+    final List<TreeNode> copies;
+    if (src.kind == NodeKind.page) {
+      while (end < siblings.length && siblings[end].level > src.level) {
+        end++;
+      }
+      copies = [
+        for (final p in siblings.sublist(at, end))
+          copyPage(p, src.parentId!, p.id == id ? '${p.title} (2)' : p.title)
+      ];
+    } else {
+      final section = _putNode(
+          nb,
+          TreeNode(
+              kind: NodeKind.section,
+              parentId: src.parentId,
+              title: '${src.title} (2)',
+              color: src.color,
+              position: src.position));
+      for (final p in pagesOf(id)) {
+        copyPage(p, section.id, p.title);
+      }
+      copies = [section];
+    }
+    final ordered = [...siblings]..insertAll(end, copies);
+    var seq = nowMs();
+    for (final n in ordered) {
+      n.position = 'a${(seq++).toString().padLeft(15, '0')}';
+      _putNode(nb, n);
+    }
+    reloadNodes();
+    if (src.kind == NodeKind.page) {
+      await selectPage(copies.first.id);
+    } else {
+      await activateSection(copies.first.id);
+    }
+    _recordNav(copies.first.id, created: true);
     notifyListeners();
   }
 
@@ -4679,6 +5038,7 @@ class AppState extends ChangeNotifier
     }
     reloadNodes();
     await selectPage(n.id);
+    _recordNav(n.id, created: true);
     pendingTitleEdit = n.id;
     notifyListeners();
   }
@@ -4726,6 +5086,7 @@ class AppState extends ChangeNotifier
     n.level = (n.level + delta).clamp(0, 2);
     _putNode(notebookId!, n);
     bumpNodes();
+    _refreshProtectionPeers();
     notifyListeners();
   }
 
@@ -4803,6 +5164,36 @@ class AppState extends ChangeNotifier
     _putNode(notebookId!, n);
     reloadNodes();
     notifyListeners();
+  }
+
+  /// "Move to group ▸ New group": a group where the section stood, holding it.
+  void moveSectionToNewGroup(String sectionId) {
+    final s = node(sectionId);
+    if (s == null || s.kind != NodeKind.section) return;
+    final count = nodes.where((n) => n.kind == NodeKind.sectionGroup).length;
+    final g = _putNode(
+      notebookId!,
+      TreeNode(
+        kind: NodeKind.sectionGroup,
+        title: 'Group ${count + 1}',
+        color: _sectionColors[count % _sectionColors.length],
+        position: s.position,
+      ),
+    );
+    // Undoing "made a group" would bin the section inside it too.
+    _navUndo = _navRedo = null;
+    moveSectionToGroup(sectionId, g.id);
+  }
+
+  /// A section held over another: both go into a new group where the target
+  /// stood, the moving one after it.
+  void groupSections(String moving, String target) {
+    if (moving == target || node(moving)?.kind != NodeKind.section) return;
+    moveSectionToNewGroup(target);
+    final group = node(target)?.parentId;
+    if (group == null) return;
+    moveSectionToGroup(moving, group);
+    reorderNode(moving, target, after: true);
   }
 
   TreeNode? node(String? id) =>
@@ -4928,10 +5319,11 @@ class AppState extends ChangeNotifier
 
   /// Insert a page-link (EMBED-1) as a new text block referencing the target
   /// by stable id: `[[Title|id]]`.
-  void insertPageLink(String targetPageId) {
+  void insertPageLink(String targetPageId, {Offset? at}) {
     final target = node(targetPageId);
     if (target == null) return;
-    final pos = smartTextPosition(const Offset(pageLeftMargin, contentTop));
+    final pos =
+        smartTextPosition(at ?? const Offset(pageLeftMargin, contentTop));
     final b = addBlock(
       Block(
         type: BlockType.text,
@@ -4998,12 +5390,13 @@ class AppState extends ChangeNotifier
       _repo.loadNodes(id).where((n) => n.kind == NodeKind.section).toList();
 
   Future<void> moveNodeTo(String id, String destinationNotebook,
-          {String? sectionId}) =>
-      (_editorOwner ?? this).runMediaImport(
-          () => _moveNodeTo(id, destinationNotebook, sectionId: sectionId));
+          {String? sectionId, String? passcode}) =>
+      (_editorOwner ?? this).runMediaImport(() => _moveNodeTo(
+          id, destinationNotebook,
+          sectionId: sectionId, passcode: passcode));
 
   Future<void> _moveNodeTo(String id, String destinationNotebook,
-      {String? sectionId}) async {
+      {String? sectionId, String? passcode}) async {
     final owner = _editorOwner ?? this;
     await owner.flushSave();
     if (owner.hasUnsavedChanges) {
@@ -5011,18 +5404,19 @@ class AppState extends ChangeNotifier
     }
     final sourceNotebook = notebookId!;
     final root = node(id);
-    if (root == null ||
-        (root.kind != NodeKind.page && root.kind != NodeKind.section)) {
-      throw ArgumentError('Choose a page or section.');
+    if (root == null) throw ArgumentError('Choose an existing item.');
+    if (isLocked(id) &&
+        (passcode == null ||
+            protectionFor(governingNode(id)!)?.matches(passcode) != true)) {
+      throw StateError('Unlock this item before moving.');
     }
-    if (isLocked(id)) throw StateError('Unlock this item before moving.');
-    final targetSections = sectionsInNotebook(destinationNotebook);
     if (root.kind == NodeKind.page &&
-        !targetSections.any((s) => s.id == sectionId)) {
+        !sectionsInNotebook(destinationNotebook)
+            .any((s) => s.id == sectionId)) {
       throw ArgumentError('Choose a destination section.');
     }
     if (destinationNotebook == sourceNotebook) {
-      if (root.kind == NodeKind.section) return;
+      if (root.kind != NodeKind.page) return;
       if (root.parentId == sectionId) return;
       final record = protectionFor(governingNode(id) ?? id);
       if (record != null) {
@@ -5040,13 +5434,12 @@ class AppState extends ChangeNotifier
     }
     final branch = root.kind == NodeKind.page
         ? _pageBranch(root)
-        : [root, ...pagesOf(root.id)];
-    final peers = root.kind == NodeKind.page
-        ? _repo
-            .loadNodes(destinationNotebook)
-            .where((n) => n.parentId == sectionId)
-            .toList()
-        : targetSections;
+        : _repo.moveTree(sourceNotebook, id);
+    final isPage = root.kind == NodeKind.page;
+    final newParent = isPage ? sectionId : null;
+    final peers = _repo
+        .loadNodes(destinationNotebook)
+        .where((n) => n.parentId == newParent);
     final lastPosition = peers.map((n) => n.position).toList()..sort();
     final prefix = '${lastPosition.lastOrNull ?? 'a'}m${nowMs()}';
     final moving = [
@@ -5054,27 +5447,56 @@ class AppState extends ChangeNotifier
         TreeNode(
             id: branch[i].id,
             kind: branch[i].kind,
-            parentId: root.kind == NodeKind.page
-                ? sectionId
-                : (i == 0 ? null : root.id),
+            parentId: isPage || i == 0 ? newParent : branch[i].parentId,
             title: branch[i].title,
             color: branch[i].color,
-            position: '$prefix${i.toString().padLeft(8, '0')}',
+            position: isPage || i == 0
+                ? '$prefix${i.toString().padLeft(8, '0')}'
+                : branch[i].position,
             level:
                 branch[i].level - (root.kind == NodeKind.page ? root.level : 0),
             createdAt: branch[i].createdAt)
     ];
-    final protections = <String, Object?>{};
-    for (final entry in branch) {
-      final record = entry.id == id
-          ? protectionFor(governingNode(id) ?? id)
-          : protectionFor(entry.id);
-      if (record != null) {
-        protections[entry.id] = record.toJson();
-      }
-    }
-    await _repo.moveNodesToNotebook(sourceNotebook, destinationNotebook, moving,
-        protections: protections);
+    final protections = <String, Object?>{
+      for (final entry in branch)
+        entry.id: _repo.getSetting(_protectKey(entry.id)),
+    };
+    final inherited = governingNode(id);
+    final _Move move = (
+      from: (notebook: sourceNotebook, nodes: branch, protections: protections),
+      to: (
+        notebook: destinationNotebook,
+        nodes: moving,
+        protections: {
+          ...protections,
+          if (inherited != null) id: _repo.getSetting(_protectKey(inherited)),
+        },
+      ),
+    );
+    await _transfer(move.from, move.to);
+    _navUndo = _navRedo = null;
+    _moveUndo = move;
+    _moveRedo = null;
+    notifyListeners();
+  }
+
+  Future<void> _transfer(_MoveEnd from, _MoveEnd to) async {
+    final owner = _editorOwner ?? this;
+    final sourceNotebook = from.notebook;
+    final destinationNotebook = to.notebook;
+    final branch = from.nodes;
+    final gates = {
+      for (final editor in [owner, ...owner._editors])
+        editor: editor.gateRevision,
+    };
+    await _repo.moveNodesToNotebook(
+        sourceNotebook, destinationNotebook, to.nodes,
+        original: branch,
+        canCommit: () =>
+            !owner.hasUnsavedChanges &&
+            gates.entries.every((e) => e.key.gateRevision == e.value),
+        sourceProtections: from.protections,
+        protections: to.protections);
     owner.planner.reminders.movePageTargets(sourceNotebook, destinationNotebook,
         branch.where((n) => n.kind == NodeKind.page).map((n) => n.id).toSet());
     for (final editor in [owner, ...owner._editors]) {
@@ -5151,6 +5573,7 @@ class AppState extends ChangeNotifier
     collapsedGroups.contains(id)
         ? collapsedGroups.remove(id)
         : collapsedGroups.add(id);
+    _repo.setSetting('collapsedGroups', collapsedGroups.toList());
     navRevision++;
     notifyListeners();
   }
@@ -5175,7 +5598,75 @@ class AppState extends ChangeNotifier
           : nodes.where((n) => n.kind == NodeKind.page).firstOrNull?.id);
       if (sectionExists) activeSectionId = section;
     }
+    // Set last: selecting the neighbour above must not clear it.
+    _recordNav(id, created: false);
     notifyListeners();
+  }
+
+  /// The last page, section or group made or deleted, while nothing has been
+  /// done since, so Ctrl+Z / Ctrl+Y can take it back and bring it again.
+  ({String notebook, String id, bool created})? _navUndo, _navRedo;
+  _Move? _moveUndo, _moveRedo;
+  bool _movingHistory = false;
+
+  Future<void> _replayMove(_Move move, {required bool undoing}) async {
+    final owner = _editorOwner ?? this;
+    _movingHistory = true;
+    try {
+      await owner.runMediaImport(() async {
+        await owner.flushSave();
+        if (owner.hasUnsavedChanges) {
+          throw StateError('Save your changes successfully before moving.');
+        }
+        if ((undoing ? _moveUndo : _moveRedo) != move) return;
+        await _transfer(
+            undoing ? move.to : move.from, undoing ? move.from : move.to);
+        _moveUndo = undoing ? null : move;
+        _moveRedo = undoing ? move : null;
+      });
+    } catch (error) {
+      final context = canvasKey.currentContext ??
+          FocusManager.instance.primaryFocus?.context;
+      if (context != null && context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text('Could not move item. $error')));
+      }
+    } finally {
+      _movingHistory = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _recordNav(String id, {required bool created}) {
+    _moveUndo = _moveRedo = null;
+    _navUndo = (notebook: notebookId!, id: id, created: created);
+    _navRedo = null;
+  }
+
+  /// Removes (to the bin) or brings back [e]; a page brought back is opened.
+  Future<void> _applyNav(({String notebook, String id, bool created}) e,
+      {required bool remove}) async {
+    if (e.notebook != notebookId) return;
+    if (remove) {
+      await deleteNode(e.id);
+    } else {
+      await restoreDeleted(e.id);
+      if (node(e.id)?.kind == NodeKind.page) await selectPage(e.id);
+    }
+  }
+
+  Future<void> _undoNav() async {
+    final u = _navUndo!;
+    await _applyNav(u, remove: u.created);
+    _navUndo = null; // deleteNode above records itself; this is the undo
+    _navRedo = u;
+  }
+
+  Future<void> _redoNav() async {
+    final r = _navRedo!;
+    await _applyNav(r, remove: !r.created);
+    _navUndo = r;
+    _navRedo = null;
   }
 
   String? sectionOf(String? page) =>
@@ -5215,18 +5706,40 @@ class AppState extends ChangeNotifier
   }
 
   void pushUndo() {
+    // A newer edit is now what Ctrl+Z takes back.
+    _moveUndo = _moveRedo = null;
+    _navUndo = null;
+    _navRedo = null;
     _undo.add(_snapshot());
     if (_undo.length > 100) _undo.removeAt(0);
     _redo.clear();
   }
 
   void undo() {
+    if (_movingHistory) return;
+    if (_moveUndo != null) {
+      unawaited(_replayMove(_moveUndo!, undoing: true));
+      return;
+    }
+    if (_navUndo != null) {
+      unawaited(_undoNav());
+      return;
+    }
     if (_undo.isEmpty) return;
     _redo.add(_snapshot());
     _restore(_undo.removeLast());
   }
 
   void redo() {
+    if (_movingHistory) return;
+    if (_moveRedo != null) {
+      unawaited(_replayMove(_moveRedo!, undoing: false));
+      return;
+    }
+    if (_navRedo != null) {
+      unawaited(_redoNav());
+      return;
+    }
     if (_redo.isEmpty) return;
     _undo.add(_snapshot());
     _restore(_redo.removeLast());
@@ -5742,12 +6255,66 @@ class AppState extends ChangeNotifier
       selectedBlockId = selectedIds.contains(id) ? id : selectedIds.firstOrNull;
       editingBlockId = null;
     } else {
+      // A grouped object brings its group (C13); once the group is chosen,
+      // the next click opens the one object as usual.
+      final group = groupOf(id);
+      if (group.length > 1 && !selectedIds.containsAll(group)) {
+        selectMany(group);
+        selectedBlockId = id;
+        return;
+      }
       selectedIds
         ..clear()
         ..add(id);
+      if (group.length > 1 && !edit) selectedIds.addAll(group);
       selectedBlockId = id;
       editingBlockId = edit ? id : null;
     }
+    notifyListeners();
+  }
+
+  /// Every block grouped with [id], itself included; just [id] when it is in
+  /// no group. Stored as `content['group']`, which older builds carry along.
+  List<String> groupOf(String id) {
+    final g = blocks.where((b) => b.id == id).firstOrNull?.content['group'];
+    if (g == null) return [id];
+    return [
+      for (final b in blocks)
+        if (b.content['group'] == g) b.id
+    ];
+  }
+
+  /// More than one thing selected, and not already exactly one group.
+  bool get canGroupSelection {
+    if (selectedIds.length < 2) return false;
+    final groups = blocks
+        .where((b) => selectedIds.contains(b.id))
+        .map((b) => b.content['group'])
+        .toSet();
+    return groups.length != 1 || groups.single == null;
+  }
+
+  bool get canUngroupSelection => blocks.any(
+      (b) => selectedIds.contains(b.id) && b.content['group'] != null);
+
+  void groupSelected() {
+    if (!canGroupSelection) return;
+    pushUndo();
+    final g = newId();
+    for (final b in blocks.where((b) => selectedIds.contains(b.id))) {
+      b.content['group'] = g;
+    }
+    markDirty();
+    notifyListeners();
+  }
+
+  void ungroupSelected() {
+    if (!canUngroupSelection) return;
+    pushUndo();
+    for (final b in blocks.where((b) => selectedIds.contains(b.id))) {
+      b.content.remove('group');
+    }
+    markDirty();
     notifyListeners();
   }
 

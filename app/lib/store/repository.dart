@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/ids.dart';
+import '../ink/ink_codec.dart' show inkMimeType;
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
 import 'database.dart';
@@ -1174,6 +1175,30 @@ class Repository {
     return (sections: sections, pages: pages);
   }
 
+  /// Bytes a notebook takes on disk, and how many of them are pictures and
+  /// files: every blob except handwriting, plus loose media files an older
+  /// build kept beside the container.
+  ({int total, int media}) notebookStorage(String id) {
+    final ref = notebooks.firstWhere((n) => n.id == id);
+    var total = 0, media = 0;
+    final container = p.basename(ref.file);
+    final files = _isStructuredNotebook(ref)
+        ? Directory(p.dirname(ref.file))
+            .listSync(recursive: true)
+            .whereType<File>()
+        : [File(ref.file), File('${ref.file}-wal')].where((f) => f.existsSync());
+    for (final f in files) {
+      final size = f.lengthSync();
+      total += size;
+      if (!p.basename(f.path).startsWith(container)) media += size;
+    }
+    media += (_db(id).select(
+            'SELECT COALESCE(SUM(size), 0) AS n FROM blobs WHERE mime != ?',
+            [inkMimeType]).first['n'] as num)
+        .toInt();
+    return (total: total, media: media > total ? total : media);
+  }
+
   Directory get recycleBinDir =>
       Directory(p.join(workspaceDir.path, recycleBinDirectoryName));
 
@@ -1389,42 +1414,75 @@ class Repository {
   List<TreeNode> loadNodes(String notebookId) =>
       _writer(notebookId).loadNodes();
 
+  /// Parent first for insertion, including recycled descendants: deleting
+  /// their parent in the source would otherwise cascade through them too.
+  List<TreeNode> moveTree(String notebookId, String rootId) {
+    final all = _writer(notebookId).loadNodes(includeDeleted: true);
+    final children = <String?, List<TreeNode>>{};
+    for (final n in all) {
+      (children[n.parentId] ??= []).add(n);
+    }
+    final branch = [all.firstWhere((n) => n.id == rootId)];
+    final seen = <String>{};
+    for (var i = 0; i < branch.length; i++) {
+      final id = branch[i].id;
+      if (!seen.add(id)) throw StateError('Circular notebook hierarchy.');
+      branch.addAll(children[id] ?? const []);
+    }
+    return branch;
+  }
+
   /// Commit the complete destination before removing anything from the source.
   /// A failed copy leaves the source intact; media in the source stays available
   /// to backups and other pages that share it.
   Future<void> moveNodesToNotebook(
       String sourceId, String destinationId, List<TreeNode> moving,
-      {required Map<String, Object?> protections}) async {
+      {required List<TreeNode> original,
+      required bool Function() canCommit,
+      required Map<String, Object?> sourceProtections,
+      required Map<String, Object?> protections}) async {
     if (sourceId == destinationId || moving.isEmpty) {
       throw ArgumentError('Choose another notebook.');
     }
     final source = _db(sourceId), destination = _db(destinationId);
-    // Deleted pages still belong to their section and must remain restorable.
-    moving = [...moving];
-    if (moving.first.kind == NodeKind.section) {
-      for (final row in source.select(
-          'SELECT * FROM nodes WHERE parent_id=? AND deleted_at IS NOT NULL',
-          [moving.first.id])) {
-        moving.add(TreeNode(
-            id: row['id'] as String,
-            kind: NodeKind.page,
-            parentId: moving.first.id,
-            title: row['title'] as String,
-            position: row['position'] as String,
-            color: row['color'] as String?,
-            level: row['level'] as int,
-            createdAt: row['created_at'] as int));
-      }
-    }
     final sourceRef = notebooks.firstWhere((n) => n.id == sourceId);
     final destinationRef = notebooks.firstWhere((n) => n.id == destinationId);
-    for (final node in moving) {
-      if (destination
-          .select('SELECT id FROM nodes WHERE id=?', [node.id]).isNotEmpty) {
-        throw StateError(
-            'This item already exists in the destination notebook.');
+    // Undo must not overwrite a new item, revive a deleted root or cascade
+    // through a child that was added after the original move.
+    final ids = moving.map((n) => n.id).toSet();
+    void validate() {
+      final parent = moving.first.parentId;
+      if (parent != null &&
+          destination.select(
+              'SELECT id FROM nodes WHERE id=? AND deleted_at IS NULL',
+              [parent]).isEmpty) {
+        throw StateError('The destination no longer exists.');
+      }
+      for (final node in original) {
+        if (destination
+            .select('SELECT id FROM nodes WHERE id=?', [node.id]).isNotEmpty) {
+          throw StateError(
+              'This item already exists in the destination notebook.');
+        }
+        final row = source
+            .select('SELECT * FROM nodes WHERE id=?', [node.id]).firstOrNull;
+        if (row == null ||
+            (node.id == original.first.id && row['deleted_at'] != null) ||
+            row['parent_id'] != node.parentId ||
+            row['level'] != node.level ||
+            row['position'] != node.position ||
+            row['title'] != node.title ||
+            row['color'] != node.color ||
+            getSetting('protect:$sourceId:${node.id}') !=
+                sourceProtections[node.id] ||
+            source.select('SELECT id FROM nodes WHERE parent_id=?',
+                [node.id]).any((child) => !ids.contains(child['id']))) {
+          throw StateError('The moved items have changed.');
+        }
       }
     }
+
+    validate();
     final mirrors = <String, Map<String, Object?>>{};
     final hashes = <String>{};
     final mediaNames = <String>{};
@@ -1485,51 +1543,71 @@ class Repository {
     }
 
     // Passcodes must be durable before the destination can become visible.
+    final previous = <String, Object?>{};
     for (final node in moving) {
-      final protection =
-          protections[node.id] ?? getSetting('protect:$sourceId:${node.id}');
-      if (protection != null) {
-        setSetting('protect:$destinationId:${node.id}', protection);
+      final key = 'protect:$destinationId:${node.id}';
+      if (getSetting(key) != protections[node.id]) {
+        previous[key] = getSetting(key);
+        setSetting(key, protections[node.id]);
       }
     }
-    await flushWorkspace();
-    runInTransaction(destinationId, () {
-      for (final hash in hashes) {
-        final bytes = getBlob(sourceId, hash);
-        // Hash-like text need not be an asset reference.
-        if (bytes == null) {
-          final referenced = moving.any((n) => source.select(
-              'SELECT hash FROM blob_refs WHERE page_id=? AND hash=?',
-              [n.id, hash]).isNotEmpty);
-          if (referenced) throw StateError('An attachment is missing: $hash');
-          continue;
-        }
-        final mime = source.select('SELECT mime FROM blobs WHERE hash=?',
-            [hash]).firstOrNull?['mime'] as String?;
-        putBlob(destinationId, bytes, mime ?? 'application/octet-stream');
+    try {
+      await flushWorkspace();
+      if (!canCommit()) {
+        throw StateError('The notebook changed during the move. Try again.');
       }
-      for (final node in moving) {
-        upsertNode(destinationId, node);
-        final deletedAt = source.select(
-            'SELECT deleted_at FROM nodes WHERE id=?',
-            [node.id]).firstOrNull?['deleted_at'];
-        if (deletedAt != null) {
-          destination.execute(
-              'UPDATE nodes SET deleted_at=? WHERE id=?', [deletedAt, node.id]);
-        }
-        final mirror = mirrors[node.id];
-        if (mirror != null) {
-          final json = renamedMedia.isEmpty
-              ? mirror['json']
-              : jsonEncode(rewriteMedia(jsonDecode(mirror['json'] as String)));
-          destination.execute(
-              'INSERT INTO page_mirror(page_id,json,mirror_rev,updated_at) VALUES(?,?,?,?)',
-              [node.id, json, mirror['mirror_rev'], mirror['updated_at']]);
-          copyRows('blob_refs', 'page_id', node.id);
-          copyRows('refs', 'src_page_id', node.id);
+      validate();
+      for (final node in moving.where((n) => n.kind == NodeKind.page)) {
+        final current = source.select(
+            'SELECT mirror_rev FROM page_mirror WHERE page_id=?',
+            [node.id]).firstOrNull;
+        if (current?['mirror_rev'] != mirrors[node.id]?['mirror_rev']) {
+          throw StateError('The page changed while it was being moved.');
         }
       }
-    });
+      runInTransaction(destinationId, () {
+        for (final hash in hashes) {
+          final bytes = getBlob(sourceId, hash);
+          // Hash-like text need not be an asset reference.
+          if (bytes == null) {
+            final referenced = moving.any((n) => source.select(
+                'SELECT hash FROM blob_refs WHERE page_id=? AND hash=?',
+                [n.id, hash]).isNotEmpty);
+            if (referenced) throw StateError('An attachment is missing: $hash');
+            continue;
+          }
+          final mime = source.select('SELECT mime FROM blobs WHERE hash=?',
+              [hash]).firstOrNull?['mime'] as String?;
+          putBlob(destinationId, bytes, mime ?? 'application/octet-stream');
+        }
+        for (final node in moving) {
+          upsertNode(destinationId, node);
+          final deletedAt = source.select(
+              'SELECT deleted_at FROM nodes WHERE id=?',
+              [node.id]).firstOrNull?['deleted_at'];
+          if (deletedAt != null) {
+            destination.execute('UPDATE nodes SET deleted_at=? WHERE id=?',
+                [deletedAt, node.id]);
+          }
+          final mirror = mirrors[node.id];
+          if (mirror != null) {
+            final json = renamedMedia.isEmpty
+                ? mirror['json']
+                : jsonEncode(
+                    rewriteMedia(jsonDecode(mirror['json'] as String)));
+            destination.execute(
+                'INSERT INTO page_mirror(page_id,json,mirror_rev,updated_at) VALUES(?,?,?,?)',
+                [node.id, json, mirror['mirror_rev'], mirror['updated_at']]);
+            copyRows('blob_refs', 'page_id', node.id);
+            copyRows('refs', 'src_page_id', node.id);
+          }
+        }
+      });
+    } catch (_) {
+      previous.forEach(setSetting);
+      if (previous.isNotEmpty) await flushWorkspace();
+      rethrow;
+    }
     runInTransaction(sourceId, () {
       for (final node in moving.reversed) {
         source.execute('DELETE FROM refs WHERE src_page_id=?', [node.id]);
@@ -1538,6 +1616,10 @@ class Repository {
     });
     _decodedPages[sourceId]?.clear();
     _decodedPages[destinationId]?.clear();
+    for (final node in moving) {
+      final key = 'protect:$sourceId:${node.id}';
+      if (getSetting(key) != null) setSetting(key, null);
+    }
   }
 
   TreeNode upsertNode(String notebookId, TreeNode n) =>

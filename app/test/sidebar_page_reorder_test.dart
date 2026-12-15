@@ -192,6 +192,8 @@ void main() {
 
       // Collapse stays available and hidden descendants still move with A.
       app.togglePageCollapsed(a.id);
+      // Folding is saved (debounced); that file write cannot finish in fake time.
+      app.cancelPendingSave();
       await tester.pumpAndSettle();
       expect(row('Child A1'), findsNothing);
       if (compact) {

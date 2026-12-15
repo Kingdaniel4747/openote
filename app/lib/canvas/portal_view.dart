@@ -13,12 +13,14 @@ import '../editor/math_block_view.dart';
 import '../editor/onote_text_editor.dart';
 import '../editor/table_block_view.dart';
 import '../editor/text_block_view.dart';
+import '../l10n/app_strings.dart';
 import '../markdown/md_render.dart';
 import '../model/models.dart';
 import '../model/tags.dart';
 import '../state/app_state.dart';
 import '../theme/onote_theme.dart';
 import '../ui/color_picker.dart';
+import '../ui/protect_dialog.dart';
 import 'ink_painter.dart';
 
 /// Live page embeds (transclusion) — EMBED-2…7, Data Model Spec §7.
@@ -371,6 +373,11 @@ class PortalContent extends StatelessWidget {
   Widget _nested(BuildContext context, Block b) {
     final ref = PortalRef.parse(b.content);
     if (ref == null) return _chip(context, Icons.crop_free, 'window');
+    // A nested preview is read-only. Never fetch protected source content.
+    if (app.windowSourceUnavailable(ref.pageId) ||
+        app.governingNode(ref.pageId) != null) {
+      return _chip(context, Icons.lock_outline, tr(context, 'Locked window'));
+    }
     if (chain.contains(ref.pageId)) {
       return _chip(context, Icons.all_inclusive, 'circular window');
     }
@@ -449,6 +456,29 @@ class PortalBlockView extends StatelessWidget {
           'This window was made by a newer version of Openote.');
     }
     final live = portalSourceLive(app, ref.pageId);
+    if (!live && app.windowSourceUnavailable(ref.pageId)) {
+      return _fallback(context, Icons.link_off,
+          'The page this window pointed at was deleted.');
+    }
+    if (app.windowLocked(block.id, ref.pageId)) {
+      final host = app.pageId;
+      final notebook = app.notebookId;
+      return Center(
+        heightFactor: 1,
+        child: TextButton.icon(
+          icon: const Icon(Icons.lock_outline),
+          label: Text(tr(context, 'Unlock window')),
+          onPressed: () => askToUnlock(
+            context,
+            portalTitle(app, ref.pageId),
+            (pw) => context.mounted &&
+                app.pageId == host &&
+                app.notebookId == notebook &&
+                app.unlockWindow(block.id, ref.pageId, pw),
+          ),
+        ),
+      );
+    }
     final src = PortalSource.of(app, ref.pageId);
     if (!live && src.blocks.isEmpty) {
       // Hard-gone: no tree node and no mirror. EMBED-6's tombstone, minus the

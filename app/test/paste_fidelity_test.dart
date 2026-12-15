@@ -3,6 +3,7 @@
 // dropped rotation and, worse, rawType + unknownFields: pasting a block a
 // newer build had written destroyed its type on the spot.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,6 +42,44 @@ void main() {
     try {
       tmp.deleteSync(recursive: true);
     } catch (_) {}
+  });
+
+  test('a picture pasted into another notebook brings its bytes', () async {
+    if (!haveSqlite) return;
+    final png = Uint8List.fromList(List.generate(64, (i) => i));
+    final inline = Uint8List.fromList(List.generate(64, (i) => 200 - i));
+    final hash = app.addBlob(png, 'image/png');
+    final inlineHash = app.addBlob(inline, 'image/png');
+    final image = Block.fromJson({
+      'id': newId(),
+      'type': 'image',
+      'x': 10.0,
+      'y': 10.0,
+      'w': 100.0,
+      'content': {'blob': 'sha256:$hash', 'mime': 'image/png'},
+    });
+    final text = Block.fromJson({
+      'id': newId(),
+      'type': 'text',
+      'x': 10.0,
+      'y': 200.0,
+      'w': 300.0,
+      'content': {'md': 'see ![](sha256:$inlineHash)'},
+    });
+    app.addBlock(image, recordUndo: false);
+    app.addBlock(text, recordUndo: false);
+    app.selectMany([image.id, text.id]);
+    app.copySelectedBlocks();
+
+    final other = await repo.createNotebook('Other');
+    await app.selectNotebook(other.id);
+    final page = app.nodes.firstWhere((n) => n.kind == NodeKind.page);
+    await app.selectPage(page.id);
+    expect(repo.getBlob(other.id, hash), isNull);
+
+    app.pasteBlocks();
+    expect(repo.getBlob(other.id, hash), png);
+    expect(repo.getBlob(other.id, inlineHash), inline);
   });
 
   test('a from-the-future block survives copy → paste whole', () {

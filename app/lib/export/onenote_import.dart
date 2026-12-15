@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -11,6 +12,7 @@ import '../core/onote_ffi.dart';
 import '../model/models.dart';
 import '../model/tags.dart';
 import '../state/app_state.dart';
+import '../theme/tokens.dart' show OnoteSpace;
 import 'import_sink.dart';
 import '../ui/transfer_progress.dart';
 
@@ -160,6 +162,62 @@ const double _flowGapAfterTable = 20.0;
 /// share of the 1px borders.
 const double _tableRowChrome = 13.0;
 
+double _fallbackTableWidth(int columns) =>
+    (140.0 * columns).clamp(240.0, 900.0);
+
+/// Keep the same display size in the measured row and in its saved Markdown.
+/// OneNote's column widths include the horizontal padding of TableBlockView.
+String _fitCellImages(String cell, Map<String, dynamic> table, int column) {
+  if (!cell.contains('onote-img://')) return cell;
+  final count = ((table['cells'] as List).first as List).length;
+  if (count == 0) return cell;
+  final widths = (table['col_w'] as List?) ?? const [];
+  final columnWidth = widths.length == count && column < count
+      ? (widths[column] as num).toDouble()
+      : ((table['w'] as num?)?.toDouble() ?? _fallbackTableWidth(count)) / count;
+  final limit = max(1, (columnWidth - 2 * OnoteSpace.x4).floor());
+  return cell.replaceAllMapped(_importImage, (m) {
+    final w = int.tryParse(m[3] ?? '');
+    final h = int.tryParse(m[4] ?? '');
+    if (w == null || h == null || w <= limit) return m[0]!;
+    final height = max(1, (h * (limit / w)).round());
+    return '![${m[1]}](onote-img://${m[2]} =${limit}x$height)';
+  });
+}
+
+double _tableRowHeight(List row, Map<String, dynamic> table) {
+  final widths = (table['col_w'] as List?) ?? const [];
+  var tallest = 0.0;
+  for (var c = 0; c < row.length; c++) {
+    final w = c < widths.length ? (widths[c] as num).toDouble() : double.infinity;
+    final cell = _fitCellImages(row[c]?.toString() ?? '', table, c);
+    var imagesH = 0.0;
+    final text = <String>[];
+    for (final line in cell.split('\n')) {
+      final image = _flowImageLine.firstMatch(line);
+      if (image == null) {
+        text.add(line);
+      } else {
+        imagesH += double.tryParse(image[1]!) ?? 0;
+      }
+    }
+    final h = imagesH + _textHeight(text.join('\n'), width: w, fontSizePx: 15);
+    if (h > tallest) tallest = h;
+  }
+  return tallest + _tableRowChrome;
+}
+
+final _importImage =
+    RegExp(r'!\[([^\]]*)\]\(onote-img://(\d+)(?:\s+=(\d+)x(\d+))?\)');
+
+String _resolveImages(String md, Map<int, String> hashes) =>
+    md.replaceAllMapped(_importImage, (m) {
+      final hash = hashes[int.tryParse(m[2]!)];
+      if (hash == null) return '';
+      final size = m[3] == null ? '' : ' =${m[3]}x${m[4]}';
+      return '![${m[1]}](sha256:$hash$size)';
+    });
+
 /// Re-stack each container's flow using real text measurement.
 ///
 /// The parser assigns every box in a container a `y`, but it can only count
@@ -252,19 +310,10 @@ Future<double> _measuredFlowHeightPaced(
       // cells of ordinary length, so per-row is fine granularity.
       final rows = (b['cells'] as List?) ?? const [];
       if (rows.isEmpty) return _flowGapAfterTable;
-      final rawW = (b['col_w'] as List?) ?? const [];
       var total = 0.0;
       for (final rowRaw in rows) {
         final row = (rowRaw as List?) ?? const [];
-        var tallest = 0.0;
-        for (var c = 0; c < row.length; c++) {
-          final w =
-              c < rawW.length ? (rawW[c] as num).toDouble() : double.infinity;
-          final h =
-              _textHeight(row[c]?.toString() ?? '', width: w, fontSizePx: 15);
-          if (h > tallest) tallest = h;
-        }
-        total += tallest + _tableRowChrome;
+        total += _tableRowHeight(row, b);
         await maybeYield();
       }
       return total + _flowGapAfterTable;
@@ -361,22 +410,10 @@ double _measuredFlowHeight(Map<String, dynamic> b) {
     case 'table':
       final rows = (b['cells'] as List?) ?? const [];
       if (rows.isEmpty) return _flowGapAfterTable;
-      final rawW = (b['col_w'] as List?) ?? const [];
       var total = 0.0;
       for (final rowRaw in rows) {
         final row = (rowRaw as List?) ?? const [];
-        var tallest = 0.0;
-        for (var c = 0; c < row.length; c++) {
-          // Unknown column widths → measure unconstrained; the row height is
-          // then a floor rather than an estimate, which errs towards spacing
-          // things apart instead of overlapping them.
-          final w =
-              c < rawW.length ? (rawW[c] as num).toDouble() : double.infinity;
-          final h =
-              _textHeight(row[c]?.toString() ?? '', width: w, fontSizePx: 15);
-          if (h > tallest) tallest = h;
-        }
-        total += tallest + _tableRowChrome;
+        total += _tableRowHeight(row, b);
       }
       return total + _flowGapAfterTable;
     case 'math':
@@ -937,7 +974,10 @@ String importOneParsedPage(ImportSink sink, String sectionId,
           continue;
         }
       }
-      final hash = sink.blob(png, 'image/png');
+      // Nothing transcodes, so a JPEG stays a JPEG; labelling it PNG made the
+      // folder export write JPEGs named `.png`.
+      final mime = imageMimeOf(png);
+      final hash = sink.blob(png, mime);
       hashByIndex[i] = hash;
       lastImportedImages++;
       if (img['in_flow'] == true) continue; // rides a text box's flow
@@ -951,7 +991,7 @@ String importOneParsedPage(ImportSink sink, String sectionId,
         y: (img['y'] as num?)?.toDouble() ?? AppState.contentTop,
         w: w,
         h: h,
-        content: {'blob': 'sha256:$hash', 'mime': 'image/png'},
+        content: {'blob': 'sha256:$hash', 'mime': mime},
       ));
     }
 
@@ -982,16 +1022,23 @@ String importOneParsedPage(ImportSink sink, String sectionId,
         final colWidths = rawW.length == cells.first.length
             ? [for (final v in rawW) (v as num).toDouble()]
             : const <double>[];
+        final width = (b['w'] as num?)?.toDouble() ??
+            (colWidths.isNotEmpty
+                ? colWidths.reduce((a, c) => a + c)
+                : _fallbackTableWidth(cells.first.length));
+        for (final row in cells) {
+          for (var c = 0; c < row.length; c++) {
+            if (!row[c].contains('onote-img://')) continue;
+            row[c] = _resolveImages(_fitCellImages(row[c], b, c), hashByIndex);
+          }
+        }
         final content = <String, dynamic>{'cells': cells};
         if (colWidths.isNotEmpty) content['colWidths'] = colWidths;
         blocks.add(Block(
           type: BlockType.table,
           x: x,
           y: y,
-          w: (b['w'] as num?)?.toDouble() ??
-              (colWidths.isNotEmpty
-                  ? colWidths.reduce((a, c) => a + c)
-                  : (140.0 * cells.first.length).clamp(240.0, 900.0)),
+          w: width,
           content: content,
         ));
         continue;
@@ -1013,12 +1060,7 @@ String importOneParsedPage(ImportSink sink, String sectionId,
       // Rewrite in-flow image placeholders to their stored blob hashes,
       // keeping the ` =WxH` display-size suffix; a placeholder whose blob
       // failed to store degrades to nothing.
-      text = text.replaceAllMapped(
-          RegExp(r'!\[([^\]]*)\]\(onote-img://(\d+)(\s+=\d+x\d+)?\)'), (m) {
-        final hash = hashByIndex[int.parse(m.group(2)!)];
-        if (hash == null) return '';
-        return '![${m.group(1)}](sha256:$hash${m.group(3) ?? ''})';
-      });
+      text = _resolveImages(text, hashByIndex);
       if (text.trim().isEmpty) continue;
       final content = <String, dynamic>{'text': text, 'autoWidth': false};
       final font = b['font'] as String?;
@@ -1231,4 +1273,28 @@ int? _parseOneNoteDate(String s) {
     if (ap == 'am' && hour == 12) hour = 0;
   }
   return DateTime(year, month, day, hour, minute).millisecondsSinceEpoch;
+}
+
+/// The picture format the bytes announce. Unknown formats keep `image/png`:
+/// they came out of a picture element, so a wrong picture label beats none.
+String imageMimeOf(Uint8List b) {
+  bool starts(List<int> magic, {int at = 0}) {
+    if (b.length < at + magic.length) return false;
+    for (var i = 0; i < magic.length; i++) {
+      if (b[at + i] != magic[i]) return false;
+    }
+    return true;
+  }
+
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (starts([0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+  if (starts([0x52, 0x49, 0x46, 0x46]) &&
+      starts([0x57, 0x45, 0x42, 0x50], at: 8)) {
+    return 'image/webp';
+  }
+  if (starts([0x42, 0x4d])) return 'image/bmp';
+  if (starts([0x49, 0x49, 0x2a, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2a])) {
+    return 'image/tiff';
+  }
+  return 'image/png';
 }

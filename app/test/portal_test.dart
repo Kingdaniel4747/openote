@@ -16,6 +16,7 @@ import 'package:openote/canvas/block_view.dart';
 import 'package:openote/canvas/portal_view.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
+import 'package:openote/state/page_protection.dart';
 import 'package:openote/store/repository.dart';
 
 import 'support/sqlite.dart';
@@ -166,6 +167,40 @@ void main() {
       expect(identical(PortalSource.of(app, srcId), src), isTrue);
     });
 
+    testWidgets('a window has its own unlock for one host visit', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      writeSource('private material');
+      final window = embedBlock();
+      final secret = find.textContaining('private material', findRichText: true);
+      app.protectNode(srcId, 'pw', UnlockPolicy.session);
+      expect(app.unlockNode(srcId, 'pw'), isTrue);
+      await t.pumpWidget(host(window));
+      expect(secret, findsNothing);
+      app.lockAll();
+      await t.pump();
+      await t.tap(find.byIcon(Icons.lock_outline));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'wrong');
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(secret, findsNothing);
+      await t.enterText(find.byType(TextField), 'pw');
+      await t.tap(find.text('Unlock'));
+      await t.pumpAndSettle();
+      expect(secret, findsWidgets);
+      expect(app.isLocked(srcId), isTrue);
+      await t.pumpWidget(host(embedBlock()));
+      expect(secret, findsNothing);
+      await t.pumpWidget(host(window));
+      await t.runAsync(() async {
+        await app.selectPage(srcId);
+        await app.selectPage(hostId);
+      });
+      await t.pump();
+      expect(secret, findsNothing);
+      app.cancelPendingSave();
+    });
+
     testWidgets('IT SHOWS THE SOURCE, AND IT KEEPS UP', (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       writeSource('the mitochondria is the powerhouse');
@@ -310,6 +345,40 @@ void main() {
       await t.pump();
       expect(app.pageId, third,
           reason: 'the link must win the arena against the block chrome');
+      app.cancelPendingSave();
+    });
+
+    testWidgets('a deleted source cannot lose inherited protection', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      writeSource('private material');
+      app.protectNode(app.node(srcId)!.parentId!, 'pw', UnlockPolicy.session);
+      await app.deleteNode(srcId);
+      await t.pumpWidget(host(embedBlock()));
+      expect(find.textContaining('private material', findRichText: true),
+          findsNothing);
+      expect(find.textContaining('deleted', findRichText: true), findsWidgets);
+      app.cancelPendingSave();
+    });
+
+    testWidgets('nested windows cannot reveal an unlocked protected page',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      writeSource('private material');
+      final nb = app.notebookId!;
+      final middle = repo.upsertNode(
+          nb,
+          TreeNode(
+              kind: NodeKind.page,
+              parentId: app.node(srcId)!.parentId,
+              title: 'Middle'));
+      app.reloadNodes();
+      repo.writePage(nb, middle.id, [embedBlock()], PageProps());
+      app.protectNode(srcId, 'pw', UnlockPolicy.session);
+      expect(app.unlockNode(srcId, 'pw'), isTrue);
+      await t.pumpWidget(host(embedBlock(page: middle.id)));
+      expect(find.textContaining('private material', findRichText: true),
+          findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       app.cancelPendingSave();
     });
 

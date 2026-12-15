@@ -116,17 +116,18 @@ void main() {
       }
     });
 
-    testWidgets('a link still shows its source — it has no live form yet',
-        (t) async {
-      // Deliberately NOT hidden: zero-width markers would hide half a URL and
-      // leave the caret walking through characters nobody can see.
-      final c = await _pumpField(t, 'see [docs](https://x.test) now', caret: 6);
-      final visible = _leaves(_render(t, c))
-          .where((l) => !_isHidden(l))
-          .map((l) => l.text)
-          .join();
-      expect(visible, contains('https://x.test'));
-    });
+    // C6: a link is its words. The address hides like any marker and is
+    // edited with Ctrl+K.
+    for (final source in ['[docs](https://x.test)', '[[docs|abc123]]']) {
+      testWidgets('a link shows only its words: $source', (t) async {
+        final c = await _pumpField(t, 'see $source now', caret: 6);
+        final visible = _leaves(_render(t, c))
+            .where((l) => !_isHidden(l))
+            .map((l) => l.text)
+            .join();
+        expect(visible, 'see docs now');
+      });
+    }
   });
 
   group('typing the markers by hand still works', () {

@@ -285,6 +285,7 @@ class _SidebarState extends State<Sidebar> {
   final _searchCtl = TextEditingController();
   String _query = '';
   String? _renamingSectionId;
+  String? _sectionNestTarget;
 
   AppState get app => widget.app;
 
@@ -338,6 +339,8 @@ class _SidebarState extends State<Sidebar> {
                     ? _searchResults(context)
                     : _twoColumnBody(context),
               ),
+              const Divider(height: 1),
+              _NavFoot(app: app),
             ],
           ),
         ),
@@ -557,7 +560,13 @@ class _SidebarState extends State<Sidebar> {
             children: [
               _sectionActions(context),
               const Divider(height: 1),
-              Expanded(child: _sectionsColumn(context)),
+              Expanded(
+                child: GestureDetector(
+                  onSecondaryTapUp: (d) =>
+                      _blankMenu(context, app, d.globalPosition),
+                  child: _sectionsColumn(context),
+                ),
+              ),
             ],
           ),
         ),
@@ -620,8 +629,12 @@ class _SidebarState extends State<Sidebar> {
           ),
         ),
         Expanded(
-          child:
-              _PageList(key: ValueKey(section.id), app: app, section: section),
+          child: GestureDetector(
+            onSecondaryTapUp: (d) =>
+                _blankMenu(context, app, d.globalPosition, section: section),
+            child: _PageList(
+                key: ValueKey(section.id), app: app, section: section),
+          ),
         ),
       ],
     );
@@ -712,6 +725,14 @@ class _SidebarState extends State<Sidebar> {
       ],
       fixedIds: {looseBoundary, for (final group in groups) group.id},
       disabledId: _renamingSectionId,
+      // Held 0.5 s over a loose section: the two become a new group.
+      canNest: (moving, target) =>
+          moving != target &&
+          app.node(moving)?.kind == NodeKind.section &&
+          app.node(target)?.kind == NodeKind.section &&
+          app.node(target)?.parentId == null,
+      onNestPreview: (_, target) => setState(() => _sectionNestTarget = target),
+      onNest: app.groupSections,
       trailing: const SizedBox.shrink(),
       onReorder: (moving, target, after) {
         final targetNode = app.node(target);
@@ -754,13 +775,22 @@ class _SidebarState extends State<Sidebar> {
                                 color: dark
                                     ? OnoteColors.night300
                                     : OnoteColors.paper300))),
-                child: _SectionHeader(
-                  app: app,
-                  section: app.node(id)!,
-                  dark: dark,
-                  active: app.activeSectionId == id,
-                  onRenamingChanged: (renaming) =>
-                      setState(() => _renamingSectionId = renaming ? id : null),
+                child: Container(
+                  foregroundDecoration: id == _sectionNestTarget
+                      ? BoxDecoration(
+                          border: Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
+                          borderRadius: BorderRadius.circular(6))
+                      : null,
+                  child: _SectionHeader(
+                    app: app,
+                    section: app.node(id)!,
+                    dark: dark,
+                    active: app.activeSectionId == id,
+                    onRenamingChanged: (renaming) => setState(
+                        () => _renamingSectionId = renaming ? id : null),
+                  ),
                 ),
               ),
             ),
@@ -827,8 +857,12 @@ class _GroupHeaderState extends State<_GroupHeader> {
     super.dispose();
   }
 
+  // Del aims at this group only while it was the last thing clicked.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TapRegion(onTapOutside: (_) => _rowFocus.unfocus(), child: _row(context));
+
+  Widget _row(BuildContext context) {
     final collapsed = app.collapsedGroups.contains(group.id);
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -930,6 +964,100 @@ class _VDragHandle extends StatelessWidget {
           child: Container(width: 1, color: Theme.of(context).dividerColor),
         ),
       ),
+    );
+  }
+}
+
+/// Right-click on the blank part of a list: make something there. Rows win
+/// their own right-click, so this only answers where no row is.
+Future<void> _blankMenu(BuildContext context, AppState app, Offset position,
+    {TreeNode? section}) async {
+  final action = await showNodeContextMenu(context, position, (select) {
+    Widget item(String value, IconData icon, String label) => MenuItemButton(
+          closeOnActivate: false,
+          leadingIcon: Icon(icon, size: 16),
+          onPressed: () => select(value),
+          child: AppText(label, style: const TextStyle(fontSize: 13)),
+        );
+    return section == null
+        ? [
+            item('section', Icons.add, 'New section'),
+            item('group', Icons.topic_outlined, 'New section group'),
+          ]
+        : [item('page', Icons.note_add_outlined, 'New page')];
+  });
+  switch (action) {
+    case 'section':
+      app.addSection();
+    case 'group':
+      app.addSectionGroup();
+    case 'page':
+      app.addPage(sectionId: section!.id);
+  }
+}
+
+/// Recent and the Recycle bin: fixed places at the foot of the navigator.
+class _NavFoot extends StatelessWidget {
+  const _NavFoot({required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget place(
+            IconData icon, String label, bool selected, VoidCallback tap) =>
+        Expanded(
+          child: Tooltip(
+            message: tr(context, label),
+            child: InkWell(
+              onTap: tap,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                height: 32,
+                decoration: selected
+                    ? BoxDecoration(
+                        color: scheme.primary
+                            .withValues(alpha: OnoteAlpha.selected),
+                        borderRadius: BorderRadius.circular(6))
+                    : null,
+                child: LayoutBuilder(
+                  builder: (context, c) => Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon,
+                          size: 16,
+                          color: selected
+                              ? scheme.primary
+                              : context.surfaces.textSecondary),
+                      if (c.maxWidth >= 90) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: AppText(label,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Row(children: [
+        place(Icons.history, 'Recent', app.navHome, () {
+          final section = app.activeSection;
+          if (app.navHome && section != null) {
+            app.activateSection(section.id);
+          } else {
+            app.openHome();
+          }
+        }),
+        place(Icons.delete_outline, 'Recycle bin', false,
+            () => showRecycleBin(context, app)),
+      ]),
     );
   }
 }
@@ -1281,17 +1409,6 @@ class _NotebookHeader extends StatelessWidget {
                         if (constraints.maxWidth >= 180)
                           const Icon(Icons.unfold_more, size: 16),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 16),
-                          tooltip: 'Recycle bin',
-                          style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => showRecycleBin(context, app),
-                          constraints: const BoxConstraints.tightFor(
-                              width: 32, height: 36),
-                          padding: EdgeInsets.zero,
-                        ),
-                        IconButton(
                           icon: const Icon(Icons.keyboard_double_arrow_left,
                               size: 16),
                           tooltip: 'Collapse the navigator  (Ctrl+)',
@@ -1356,8 +1473,12 @@ class _SectionHeaderState extends State<_SectionHeader> {
     widget.onRenamingChanged(value);
   }
 
+  // Del aims at this section only while it was the last thing clicked.
   @override
-  Widget build(BuildContext context) => DragTarget<String>(
+  Widget build(BuildContext context) =>
+      TapRegion(onTapOutside: (_) => _rowFocus.unfocus(), child: _row(context));
+
+  Widget _row(BuildContext context) => DragTarget<String>(
         onWillAcceptWithDetails: (d) => app.node(d.data)?.kind == NodeKind.page,
         onAcceptWithDetails: (d) => app.movePageToSection(d.data, section.id),
         builder: (context, candidates, rejected) =>
@@ -2036,9 +2157,18 @@ Future<void> _deleteNodeFromKey(
   // something. `deleteNode` returns without doing anything on a read-only
   // notebook (see [AppState.notebookIsReadOnly]), and "Deleted X" while X is
   // still sitting in the list is worse than saying nothing at all.
-  if (app.node(node.id) != null) return;
+  _showMovedToBin(messenger, app, node.id, title);
+}
+
+/// "Moved X to the recycle bin" with Undo, once [id] has really gone.
+void _showMovedToBin(
+    ScaffoldMessengerState messenger, AppState app, String id, String title) {
+  if (app.node(id) != null) return;
   messenger.showSnackBar(SnackBar(
-      content: Text('Deleted “$title” — restore it from the recycle bin.')));
+      content: Text('Moved “$title” to the recycle bin.'),
+      // This exact node, even if something else was done since.
+      action: SnackBarAction(
+          label: 'Undo', onPressed: () => app.restoreDeleted(id))));
 }
 
 /// Is a TEXT FIELD holding the keyboard?
@@ -2103,7 +2233,9 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
         );
     return [
       item('rename', Icons.edit_outlined, 'Rename'),
-      if (isPage || isSection)
+      if (app.canDuplicate(node.id))
+        item('duplicate', Icons.copy_all_outlined, 'Duplicate'),
+      if (isPage || isSection || isGroup)
         item('moveto', Icons.drive_file_move_outline, 'Move to…'),
 
       if (isSection || isGroup) ...[
@@ -2158,8 +2290,17 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
   }
   switch (action) {
     case 'moveto':
-      if (!await promptUnlock(context, app, node.id) || !context.mounted) {
-        return;
+      String? movePasscode;
+      if (app.isLocked(node.id)) {
+        final root = app.governingNode(node.id)!;
+        final allowed = await askToUnlock(
+            context, app.node(root)?.title ?? node.title, (pw) {
+          if (!app.unlockNode(node.id, pw)) return false;
+          // "Every time" grants no standing unlock on a closed group.
+          if (app.isLocked(node.id)) movePasscode = pw;
+          return true;
+        });
+        if (!allowed || !context.mounted) return;
       }
       final destination = await showMoveNodeDialog(context, app, node);
       if (destination == null || !context.mounted) return;
@@ -2167,7 +2308,7 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
         await runTransfer(context, tr(context, 'Moving…'), (progress) async {
           progress.update(total: 0, detail: node.title);
           await app.moveNodeTo(node.id, destination.notebookId,
-              sectionId: destination.sectionId);
+              sectionId: destination.sectionId, passcode: movePasscode);
         });
       } catch (error) {
         if (context.mounted) {
@@ -2206,6 +2347,8 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: AppText('Link copied — paste it into any page')));
       }
+    case 'duplicate':
+      await app.duplicateNode(node.id);
     case 'togroup':
       final groups =
           app.nodes.where((n) => n.kind == NodeKind.sectionGroup).toList();
@@ -2221,10 +2364,15 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
               SimpleDialogOption(
                   onPressed: () => Navigator.pop(ctx, g.id),
                   child: Text(g.title)),
+            SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, '__new'),
+                child: const AppText('New group')),
           ],
         ),
       );
-      if (choice != null) {
+      if (choice == '__new') {
+        app.moveSectionToNewGroup(node.id);
+      } else if (choice != null) {
         app.moveSectionToGroup(node.id, choice.isEmpty ? null : choice);
       }
     case 'indent':
@@ -2232,7 +2380,10 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
     case 'outdent':
       app.indentPage(node.id, -1);
     case 'delete':
+      final messenger = ScaffoldMessenger.of(context);
+      final title = node.title;
       await app.deleteNode(node.id);
+      _showMovedToBin(messenger, app, node.id, title);
   }
 }
 

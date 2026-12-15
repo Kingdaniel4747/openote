@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +10,7 @@ import '../markdown/md_render.dart';
 import '../markdown/md_syntax.dart';
 import '../model/models.dart';
 import '../model/tags.dart';
+import '../export/onenote_import.dart' show imageMimeOf;
 import '../spell/spell_checker.dart';
 import '../spell/writing_services.dart';
 import '../state/app_state.dart';
@@ -85,7 +89,8 @@ class LiveMarkdownEngine extends OnoteTextEditor {
           ..imageResolver = (src) {
             if (app.notebookId == null || !src.startsWith('sha256:')) return null;
             return app.blob(src);
-          },
+          }
+          ..onSaveImage = saveImageAs,
         onChanged: onChanged,
       )
         ..spellCheckEnabled = app.spellCheckEnabled
@@ -845,6 +850,7 @@ class _LiveMarkdownSession extends OnoteEditSession {
       next = hw.isShiftPressed
           ? null
           : handleListBackspace(controller.value) ??
+              controller.imageAwareDelete(controller.value, forward: false) ??
               controller.markerAwareDelete(controller.value, forward: false);
     } else if (k == LogicalKeyboardKey.delete) {
       // Delete at an equation's left edge is Backspace's mirror: step in.
@@ -856,7 +862,8 @@ class _LiveMarkdownSession extends OnoteEditSession {
       // now that the markers cannot be seen.
       next = hw.isShiftPressed
           ? null
-          : controller.markerAwareDelete(controller.value, forward: true);
+          : controller.imageAwareDelete(controller.value, forward: true) ??
+              controller.markerAwareDelete(controller.value, forward: true);
     } else {
       return KeyEventResult.ignored;
     }
@@ -1034,11 +1041,12 @@ class _LiveMarkdownSession extends OnoteEditSession {
       strutStyle:
           StrutStyle.fromTextStyle(s.baseStyle, forceStrutHeight: false),
       cursorColor: Theme.of(context).colorScheme.primary,
-      inputFormatters: const [
-        WrapSelectionFormatter(),
+      inputFormatters: [
+        PendingMarksFormatter(app, controller),
+        const WrapSelectionFormatter(),
         // Maths pasted into a paragraph arrives as maths. See the file
         // header for why this is a formatter and not a key handler.
-        MathPasteFormatter(),
+        const MathPasteFormatter(),
       ],
       decoration: InputDecoration(
         isDense: true,
@@ -1153,4 +1161,50 @@ class _LiveMarkdownSession extends OnoteEditSession {
     _focus.dispose();
     _mathFocus.dispose();
   }
+}
+
+/// Ctrl+B with nothing to format arms bold for the next keystroke; this puts
+/// the markers round what is typed there, with the caret inside the run so
+/// typing carries on bold. Any other edit or caret move disarms it.
+class PendingMarksFormatter extends TextInputFormatter {
+  PendingMarksFormatter(this.app, this.controller);
+  final AppState app;
+  final TextEditingController controller;
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final p = app.pendingMarks;
+    if (p == null || !identical(p.controller, controller)) return newValue;
+    if (oldValue.text == newValue.text &&
+        oldValue.selection == newValue.selection) {
+      return newValue;
+    }
+    app.pendingMarks = null;
+    final at = p.at;
+    final added = newValue.text.length - oldValue.text.length;
+    if (added <= 0 ||
+        !oldValue.selection.isCollapsed ||
+        oldValue.selection.baseOffset != at ||
+        newValue.text.substring(0, at) != oldValue.text.substring(0, at) ||
+        newValue.text.substring(at + added) != oldValue.text.substring(at)) {
+      return newValue;
+    }
+    final typed = newValue.text.substring(at, at + added);
+    // A marker may not sit against a space or span lines.
+    if (typed.contains('\n') || typed.trim() != typed) return newValue;
+    final open = p.marks.map((m) => m.$1).join();
+    final close = p.marks.reversed.map((m) => m.$2).join();
+    return TextEditingValue(
+      text: oldValue.text.replaceRange(at, at, '$open$typed$close'),
+      selection: TextSelection.collapsed(offset: at + open.length + added),
+    );
+  }
+}
+
+/// Writes an in-flow picture to a file the user picks (C11).
+Future<void> saveImageAs(Uint8List bytes) async {
+  final ext = imageMimeOf(bytes).split('/').last.replaceFirst('jpeg', 'jpg');
+  final path = (await getSaveLocation(suggestedName: 'Picture.$ext'))?.path;
+  if (path != null) await File(path).writeAsBytes(bytes);
 }

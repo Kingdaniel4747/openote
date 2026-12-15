@@ -132,6 +132,26 @@ void main() {
       await out.up();
       await tester.pumpAndSettle();
       expect(app.node(first.id)!.parentId, isNull);
+      // Held half a second over another section: the two become a new group.
+      Iterable<TreeNode> groups() =>
+          app.nodes.where((n) => n.kind == NodeKind.sectionGroup);
+      final grouping =
+          await tester.startGesture(tester.getCenter(alpha), kind: kind);
+      await grouping.moveTo(tester.getCenter(beta));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(groups().length, 1, reason: 'nothing changes before release');
+      await grouping.up();
+      await tester.pumpAndSettle();
+      expect(groups().length, 2);
+      final made = app.node(second.id)!.parentId;
+      expect(made, isNot(group.id));
+      expect(app.node(first.id)!.parentId, made);
+      expect(app.nodes.where((n) => n.parentId == made).map((n) => n.id),
+          [second.id, first.id]);
+      app.moveSectionToGroup(first.id, null);
+      app.moveSectionToGroup(second.id, null);
+      await tester.pumpAndSettle();
       // Touch menus and double-click rename still use the existing row actions.
       await tester.longPress(alpha);
       await tester.pumpAndSettle();

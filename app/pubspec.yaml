@@ -26,6 +26,7 @@ dependencies:
   flutter_math_fork: ^0.7.2
   # Image insertion & save dialogs
   file_selector: ^1.0.3
+  flutter_svg: ^2.3.0
   # xlsx import: an .xlsx is a zip of XML, and both halves were ALREADY in
   # the dependency tree transitively — promoting them adds no new third-party
   # code to the build, which is why the reader is hand-rolled rather than a

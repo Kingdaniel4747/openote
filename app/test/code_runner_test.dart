@@ -5,6 +5,8 @@
 // half probes its engine first: QuickJS arrives via the Flutter build, so
 // under a bare `flutter test` the probe fails fast and the JS tests skip —
 // the same honest arrangement as pdfium.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openote/code/code_runner.dart';
@@ -83,6 +85,23 @@ void main() {
       expect(r.text, contains('unit (t1)'),
           reason: 'the first question after this error is always "then what '
               'are they called"');
+    });
+
+    test('SQL cannot create files: ATTACH and VACUUM INTO are refused',
+        () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final dir = Directory.systemTemp.createTempSync('openote_sql_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final target = '${dir.path}${Platform.pathSeparator}x.db'
+          .replaceAll("'", "''");
+      for (final src in [
+        "ATTACH DATABASE '$target' AS x",
+        "VACUUM INTO '$target'",
+      ]) {
+        final r = await sql(src);
+        expect(r.kind, 'error', reason: src);
+      }
+      expect(dir.listSync(), isEmpty);
     });
 
     test('the row cap cuts visibly', () async {

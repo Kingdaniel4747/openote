@@ -5,3 +5,12 @@
 - Neue Funktionen und größere Umbauten nur auf konkreten Wunsch.
 - Website und öffentliche README auf Englisch.
 - Openote wird aktiv beworben; Beiträge laufen über CONTRIBUTING.md, Issue-Vorlagen und Discussions (11.12.2026).
+- SQL-Box läuft ohne angehängte Datenbanken (SQLite-Limit); lässt sich das Limit nicht bestätigen, läuft die SQL gar nicht – sonst könnten geteilte Notizbücher Dateien schreiben (15.12.2026).
+- OneNote-Import bleibt lokal über .one und .onepkg, weil keine Microsoft-Anmeldung gewünscht ist (A18/A20, 15.12.2026).
+- Bei Passcodes im Notizbuch zeigen Seitenfenster keine Papierkorbseiten, weil sich deren geerbter Schutz im aktiven Seitenbaum nicht mehr feststellen lässt (A21, 15.12.2026).
+- Seite auf Seite ziehen erzeugt nur einen Seitenlink, kein Live-Fenster: Seitenfenster-Einfügen wurde am 12.09.2026 bewusst entfernt (B9, 15.12.2026).
+- Links verbergen im Editor ihre Adresse wie andere Markierungen; geändert wird sie per Strg+K. Der alte Test „Link zeigt Quelltext“ wurde dafür bewusst umgedreht (C6, 15.12.2026).
+- Tabellen bleiben eigene Kästen statt Teil eines Absatzes; übernommen wurden nur Bedienung (Zelle anklicken, Tab, Zellmenü, Spalten ziehen) (C4, 15.12.2026).
+- SVG wird beim Einfügen in ein PNG (1600 px) umgewandelt statt als Vektor gespeichert: alle Ansichten, Exporte und Kopieren funktionieren ohne Umbau (C12, 15.12.2026).
+- Gruppen als `content['group']` am Block statt eigenem Gruppen-Block: alte Versionen tragen es unverändert mit (C13, 15.12.2026).
+- Ein Bild auf leerer Fläche bleibt ein eigener Bildblock, wird kein Textkasten (C12, Daniel 15.12.2026).

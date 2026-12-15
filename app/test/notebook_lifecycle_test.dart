@@ -7,10 +7,12 @@
 // no document engine. Skips if the bundled sqlite3.dll isn't present.
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/open.dart';
 
+import 'package:openote/ink/ink_codec.dart' show inkMimeType;
 import 'package:openote/state/app_state.dart';
 import 'package:openote/store/repository.dart';
 
@@ -30,6 +32,30 @@ void main() {
         break;
       }
     }
+  });
+
+  test('notebook storage splits pictures and files from the pages', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite3.dll not built');
+    final tmp = Directory.systemTemp.createTempSync('onote_nb_size_');
+    final repo = await Repository.openAt(tmp);
+    addTearDown(() {
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {/* best-effort */}
+    });
+    final nb = await repo.createNotebook('Sized');
+    repo.putBlob(nb.id, Uint8List(100000)..[0] = 1, 'image/png');
+    repo.putBlob(nb.id, Uint8List(50000)..[0] = 2, inkMimeType);
+    // A loose picture an older build kept beside the container.
+    File('${File(nb.file).parent.path}/old.png')
+        .writeAsBytesSync(Uint8List(10000));
+
+    final s = repo.notebookStorage(nb.id);
+    expect(s.media, 110000, reason: 'the picture blob and the loose file, '
+        'not the handwriting');
+    expect(s.total, greaterThan(s.media + 50000),
+        reason: 'the container holds the handwriting too');
   });
 
   test('notebook trash → restore → rename → purge, and it persists', () async {
