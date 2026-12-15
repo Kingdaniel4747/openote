@@ -2497,12 +2497,77 @@ class AppState extends ChangeNotifier
   );
 
   void applyTextColor(String hex) {
-    final ae = activeEditor;
-    if (ae == null) return;
+    if (activeEditor == null) return;
     if (hex != lastColor) {
       previousColor = lastColor;
       lastColor = hex;
     }
+    _applyBraceRun(hex, '#', _colorOpenRe, _colorWholeRe);
+  }
+
+  // ── Highlight colour (inline {{=RRGGBB text}}, D8) ─────────────────────
+
+  /// The highlight colour the button applies. Separate from [lastColor], so
+  /// a word can carry both and picking one never changes the other.
+  String lastHighlight = 'F7E27A';
+
+  static final _hlOpenRe = RegExp(
+    r'\{\{=([0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?) $',
+  );
+  static final _hlWholeRe = RegExp(
+    r'^\{\{=([0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?) (.*)\}\}$',
+    dotAll: true,
+  );
+
+  /// Highlight the selection in [hex]. A plain `==x==` around it comes off
+  /// first, so the two kinds never nest.
+  void applyHighlightColor(String hex) {
+    if (activeEditor == null) return;
+    lastHighlight = hex;
+    if (marksAtCaret().contains(MdInline.highlight)) wrapSelection('==');
+    _applyBraceRun(hex, '=', _hlOpenRe, _hlWholeRe);
+  }
+
+  /// The highlighter button: take the highlight off if the selection has
+  /// one, otherwise highlight in [lastHighlight].
+  void toggleHighlight() {
+    final ae = activeEditor;
+    if (ae == null) return;
+    final c = ae.controller;
+    final sel = c.selection;
+    // Plain `==x==`, or nothing selected: the old toggle, unchanged.
+    if (!sel.isValid ||
+        sel.isCollapsed ||
+        marksAtCaret().contains(MdInline.highlight)) {
+      wrapSelection('==');
+      return;
+    }
+    final t = c.text;
+    final s = math.min(sel.baseOffset, sel.extentOffset);
+    final e = math.max(sel.baseOffset, sel.extentOffset);
+    final m = _hlOpenRe.firstMatch(t.substring(0, s));
+    if (m != null && t.startsWith('}}', e)) {
+      pushUndo();
+      final openLen = m.group(0)!.length;
+      c.text = t.replaceRange(e, e + 2, '').replaceRange(s - openLen, s, '');
+      c.selection =
+          TextSelection(baseOffset: s - openLen, extentOffset: e - openLen);
+      _commitActiveEditor();
+      notifyListeners();
+      return;
+    }
+    applyHighlightColor(lastHighlight);
+  }
+
+  /// The body of [applyTextColor] and [applyHighlightColor]: [sigil] is the
+  /// character after `{{` (`#` colour, `=` highlight).
+  void _applyBraceRun(
+    String hex,
+    String sigil,
+    RegExp openRe,
+    RegExp wholeRe,
+  ) {
+    final ae = activeEditor!;
     final c = ae.controller;
     final sel = c.selection;
     if (!sel.isValid || sel.isCollapsed) {
@@ -2519,13 +2584,13 @@ class AppState extends ChangeNotifier
 
     // Case A: selection is the INNER content of an existing wrapper —
     //   …{{#oldhex |selected|}}…  → swap oldhex for the new hex.
-    final openBefore = _colorOpenRe.firstMatch(t.substring(0, s));
+    final openBefore = openRe.firstMatch(t.substring(0, s));
     if (openBefore != null &&
         e + 2 <= t.length &&
         t.substring(e, e + 2) == '}}') {
       pushUndo();
       final openLen = openBefore.group(0)!.length;
-      const newOpenPrefix = '{{#';
+      final newOpenPrefix = '{{$sigil';
       final newOpen = '$newOpenPrefix$hex ';
       c.text = t.replaceRange(s - openLen, s, newOpen);
       final shift = newOpen.length - openLen;
@@ -2540,11 +2605,11 @@ class AppState extends ChangeNotifier
 
     // Case B: the selection spans an ENTIRE wrapper — {{#oldhex inner}} —
     // e.g. selecting the coloured word including its markers. Rewrite it.
-    final whole = _colorWholeRe.firstMatch(t.substring(s, e));
+    final whole = wholeRe.firstMatch(t.substring(s, e));
     if (whole != null) {
       pushUndo();
       final inner = whole.group(2)!;
-      c.text = t.replaceRange(s, e, '{{#$hex $inner}}');
+      c.text = t.replaceRange(s, e, '{{$sigil$hex $inner}}');
       final openLen = hex.length + 4; // '{{#' + hex + ' '
       c.selection = TextSelection(
         baseOffset: s + openLen,
@@ -2558,7 +2623,7 @@ class AppState extends ChangeNotifier
     // Case C: fresh selection — wrap it.
     pushUndo();
     final selText = t.substring(s, e);
-    c.text = t.replaceRange(s, e, '{{#$hex $selText}}');
+    c.text = t.replaceRange(s, e, '{{$sigil$hex $selText}}');
     final openLen = hex.length + 4; // '{{#' + hex + ' '
     c.selection = TextSelection(
       baseOffset: s + openLen,
@@ -6408,6 +6473,31 @@ class AppState extends ChangeNotifier
     final selected = blocks.where((b) => selectedIds.contains(b.id)).toList();
     return selected.isNotEmpty &&
         selected.every((b) => b.content['locked'] == true);
+  }
+
+  /// Every slide of the PDF [pdf] on this page, locked (D10).
+  bool pdfIsLocked(String pdf) {
+    final slides = blocks.where((b) => b.content['pdf'] == pdf);
+    return slides.isNotEmpty &&
+        slides.every((b) => b.content['locked'] == true);
+  }
+
+  /// Lock or unlock every slide of the PDF [pdf] on this page at once (D10):
+  /// one undo step instead of one right-click per page.
+  void setPdfLocked(String pdf, bool lock) {
+    final slides = blocks.where((b) => b.content['pdf'] == pdf).toList();
+    if (slides.isEmpty) return;
+    pushUndo();
+    for (final b in slides) {
+      if (lock) {
+        b.content['locked'] = true;
+      } else {
+        b.content.remove('locked');
+      }
+      b.updatedAt = nowMs();
+    }
+    markDirty();
+    notifyListeners();
   }
 
   void toggleSelectedLock() {

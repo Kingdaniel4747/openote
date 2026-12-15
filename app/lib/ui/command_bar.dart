@@ -9,6 +9,7 @@ import '../editor/list_editing.dart';
 import '../canvas/media_drop.dart';
 
 import '../markdown/md_syntax.dart';
+import '../markdown/md_render.dart' show inlineHighlightColour;
 import '../state/app_state.dart';
 import '../platform/screen_capture.dart';
 import '../theme/onote_theme.dart';
@@ -520,11 +521,59 @@ class _CommandBarState extends State<CommandBar> {
           () => app.wrapSelection('`'),
           MdInline.code,
         ),
-        fmt(
-          Icons.border_color,
-          'Highlight',
-          () => app.wrapSelection('=='),
-          MdInline.highlight,
+        // Highlight — split button like the text colour (D8): the main area
+        // highlights in the last colour or takes the highlight off; the
+        // arrow opens the picker.
+        Tooltip(
+          message: tr(context, 'Highlight'),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: canFormat ? app.toggleHighlight : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.border_color,
+                    size: 18,
+                    color: !canFormat
+                        ? context.surfaces.textSecondary
+                        : active.contains(MdInline.highlight) ||
+                                active.contains(MdInline.highlightColour)
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                  ),
+                  Container(
+                    width: 18,
+                    height: 3,
+                    margin: const EdgeInsets.only(top: 1),
+                    color: canFormat
+                        ? inlineHighlightColour(app.lastHighlight, false)
+                        : context.surfaces.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: canFormat
+              ? () async {
+                  final hex = await showOnoteColorPicker(
+                    context,
+                    app,
+                    initial: app.lastHighlight,
+                  );
+                  if (hex != null) app.applyHighlightColor(hex);
+                }
+              : null,
+          child: Icon(
+            Icons.arrow_drop_down,
+            size: 18,
+            color: canFormat ? null : context.surfaces.textSecondary,
+          ),
         ),
         const _Div(),
         fmt(Icons.title, 'Heading 1', () => app.toggleLinePrefix('# ')),

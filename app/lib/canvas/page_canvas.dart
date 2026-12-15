@@ -46,6 +46,25 @@ class PageCanvas extends StatefulWidget {
   State<PageCanvas> createState() => _PageCanvasState();
 }
 
+/// Whether a selection box [marquee] takes in [block] (D11): it has to cover
+/// at least half of it, so grazing a corner on the way past leaves it behind.
+bool marqueeCatches(Rect marquee, Rect block) {
+  final area = block.width * block.height;
+  if (area <= 0) return marquee.overlaps(block);
+  final hit = marquee.intersect(block);
+  if (hit.width <= 0 || hit.height <= 0) return false;
+  return hit.width * hit.height >= area / 2;
+}
+
+/// A locked picture or PDF slide: background, not one of the things on the
+/// page (D10). Must match `BlockView._isBackdrop`.
+bool _isBackdrop(Block b) =>
+    b.content['locked'] == true &&
+    b.type != BlockType.text &&
+    b.type != BlockType.code &&
+    b.type != BlockType.math &&
+    b.type != BlockType.table;
+
 enum _DragMode { none, pending, marquee, moveSelection, pan }
 
 class _PageCanvasState extends State<PageCanvas> {
@@ -221,6 +240,9 @@ class _PageCanvasState extends State<PageCanvas> {
   /// `onPointerPanZoomStart` for why this is not re-checked per update.
   int? _panZoomClaimedBy;
   int? _middlePanPointer;
+
+  /// The press began on a locked slide (D10), see [_overBackdrop].
+  bool _downOnBackdrop = false;
   Offset? _middlePanLast;
 
   bool _beginMiddlePan(PointerDownEvent e) {
@@ -1453,6 +1475,15 @@ class _PageCanvasState extends State<PageCanvas> {
 
   Rect _blockRect(Block b) => app.blockVisualBounds(b);
 
+  /// Whether the topmost block under [pagePt] is a locked picture or slide:
+  /// the page behind the notes (D10).
+  bool _overBackdrop(Offset pagePt) {
+    for (final b in app.blocks.reversed) {
+      if (_blockRect(b).contains(pagePt)) return _isBackdrop(b);
+    }
+    return false;
+  }
+
   String? _hitInk(Offset pagePt) {
     for (final b in app.blocks.reversed.where((b) => b.type == BlockType.ink)) {
       if (_blockRect(b).inflate(6).contains(pagePt)) return b.id;
@@ -1476,6 +1507,7 @@ class _PageCanvasState extends State<PageCanvas> {
     _downScreen = e.localPosition;
     _lastScreen = e.localPosition;
     _downKind = e.kind;
+    _downOnBackdrop = false;
 
     if (e.kind != PointerDeviceKind.touch && blockOwnsPointer) {
       return; // a block owns this mouse/pen interaction
@@ -1512,6 +1544,7 @@ class _PageCanvasState extends State<PageCanvas> {
     }
 
     final pagePt = controller.screenToPage(e.localPosition);
+    _downOnBackdrop = _overBackdrop(pagePt);
     final inkHit = _hitInk(pagePt);
     if (inkHit != null) {
       if (!app.selectedIds.contains(inkHit)) {
@@ -1626,6 +1659,10 @@ class _PageCanvasState extends State<PageCanvas> {
         final pagePt = controller.screenToPage(e.localPosition);
         if (app.tool == Tool.text) {
           _createTextAt(pagePt); // Text tool: always create
+        } else if (_downOnBackdrop) {
+          // A click on a locked slide clears the selection, like empty page,
+          // but drops no text box on the slide being annotated.
+          app.select(null);
         } else if (app.selectedIds.isNotEmpty || app.editingBlockId != null) {
           app.select(null); // first click clears; next click creates
         } else {
@@ -1637,7 +1674,7 @@ class _PageCanvasState extends State<PageCanvas> {
         final rect = Rect.fromPoints(_marqueeStartPage, _marqueeEndPage);
         final hit = [
           for (final b in app.blocks)
-            if (rect.overlaps(_blockRect(b))) b.id,
+            if (!_isBackdrop(b) && marqueeCatches(rect, _blockRect(b))) b.id,
         ];
         hit.isEmpty ? app.select(null) : app.selectMany(hit);
         setState(() {});

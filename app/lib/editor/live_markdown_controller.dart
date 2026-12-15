@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_strings.dart';
-import '../markdown/md_render.dart' show indentPx, kBulletGutter, subSupStyle;
+import '../markdown/md_render.dart'
+    show indentPx, inlineHighlightColour, kBulletGutter, subSupStyle;
 import '../math/math_view.dart' show mathStyleIn;
 import '../markdown/md_syntax.dart';
 import 'inline_math_editor.dart';
@@ -1396,6 +1397,9 @@ class LiveMarkdownController extends TextEditingController {
               backgroundColor: dark
                   ? OnoteColors.brass700.withValues(alpha: .45)
                   : const Color(0xFFF7E27A));
+        case MdInline.highlightColour:
+          inner = cBase.copyWith(
+              backgroundColor: inlineHighlightColour(c.target!, dark));
         case MdInline.underline:
           inner = cBase.copyWith(decoration: TextDecoration.underline);
         case MdInline.colour:

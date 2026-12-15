@@ -39,6 +39,8 @@ PopupMenuItem<String> _item(String v, IconData icon, String label,
 Future<void> showBlockMenu(
     BuildContext context, AppState app, Block b, Offset globalPos) async {
   if (!app.selectedIds.contains(b.id)) app.select(b.id);
+  final pdf = b.content['pdf'] as String?;
+  final pdfLocked = pdf != null && app.pdfIsLocked(pdf);
   final editable = b.type == BlockType.text ||
       b.type == BlockType.code ||
       b.type == BlockType.math;
@@ -66,6 +68,13 @@ Future<void> showBlockMenu(
               ? Icons.lock_open_outlined
               : Icons.lock_outline,
           b.content['locked'] == true ? 'Unlock' : 'Lock in place'),
+      if (pdf != null)
+        _item(
+            'lock-pdf',
+            pdfLocked ? Icons.lock_open_outlined : Icons.lock_outline,
+            pdfLocked
+                ? 'Unlock every page of this PDF'
+                : 'Lock every page of this PDF'),
       // The box itself gets attributes, starting with a fill. The picker
       // returns RRGGBBAA, so transparency comes with it — a translucent
       // highlight over a diagram is half of why anyone tints a box.
@@ -98,6 +107,8 @@ Future<void> showBlockMenu(
         b.content['locked'] = true;
       }
       app.updateBlock(b);
+    case 'lock-pdf':
+      app.setPdfLocked(pdf!, !pdfLocked);
     case 'bg':
       if (context.mounted) {
         final hex = await showOnoteColorPicker(context, app,

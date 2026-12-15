@@ -45,6 +45,22 @@ void main() {
     });
   });
 
+  group('a selection box takes what it covers (D11)', () {
+    const box = Rect.fromLTWH(100, 100, 200, 100);
+    test('grazing a corner leaves it behind', () {
+      expect(marqueeCatches(const Rect.fromLTWH(0, 0, 120, 120), box), isFalse);
+    });
+    test('covering most of it takes it', () {
+      expect(marqueeCatches(const Rect.fromLTWH(0, 0, 250, 300), box), isTrue);
+    });
+    test('a line with no area is caught by touching it', () {
+      expect(
+          marqueeCatches(const Rect.fromLTWH(0, 0, 150, 150),
+              const Rect.fromLTWH(100, 100, 200, 0)),
+          isTrue);
+    });
+  });
+
   group('on the canvas', () {
     late Repository repo;
     late Directory tmp;
@@ -574,6 +590,88 @@ void main() {
       expect(app.selectedIds, isEmpty,
           reason: 'and no marquee ran behind the bar');
       app.cancelPendingSave();
+    });
+
+    testWidgets('middle drag pans over a PDF slide (D9)', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      app.addBlock(Block(
+          type: BlockType.image,
+          x: 100,
+          y: 100,
+          w: 600,
+          h: 2000,
+          content: {'pdf': 'sha256:fixture', 'page': 0}));
+      await pump(t);
+      final from = app.canvas.pageToScreen(const Offset(300, 300));
+      final middle =
+          TestPointer(3, PointerDeviceKind.mouse, null, kMiddleMouseButton);
+      await t.sendEventToBinding(middle.down(from));
+      final before = app.canvas.offset;
+      await t.sendEventToBinding(middle.move(from + const Offset(0, -80)));
+      await t.sendEventToBinding(middle.up());
+      await t.pump();
+      expect(app.canvas.offset.dy, lessThan(before.dy));
+    });
+
+    testWidgets(
+        'a locked slide is background: a drag on it selects the notes, '
+        'a click does not pick it up (D9/D10)', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final slide = app.addBlock(Block(
+          type: BlockType.image,
+          x: 100,
+          y: 100,
+          w: 600,
+          h: 800,
+          content: {'pdf': 'sha256:fixture', 'page': 0, 'locked': true}));
+      final note = app.addBlock(Block(
+          type: BlockType.text,
+          x: 300,
+          y: 400,
+          w: 200,
+          h: 100,
+          content: {'text': 'on the slide', 'autoWidth': false}));
+      app.select(null);
+      await pump(t);
+
+      final g = await t.startGesture(
+          app.canvas.pageToScreen(const Offset(250, 350)),
+          kind: PointerDeviceKind.mouse);
+      await g.moveTo(app.canvas.pageToScreen(const Offset(550, 550)));
+      await t.pump();
+      await g.up();
+      await t.pump();
+      expect(app.selectedIds, {note.id},
+          reason: 'the box starts on the slide and leaves the slide out');
+
+      await t.tapAt(app.canvas.pageToScreen(const Offset(200, 800)),
+          kind: PointerDeviceKind.mouse);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(app.selectedIds, isNot(contains(slide.id)));
+      expect(app.blocks.where((b) => b.type == BlockType.text), hasLength(1),
+          reason: 'no text box is dropped on the slide');
+    });
+
+    test('a PDF locks and unlocks as one document (D10)', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      Block slide(int page, String pdf) => app.addBlock(Block(
+          type: BlockType.image,
+          x: 0,
+          y: page * 900.0,
+          w: 600,
+          h: 800,
+          content: {'pdf': pdf, 'page': page}));
+      final a = slide(0, 'sha256:a'), b = slide(1, 'sha256:a');
+      final other = slide(0, 'sha256:b');
+      expect(app.pdfIsLocked('sha256:a'), isFalse);
+      app.setPdfLocked('sha256:a', true);
+      expect(a.content['locked'], isTrue);
+      expect(b.content['locked'], isTrue);
+      expect(other.content['locked'], isNull);
+      expect(app.pdfIsLocked('sha256:a'), isTrue);
+      app.setPdfLocked('sha256:a', false);
+      expect(app.pdfIsLocked('sha256:a'), isFalse);
+      expect(b.content.containsKey('locked'), isFalse);
     });
 
     testWidgets('a mouse drag still marquees', (t) async {

@@ -44,6 +44,10 @@ enum MdInline {
   /// see inside a half-filled fraction.
   mathEmpty,
   colour,
+
+  /// `{{=RRGGBB text}}` — a highlight in a chosen colour (D8). The colour
+  /// span's shape with `=` for `#`; `==x==` stays the default yellow.
+  highlightColour,
   boldItalic,
   bold,
   italic,
@@ -161,6 +165,8 @@ const String _mathDisplay =
 // One space of padding, backslash-guarded — see [MdInline.mathPadded].
 const String _mathPadded = r'(\$ ([^\$\n]*\\[a-zA-Z]+[^\$\n]*) \$)';
 const String _colour = r'(\{\{#([0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?) (.+?)\}\})';
+const String _hlColour =
+    r'(\{\{=([0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?) (.+?)\}\})';
 const String _wiki = r'(\[\[([^\]|]+)(?:\|([^\]]+))?\]\])';
 const String _link = r'(\[([^\]\[]+)\]\((https?://[^)\s]+|mailto:[^)\s]+)\))';
 // Last: an explicit `[label](url)` must win at the same position, and the
@@ -174,6 +180,7 @@ const _order = <MapEntry<MdInline, int>>[
   MapEntry(MdInline.wikiLink, 3), // outer, label, id
   MapEntry(MdInline.extLink, 3), // outer, label, url
   MapEntry(MdInline.colour, 3), // outer, hex, text
+  MapEntry(MdInline.highlightColour, 3), // outer, hex, text
   MapEntry(MdInline.boldItalic, 2),
   MapEntry(MdInline.bold, 2),
   MapEntry(MdInline.italic, 2),
@@ -198,6 +205,7 @@ String _patternFor(MdInline k) => switch (k) {
       MdInline.wikiLink => _wiki,
       MdInline.extLink => _link,
       MdInline.colour => _colour,
+      MdInline.highlightColour => _hlColour,
       MdInline.boldItalic => _bi,
       MdInline.bold => '$_b|$_bU',
       MdInline.italic => '$_i|$_iU',
@@ -281,10 +289,11 @@ MdMatch classifyInline(RegExpMatch m) {
               label: m.group(base + 1),
               target: m.group(base + 2));
         case MdInline.colour:
+        case MdInline.highlightColour:
           final hex = m.group(base + 1)!;
           return MdMatch(
               kind: e.key,
-              openLen: hex.length + 4, // '{{#' + hex + ' '
+              openLen: hex.length + 4, // '{{#' or '{{=' + hex + ' '
               closeLen: 2,
               inner: m.group(base + 2)!,
               target: hex);

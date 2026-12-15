@@ -2,6 +2,7 @@
 Stand: 15.12.2026
 
 ## Zuletzt gemacht
+- 15.12.2026: Paket D8–D11 (D13 war strenger da): Markieren in jeder Farbe, gesperrte PDF-Folien als Hintergrund + ganze PDF sperren, Auswahlrechteck nimmt nur Überdecktes. 2643 Tests grün.
 - 15.12.2026: Paket D3–D7 (D6 war da): Leertaste+Ziehen verschiebt, Lasso fängt Kästen und schweißt Handschrift nicht mehr zusammen, Strg+Umschalt+C tauscht letzte zwei Farben. 2632 Tests grün.
 - 15.12.2026: Paket C7/C16/C17 (C18, D1 waren da): Seite rollt beim Tippen mit, Formeln nicht mehr bei jedem Tastendruck neu berechnet, Code-Box Farben/letzte Sprache/Nachfrage. 2629 Tests grün.
 - 15.12.2026: Paket C11–C15: Bild im Text ganz löschen + speichern unter, SVG als Bild, Gruppieren (Strg+G), Strg+Y in Textfeldern; flutter_svg direkt eingetragen (war schon im Lock). 2624 Tests grün.

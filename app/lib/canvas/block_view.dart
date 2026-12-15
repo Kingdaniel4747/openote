@@ -213,6 +213,7 @@ class _BlockViewState extends State<BlockView> {
       b.type == BlockType.image || b.content['pdf'] is String;
 
   void _tap() {
+    if (_isBackdrop) return; // never joins the selection, see [_isBackdrop]
     if (app.tool == Tool.pen ||
         app.tool == Tool.ballpoint ||
         app.tool == Tool.shape ||
@@ -301,6 +302,10 @@ class _BlockViewState extends State<BlockView> {
     // just as they do in the empty margin. Stylus input is handled by the
     // canvas too while an ink tool is active.
     if (_locked && e.kind == PointerDeviceKind.touch) return;
+    // A locked slide is the page behind the notes (D10): a left press is the
+    // canvas's, so a selection box can start on it. Right-click stays here
+    // for the slide's own menu, which is where Unlock is.
+    if (_isBackdrop && (e.buttons & kPrimaryButton) != 0) return;
     // Lasso owns a finger dragged over an already selected item. Let the
     // canvas route it there instead of a block gesture claiming the pointer.
     if (app.tool == Tool.lasso && e.kind == PointerDeviceKind.touch) return;
@@ -604,6 +609,10 @@ class _BlockViewState extends State<BlockView> {
   /// currently an imported PDF slide (see `export/pdf_import.dart`).
   bool get _locked => b.content['locked'] == true;
   bool get _isPdf => b.content['pdf'] is String;
+
+  /// A locked picture or slide behaves like background (D10). A locked text
+  /// box only stays put; typing in it is still allowed.
+  bool get _isBackdrop => _locked && !_editableType;
 
   /// Pictures and PDF pages are documents, not freeform rectangles. Their
   /// resize handles therefore scale both dimensions together. Tables, boards

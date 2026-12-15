@@ -32,3 +32,6 @@
 - Leertaste halten + Maus ziehen verschiebt die Seite (canvas/page_canvas.dart `spacePanHeld`)
 - Lasso wählt Handschrift, Kästen, Bilder und Graphen; ganz gefangene Handschrift bleibt unverändert (page_canvas.dart `_gatherLassoedStrokes`)
 - Strg+Umschalt+C wechselt die Auswahl zwischen den letzten zwei Textfarben (AppState.toggleTextColor)
+- Markieren in beliebiger Farbe: Knopf markiert/entfernt, Pfeil öffnet Farbwahl; Format `{{=RRGGBB text}}` (AppState.toggleHighlight, md_render.dart `inlineHighlightColour`)
+- Gesperrte Bilder/PDF-Folien sind Hintergrund: Auswahlrechteck startet darauf, Klick wählt sie nicht aus; Rechtsklick sperrt/entsperrt die ganze PDF (AppState.setPdfLocked)
+- Auswahlrechteck nimmt nur, was mindestens zur Hälfte drin liegt (page_canvas.dart `marqueeCatches`)

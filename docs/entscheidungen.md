@@ -16,3 +16,5 @@
 - Ein Bild auf leerer Fläche bleibt ein eigener Bildblock, wird kein Textkasten (C12, Daniel 15.12.2026).
 - Code-Box fragt nur einmal pro Box und Sitzung vor dem Ausführen: Code läuft ohnehin abgeschottet, jedes Mal fragen wäre lästig (C17, 15.12.2026).
 - Lasso teilt eine angeschnittene Zeichnung weiterhin auf (unsere Auswahl kennt nur ganze Blöcke, keine Einzelstriche); ganz gefangene bleiben unverändert (D5, 15.12.2026).
+- Farbige Markierung als `{{=RRGGBB text}}` wie upstream, `==x==` bleibt Gelb: alte Notizen unverändert, Markdown-Export schreibt `==x==` (D8, 15.12.2026).
+- Nur gesperrte Folien verhalten sich wie Hintergrund; ungesperrte PDF-Folien bleiben per Ziehen verschiebbar, weil sie bei uns standardmäßig ungesperrt importiert werden (D9/D10, 15.12.2026).

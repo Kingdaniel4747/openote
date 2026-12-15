@@ -34,6 +34,9 @@ String safeFilename(String s, {String fallback = 'untitled'}) {
 }
 
 final _wikiLink = RegExp(r'\[\[([^\]|]+)(?:\|([^\]]+))?\]\]');
+// A coloured highlight keeps its meaning in Markdown as a plain `==x==`.
+final _highlightWrap =
+    RegExp(r'\{\{=[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})? (.*?)\}\}', dotAll: true);
 final _colorWrap =
     RegExp(r'\{\{#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})? (.*?)\}\}', dotAll: true);
 
@@ -44,7 +47,9 @@ final _colorWrap =
 ///  * `[[Title|id]]` wiki-links → `[Title](onote://page/id)`; `[[Title]]` →
 ///    `[Title]` (Data Model Spec §5.2 strict-Markdown mapping).
 String markdownInline(String text) {
-  var out = text.replaceAllMapped(_colorWrap, (m) => m.group(1) ?? '');
+  var out = text.replaceAllMapped(
+      _highlightWrap, (m) => '==${m.group(1) ?? ''}==');
+  out = out.replaceAllMapped(_colorWrap, (m) => m.group(1) ?? '');
   out = out.replaceAllMapped(_wikiLink, (m) {
     final label = m.group(1)!.trim();
     final id = m.group(2)?.trim();
@@ -141,7 +146,7 @@ String plainLine(String line) {
   // The colour extension and wiki-links degrade to their visible text, the
   // same way `markdownInline` degrades them for export.
   s = s.replaceAllMapped(
-      RegExp(r'\{\{#[0-9a-fA-F]{6}\s+(.+?)\}\}', dotAll: true),
+      RegExp(r'\{\{[#=][0-9a-fA-F]{6}\s+(.+?)\}\}', dotAll: true),
       (m) => m.group(1)!);
   s = s.replaceAllMapped(
       RegExp(r'\[\[([^\]|]+)(?:\|[^\]]*)?\]\]'), (m) => m.group(1)!);

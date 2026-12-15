@@ -107,6 +107,7 @@ String _inline(String s) {
       MdInline.highlight => '<mark>$inner</mark>',
       MdInline.subscript => '<sub>$inner</sub>',
       MdInline.superscript => '<sup>$inner</sup>',
+      MdInline.highlightColour => '<mark style="background:#${c.target!.substring(0, 6)}">$inner</mark>',
       MdInline.colour => '<span style="color:#${c.target!.substring(0, 6)}">$inner</span>',
       MdInline.extLink => '<a href="${_esc(c.target!)}">${_esc(c.label!)}</a>',
       MdInline.wikiLink => _esc(c.label!),

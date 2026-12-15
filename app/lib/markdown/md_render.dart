@@ -705,6 +705,11 @@ List<InlineSpan> inlineSpans(String text, TextStyle base, bool dark,
                   ? Color(((v & 0xFF) << 24) | (v >> 8))
                   : Color(0xFF000000 | v)),
         ));
+      case MdInline.highlightColour:
+        spans.add(TextSpan(
+            text: c.inner,
+            style: TextStyle(
+                backgroundColor: inlineHighlightColour(c.target!, dark))));
       case MdInline.math:
       case MdInline.mathDisplay:
       case MdInline.mathPadded:
@@ -917,4 +922,16 @@ class _WikiLink extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A chosen highlight colour, as `{{=RRGGBB …}}` carries it (D8).
+///
+/// Dark mode tones it down by alpha rather than swapping the colour: the
+/// colour stays the writer's, and pale text on top stays readable. A colour
+/// that already carries its own alpha is taken as written.
+Color inlineHighlightColour(String hex, bool dark) {
+  final v = int.parse(hex, radix: 16);
+  if (hex.length == 8) return Color(((v & 0xFF) << 24) | (v >> 8));
+  final c = Color(0xFF000000 | v);
+  return dark ? c.withValues(alpha: .45) : c;
 }

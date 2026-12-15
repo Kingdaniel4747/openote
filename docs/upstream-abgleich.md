@@ -68,12 +68,12 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] D5 Lasso verschiebt Striche nicht mehr in andere Kästen – 15.12.2026: Ganz eingefangene Handschrift bleibt unverändert; nur angeschnittene wird geteilt, nie mit anderer zusammengeschweißt
 - [=] D6 Radierer zeigt seine Reichweite – war schon da: Radierer zeigt seinen Kreis bei Berührung (beim Schweben bewusst nicht)
 - [x] D7 Strg+Umschalt+C tauscht die letzten zwei Farben – 15.12.2026: Strg+Umschalt+C wechselt zwischen den letzten zwei Textfarben (Start: Rot und Automatisch)
-- [ ] D8 Textmarker mit Farbwähler, getrennt von Textfarbe; im Dunkelmodus abgeschwächt
-- [ ] D9 Mittlere Maustaste schiebt auch über PDF/Bild; Auswahlrechteck über Folien
-- [ ] D10 PDF als Ganzes sperren/entsperren; gesperrte Folie verhält sich wie Hintergrund
-- [ ] D11 Auswahlrechteck nimmt nur, was es abdeckt
+- [x] D8 Textmarker mit Farbwähler, getrennt von Textfarbe; im Dunkelmodus abgeschwächt – 15.12.2026: Markieren-Knopf mit Farbpfeil, neues Format `{{=RRGGBB text}}`, `==x==` bleibt Gelb; Dunkelmodus dämpft per Transparenz
+- [x] D9 Mittlere Maustaste schiebt auch über PDF/Bild; Auswahlrechteck über Folien – 15.12.2026: Mittlere Taste war schon da (jetzt mit Test); Auswahlrechteck startet auf gesperrten Folien. Ungesperrte Folien lassen sich weiter durch Ziehen verschieben
+- [x] D10 PDF als Ganzes sperren/entsperren; gesperrte Folie verhält sich wie Hintergrund – 15.12.2026: Rechtsklick „Alle Seiten dieser PDF sperren/entsperren“; gesperrtes Bild/Folie wird per Klick nicht ausgewählt, Rechtsklick-Menü bleibt
+- [x] D11 Auswahlrechteck nimmt nur, was es abdeckt – 15.12.2026: mindestens die Hälfte der Fläche muss im Rechteck liegen
 - [ ] D12 Einstellungen ▸ Stift- und Touch-Test
-- [ ] D13 Finger zeichnet nicht mehr, sobald ein Stift benutzt wurde
+- [=] D13 Finger zeichnet nicht mehr, sobald ein Stift benutzt wurde – war schon strenger: in „Automatisch“ zeichnet der Finger nie (nur „Immer“). Offen: Rückfrage, ob „Automatisch“ ohne Stift mit dem Finger zeichnen soll
 - [ ] D14 Touch: Zwei-Finger-Zoom auch auf Kasten, hält den Startpunkt; Finger über Kasten scrollt
 - [ ] D15 Gezogener Kasten folgt dem Zeiger bei jedem Zoom; Ziehen auf vollen Seiten flüssig
 - [ ] D16 Handschrift-Format als Spezifikation dokumentiert

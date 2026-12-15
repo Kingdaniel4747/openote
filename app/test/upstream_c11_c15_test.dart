@@ -11,6 +11,9 @@ import 'package:openote/canvas/canvas_controller.dart';
 import 'package:openote/canvas/media_drop.dart';
 import 'package:openote/math/math_view.dart';
 import 'package:openote/editor/live_markdown_controller.dart';
+import 'package:openote/export/md_common.dart' show markdownInline;
+import 'package:openote/markdown/md_render.dart' show inlineHighlightColour;
+import 'package:openote/markdown/md_syntax.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
 import 'package:openote/store/repository.dart';
@@ -28,6 +31,7 @@ void main() {
   mathCacheTests();
   revealTests();
   colourFlickTests();
+  highlightColourTests();
   group('a picture in the text (C11)', () {
     const ref = '![](sha256:abc)';
     TextEditingValue at(String text, int caret) => TextEditingValue(
@@ -191,5 +195,77 @@ void colourFlickTests() {
     app.toggleTextColor();
     expect(c.text, '{{#2255AA w}}', reason: 'and back');
     expect(app.lastColor, '2255AA');
+  });
+}
+
+void highlightColourTests() {
+  group('highlight in any colour (D8)', () {
+    late AppState app;
+    late TextEditingController c;
+    setUp(() {
+      final repo = _NoopRepo();
+      app = AppState(repo)
+        ..notebookId = 'nb'
+        ..pageId = 'pg';
+      addTearDown(() {
+        app.cancelPendingSave();
+        app.dispose();
+        repo.notebooksChanged.dispose();
+      });
+      final box =
+          Block(type: BlockType.text, x: 0, y: 0, content: {'text': 'w'});
+      app.blocks.add(box);
+      c = TextEditingController(text: 'w');
+      addTearDown(c.dispose);
+      app.setActiveEditor(c, box, 'text');
+    });
+    void selectWord() {
+      final i = c.text.indexOf('w');
+      c.selection = TextSelection(baseOffset: i, extentOffset: i + 1);
+    }
+
+    test('the picker highlights and re-highlights without nesting', () {
+      selectWord();
+      app.applyHighlightColor('A0E0FF');
+      expect(c.text, '{{=A0E0FF w}}');
+      selectWord();
+      app.applyHighlightColor('FFC0C0');
+      expect(c.text, '{{=FFC0C0 w}}');
+      expect(app.lastHighlight, 'FFC0C0');
+    });
+
+    test('the button toggles in the last colour, text colour untouched', () {
+      app.lastHighlight = 'A0E0FF';
+      selectWord();
+      app.applyTextColor('2255AA');
+      selectWord();
+      app.toggleHighlight();
+      expect(c.text, '{{#2255AA {{=A0E0FF w}}}}',
+          reason: 'a word can carry both');
+      selectWord();
+      app.toggleHighlight();
+      expect(c.text, '{{#2255AA w}}', reason: 'second press takes it off');
+      expect(app.lastColor, '2255AA');
+    });
+
+    test('a plain ==yellow== highlight still toggles off as before', () {
+      c.text = '==w==';
+      selectWord();
+      app.toggleHighlight();
+      expect(c.text, 'w');
+    });
+
+    test('the grammar reads it, and dark mode softens it', () {
+      final m = classifyInline(mdInlineRe.firstMatch('a {{=A0E0FF b}} c')!);
+      expect(m.kind, MdInline.highlightColour);
+      expect(m.inner, 'b');
+      expect(m.target, 'A0E0FF');
+      expect(inlineHighlightColour('A0E0FF', false).a, 1.0);
+      expect(inlineHighlightColour('A0E0FF', true).a, lessThan(1.0));
+    });
+
+    test('Markdown export keeps it as a plain highlight', () {
+      expect(markdownInline('a {{=A0E0FF b}} c'), 'a ==b== c');
+    });
   });
 }
