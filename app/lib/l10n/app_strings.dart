@@ -397,6 +397,10 @@ const german = <String, String>{
   'Delete row': 'Zeile löschen',
   'Delete column': 'Spalte löschen',
   'Group': 'Gruppieren',
+  'Run this code?': 'Diesen Code ausführen?',
+  'Run': 'Ausführen',
+  'It runs on this device, shut off from your files and the internet.':
+      'Er läuft auf diesem Gerät, abgeschottet von deinen Dateien und dem Internet.',
   'Save picture as…': 'Bild speichern unter…',
   'Ungroup': 'Gruppierung aufheben',
   'Search': 'Suchen',

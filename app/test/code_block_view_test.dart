@@ -66,6 +66,27 @@ void main() {
     return b;
   }
 
+  testWidgets('Run asks first; Cancel runs nothing (C17)', (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final b = await pump(tester);
+    b.content['language'] = 'sql';
+    b.content['source'] = 'select 1';
+    app.updateBlock(b);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Run  (Ctrl+Enter)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run this code?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(b.content['output'], isNull);
+  });
+
+  test('a new code box starts in the language picked last (C17)', () {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    app.lastCodeLanguage = 'python';
+    expect(repo.getSetting('lastCodeLanguage'), 'python');
+  });
+
   testWidgets('the read view is selectable text, not a dead label',
       (tester) async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');

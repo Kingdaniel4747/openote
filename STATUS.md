@@ -2,12 +2,12 @@
 Stand: 15.12.2026
 
 ## Zuletzt gemacht
+- 15.12.2026: Paket D3–D7 (D6 war da): Leertaste+Ziehen verschiebt, Lasso fängt Kästen und schweißt Handschrift nicht mehr zusammen, Strg+Umschalt+C tauscht letzte zwei Farben. 2632 Tests grün.
+- 15.12.2026: Paket C7/C16/C17 (C18, D1 waren da): Seite rollt beim Tippen mit, Formeln nicht mehr bei jedem Tastendruck neu berechnet, Code-Box Farben/letzte Sprache/Nachfrage. 2629 Tests grün.
 - 15.12.2026: Paket C11–C15: Bild im Text ganz löschen + speichern unter, SVG als Bild, Gruppieren (Strg+G), Strg+Y in Textfeldern; flutter_svg direkt eingetragen (war schon im Lock). 2624 Tests grün.
 - 15.12.2026: Paket C4/C5/C8/C9/C10: Tabellen (Klick in Zelle, Tab = neue Zeile, Zellmenü, Spalten ziehen), Strg+V unter letztem Kasten, Kopieren legt Markdown + HTML ab (export/clipboard_export.dart). 2617 Tests grün.
 - 15.12.2026: Paket B10/B11/C1/C2/C3/C6: Duplizieren, Papier wird übernommen, Strg+B für das Nächste, Fett-Wort löschen ohne Reste, Links nur als Wörter + Strg+K (ui/link_dialog.dart). 2607 Tests grün.
 - 15.12.2026: B7 war schon da, B8 abgelehnt. B9: Seite aus dem Navigator auf die offene Seite ziehen = Seitenlink an der Drop-Stelle (page_canvas.dart). 2597 Tests grün.
-- 15.12.2026: B6: Rechtsklick auf leere Fläche der Abschnitts-/Seitenliste legt Neues an (`_blankMenu`, ui/sidebar.dart). 2596 Tests grün.
-- 15.12.2026: B5: „Zuletzt“ und „Papierkorb“ fest unten in der Leiste (`_NavFoot`, ui/sidebar.dart). „Zuletzt“ war vorher unerreichbar. 2596 Tests grün.
 - 15.12.2026: Strg+Z/Strg+Y für den Navigator: letzte gelöschte oder neu angelegte Seite/Abschnitt/Gruppe zurücknehmen und wiederholen; Lösch-Meldung („Moved X to the recycle bin“, Taste und Menü) hat „Undo“ (`_navUndo`/`_navRedo` in app_state.dart)
 - 15.12.2026: Entf löscht einen Abschnitt/eine Gruppe nur noch, wenn er/sie zuletzt angeklickt wurde (vorher reichte früherer Klick)
 - 15.12.2026: Kopierte Bilder/PDFs/Dateien in ein anderes Notizbuch eingefügt bringen ihre Daten mit (vorher leer)

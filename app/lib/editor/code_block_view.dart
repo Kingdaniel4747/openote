@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../code/code_runner.dart';
+import '../l10n/app_strings.dart';
 import '../model/models.dart';
 import 'code_languages.dart';
 import 'wrap_selection.dart';
@@ -77,8 +78,31 @@ class _CodeBlockViewState extends State<CodeBlockView> {
   /// One click, one run: gather the page's table blocks, hand everything to
   /// the sandboxed runner, persist what came back. The output is part of the
   /// note (it syncs, it undoes) — that is the Jupyter property.
+  /// Code boxes run without asking once confirmed in this app session.
+  static final _confirmed = <String>{};
+
   Future<void> _run() async {
     if (_running) return;
+    if (!_confirmed.contains(widget.block.id)) {
+      final go = await showOnoteDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr(ctx, 'Run this code?')),
+          content: Text(tr(ctx,
+              'It runs on this device, shut off from your files and the internet.')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr(ctx, 'Cancel'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr(ctx, 'Run'))),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+      _confirmed.add(widget.block.id);
+    }
     setState(() => _running = true);
     final b = widget.block;
     final app = widget.app;
@@ -505,6 +529,7 @@ class _CodeBlockViewState extends State<CodeBlockView> {
     if (choice == null || choice == current) return;
     widget.app.pushUndo();
     widget.block.content['language'] = choice;
+    widget.app.lastCodeLanguage = choice;
     // A pick is a decision: detection never second-guesses it again, and
     // picking again is the whole of "undoing" a detection.
     widget.block.content['languagePicked'] = true;

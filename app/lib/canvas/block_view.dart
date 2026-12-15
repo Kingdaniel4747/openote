@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'page_canvas.dart' show spacePanHeld;
 import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 
@@ -292,7 +293,7 @@ class _BlockViewState extends State<BlockView> {
 
   void _pointerDown(PointerDownEvent e) {
     if (e.kind == PointerDeviceKind.mouse &&
-        (e.buttons & kMiddleMouseButton) != 0) {
+        ((e.buttons & kMiddleMouseButton) != 0 || spacePanHeld())) {
       return;
     }
     // A PDF/image printout is a backdrop, not a touch surface. Let every
@@ -337,7 +338,7 @@ class _BlockViewState extends State<BlockView> {
 
   void _pointerMove(PointerMoveEvent e) {
     if (e.kind == PointerDeviceKind.mouse &&
-        (e.buttons & kMiddleMouseButton) != 0) {
+        ((e.buttons & kMiddleMouseButton) != 0 || spacePanHeld())) {
       return;
     }
     final from = _pressGlobal;

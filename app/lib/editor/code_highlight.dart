@@ -16,12 +16,13 @@ List<TextSpan> highlightCode(String src, String language, bool dark) {
   final kwStyle = TextStyle(color: dark ? OnoteColors.ink300 : OnoteColors.ink600);
   final typeStyle =
       TextStyle(color: dark ? const Color(0xFFA78BFA) : const Color(0xFF6A4BC0));
+  // Comments green, strings warm, as in most editors (C17).
   final strStyle =
-      TextStyle(color: dark ? const Color(0xFF7FCB98) : OnoteColors.success);
-  final numStyle =
       TextStyle(color: dark ? OnoteColors.brass400 : OnoteColors.brass700);
-  const comStyle = TextStyle(
-      color: OnoteColors.graphite400, fontStyle: FontStyle.italic);
+  final numStyle = typeStyle;
+  final comStyle = TextStyle(
+      color: dark ? const Color(0xFF7FCB98) : OnoteColors.success,
+      fontStyle: FontStyle.italic);
 
   final spans = <TextSpan>[];
   final buf = StringBuffer();

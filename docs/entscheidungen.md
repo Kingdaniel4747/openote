@@ -14,3 +14,5 @@
 - SVG wird beim Einfügen in ein PNG (1600 px) umgewandelt statt als Vektor gespeichert: alle Ansichten, Exporte und Kopieren funktionieren ohne Umbau (C12, 15.12.2026).
 - Gruppen als `content['group']` am Block statt eigenem Gruppen-Block: alte Versionen tragen es unverändert mit (C13, 15.12.2026).
 - Ein Bild auf leerer Fläche bleibt ein eigener Bildblock, wird kein Textkasten (C12, Daniel 15.12.2026).
+- Code-Box fragt nur einmal pro Box und Sitzung vor dem Ausführen: Code läuft ohnehin abgeschottet, jedes Mal fragen wäre lästig (C17, 15.12.2026).
+- Lasso teilt eine angeschnittene Zeichnung weiterhin auf (unsere Auswahl kennt nur ganze Blöcke, keine Einzelstriche); ganz gefangene bleiben unverändert (D5, 15.12.2026).

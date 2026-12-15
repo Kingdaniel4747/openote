@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:openote/canvas/canvas_controller.dart';
 import 'package:openote/canvas/media_drop.dart';
+import 'package:openote/math/math_view.dart';
 import 'package:openote/editor/live_markdown_controller.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
@@ -22,6 +25,9 @@ class _NoopRepo implements Repository {
 }
 
 void main() {
+  mathCacheTests();
+  revealTests();
+  colourFlickTests();
   group('a picture in the text (C11)', () {
     const ref = '![](sha256:abc)';
     TextEditingValue at(String text, int caret) => TextEditingValue(
@@ -117,5 +123,73 @@ void main() {
     expect(png!.sublist(1, 4), utf8.encode('PNG'));
     expect(await t.runAsync(() => svgToPng(Uint8List.fromList([1, 2]))),
         isNull);
+  });
+}
+
+void mathCacheTests() {
+  testWidgets('an unchanged equation is not parsed again (C16)', (t) async {
+    late StateSetter rebuild;
+    var tex = r'\frac{1}{2}';
+    await t.pumpWidget(MaterialApp(
+      home: StatefulBuilder(builder: (_, set) {
+        rebuild = set;
+        return OnoteMath(tex, textStyle: const TextStyle(fontSize: 14));
+      }),
+    ));
+    final first = t.widget(find.byType(Math));
+    rebuild(() {});
+    await t.pump();
+    expect(identical(t.widget(find.byType(Math)), first), isTrue);
+    rebuild(() => tex = r'\frac{1}{3}');
+    await t.pump();
+    expect(identical(t.widget(find.byType(Math)), first), isFalse);
+  });
+}
+
+void revealTests() {
+  test('the page scrolls just enough to show a caret below the window (C7)',
+      () {
+    final c = CanvasController()
+      ..viewport = const Size(800, 600)
+      ..globalToViewport = (g) => g;
+    addTearDown(c.dispose);
+    c.reveal(const Offset(100, 300));
+    expect(c.offset, Offset.zero, reason: 'already visible: no movement');
+    c.reveal(const Offset(100, 590), height: 20);
+    expect(c.offset.dy, closeTo(-(590 + 20 + 48 - 600), 0.01));
+  });
+}
+
+void colourFlickTests() {
+  test('Ctrl+Shift+C flicks between the last two colours (D7)', () {
+    final repo = _NoopRepo();
+    final app = AppState(repo)
+      ..notebookId = 'nb'
+      ..pageId = 'pg';
+    addTearDown(() {
+      app.cancelPendingSave();
+      app.dispose();
+      repo.notebooksChanged.dispose();
+    });
+    final box = Block(type: BlockType.text, x: 0, y: 0, content: {'text': 'w'});
+    app.blocks.add(box);
+    final c = TextEditingController(text: 'w');
+    addTearDown(c.dispose);
+    app.setActiveEditor(c, box, 'text');
+    void selectWord() {
+      final i = c.text.indexOf('w');
+      c.selection = TextSelection(baseOffset: i, extentOffset: i + 1);
+    }
+
+    selectWord();
+    app.applyTextColor('2255AA'); // blue, after the default red
+    expect(c.text, '{{#2255AA w}}');
+    selectWord();
+    app.toggleTextColor();
+    expect(c.text, '{{#C63838 w}}', reason: 'the colour before');
+    selectWord();
+    app.toggleTextColor();
+    expect(c.text, '{{#2255AA w}}', reason: 'and back');
+    expect(app.lastColor, '2255AA');
   });
 }

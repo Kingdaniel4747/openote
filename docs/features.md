@@ -27,3 +27,8 @@
 - SVG-Dateien werden beim Einfügen als Bild übernommen (canvas/media_drop.dart `svgToPng`)
 - Gruppieren: Strg+G / Strg+Umschalt+G oder Rechtsklick; Gruppe steht in `content['group']` (AppState.groupSelected)
 - Strg+Y wiederholt in jedem Textfeld (ui/app_shell.dart `redoInFocusedField`)
+- Seite rollt beim Tippen mit, wenn der Cursor den Fensterrand erreicht (canvas/canvas_controller.dart `reveal`)
+- Code-Box: Kommentare grün, Strings warm, neue Box in zuletzt gewählter Sprache, Nachfrage vor dem ersten Ausführen (editor/code_block_view.dart)
+- Leertaste halten + Maus ziehen verschiebt die Seite (canvas/page_canvas.dart `spacePanHeld`)
+- Lasso wählt Handschrift, Kästen, Bilder und Graphen; ganz gefangene Handschrift bleibt unverändert (page_canvas.dart `_gatherLassoedStrokes`)
+- Strg+Umschalt+C wechselt die Auswahl zwischen den letzten zwei Textfarben (AppState.toggleTextColor)

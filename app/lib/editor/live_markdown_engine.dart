@@ -135,6 +135,26 @@ class _LiveMarkdownSession extends OnoteEditSession {
     // has left it - the host caret is parked inside the run while editing,
     // so any selection outside [start, end] means "close" (v0.20 B.2.5).
     controller.addListener(_maybeCloseOnCaretExit);
+    _followedText = controller.text;
+    controller.addListener(_followCaret);
+  }
+
+  /// Typing past the window's edge scrolls the page along (C7). Only on a
+  /// text change, so opening a box or clicking in it never moves the page.
+  String _followedText = '';
+  void _followCaret() {
+    if (controller.text == _followedText) return;
+    _followedText = controller.text;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed) return;
+      final r = _editableState()?.renderEditable;
+      final sel = controller.selection;
+      if (r == null || !r.attached || !r.hasSize || !sel.isValid) return;
+      final caret = r.getLocalRectForCaret(sel.extent);
+      final top = r.localToGlobal(caret.topLeft);
+      app.canvas.reveal(top,
+          height: r.localToGlobal(caret.bottomLeft).dy - top.dy);
+    });
   }
 
   /// Alt+= in a paragraph: an empty equation AT THE CARET, opened for editing.

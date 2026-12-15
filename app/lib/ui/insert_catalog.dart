@@ -300,7 +300,7 @@ final List<InsertGroup> kInsertGroups = [
             x: at.dx,
             y: at.dy,
             w: 400,
-            content: {'language': 'text', 'source': ''}));
+            content: {'language': app.lastCodeLanguage, 'source': ''}));
         app.select(b.id, edit: true);
       },
     ),

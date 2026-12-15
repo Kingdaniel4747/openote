@@ -187,6 +187,23 @@ void main() {
         reason: 'leaving edit must free the engine state, not just hide it');
   });
 
+  testWidgets('opening and closing a box keeps every dollar sign (C18)',
+      (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final app = await newApp(tester);
+    const text = 'kostet 5\$ und 3 \$\nFormel \$x^2\$ und \\\$ und \$\$';
+    final b = textBlock('b1', text);
+    app.blocks.add(b);
+    app.editingBlockId = 'b1';
+    await tester.pumpWidget(host(app, [b]));
+    await tester.pump();
+    app.editingBlockId = null;
+    await tester.pumpWidget(host(app, [b]));
+    await tester.pump();
+    expect(b.content['text'], text);
+    app.cancelPendingSave();
+  });
+
   testWidgets('the shipped engine registers a formatting target',
       (tester) async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');

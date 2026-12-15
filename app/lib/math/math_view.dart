@@ -45,7 +45,7 @@ TextStyle mathStyleIn(TextStyle text) =>
 ///     shows the source. The old behaviour printed the raw LaTeX in grey with
 ///     no explanation at all — indistinguishable, to a student, from the app
 ///     having eaten their equation and left the backslashes behind.
-class OnoteMath extends StatelessWidget {
+class OnoteMath extends StatefulWidget {
   const OnoteMath(
     this.tex, {
     super.key,
@@ -71,7 +71,20 @@ class OnoteMath extends StatelessWidget {
   final bool compact;
 
   @override
+  State<OnoteMath> createState() => _OnoteMathState();
+}
+
+/// Keeps the parsed equation between builds (C16). A paragraph rebuilds all
+/// its equations on every keystroke; handing back the same widget lets
+/// Flutter skip the parse and the layout of each one that did not change.
+class _OnoteMathState extends State<OnoteMath> {
+  Widget? _built;
+  Object? _builtFor;
+
+  @override
   Widget build(BuildContext context) {
+    final tex = widget.tex, textStyle = widget.textStyle;
+    final compact = widget.compact;
     // The answer panel's fill. Subtle by construction: the secondary text
     // colour at a low alpha over the surface, so it reads as a quiet
     // highlight in both themes and never as a border.
@@ -84,7 +97,10 @@ class OnoteMath extends StatelessWidget {
       surfaces.textSecondary.withValues(alpha: dark ? 0.26 : 0.13),
       surfaces.chrome,
     ));
-    return Math.tex(
+    final key = (tex, textStyle, compact, fill);
+    if (_built != null && _builtFor == key) return _built!;
+    _builtFor = key;
+    return _built = Math.tex(
         renderableLatex(tex, answerFill: fill),
         textStyle: textStyle,
         // Display style, wherever it sits. A fraction is the same size in a

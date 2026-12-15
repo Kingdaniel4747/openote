@@ -1132,6 +1132,8 @@ class _AppShellState extends State<AppShell> {
     if (ch == null || ch.isEmpty) return KeyEventResult.ignored;
     // Control characters and chords are someone else's business.
     if (ch.codeUnits.every((u) => u < 0x20)) return KeyEventResult.ignored;
+    // Space is held to pan the page (D3), not typed into the box.
+    if (ch == ' ') return KeyEventResult.ignored;
     if (HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed ||
         HardwareKeyboard.instance.isAltPressed) {

@@ -47,7 +47,7 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] C4 Tabelle gehört zum Absatz: in Zelle klicken und tippen, Tab nach Wort = Tabelle, Tab in letzter Zelle = neue Zeile, Rechtsklick-Menü – 15.12.2026 teilweise: Klick in Zelle tippt dort, Tab in letzter Zelle = neue Zeile, Rechtsklick: Zeilen/Spalten einfügen/löschen. Nicht: Tabelle im Absatz, Tab nach Wort = Tabelle (Tabelle bleibt eigener Kasten)
 - [x] C5 Tabellenspalten passen sich an, Spaltenbreite ziehen ohne Tabelle zu öffnen; Strg+Z in Zelle löscht nicht die Tabelle – 15.12.2026: Spaltenränder ziehbar, auch ohne die Tabelle zu öffnen; Strg+Z in Zelle war schon korrekt (Test). Nicht: automatische Breite nach Inhalt
 - [x] C6 Links: bleiben ihre Wörter, Strg+K setzt/bearbeitet Link, „Seitenlink“ heißt „Link“ – 15.12.2026: Links zeigen im Editor nur ihre Wörter, Strg+K setzt/ändert/entfernt einen Link, Einfügen-Eintrag heißt „Link“
-- [ ] C7 Seite scrollt beim Schreiben über den Fensterrand mit
+- [x] C7 Seite scrollt beim Schreiben über den Fensterrand mit – 15.12.2026: Tippen über den Fensterrand rollt die Seite mit (CanvasController.reveal)
 - [x] C8 Einfügen landet unter dem zuletzt bearbeiteten Kasten bzw. am Mauszeiger – 15.12.2026: Strg+V landet unter dem zuletzt bearbeiteten Kasten, Rechtsklick ▸ Einfügen am Zeiger (war schon); mehrere Blöcke behalten ihre Anordnung
 - [x] C9 Kasten in Kasten einfügen (ausschneiden, in anderen Kasten klicken, einfügen) – 15.12.2026: Kopieren/Ausschneiden legt die Wörter (Markdown) in die Zwischenablage; Einfügen in einen anderen Kasten übernimmt sie formatiert. Bilder/Handschrift nicht
 - [x] C10 Blöcke kopieren und in Word/Google Docs einfügen – 15.12.2026: Kopieren legt zusätzlich HTML ab (Überschriften, Listen, Fett/Kursiv, Links, Tabellen) für Word/Google Docs. Bilder nicht
@@ -56,18 +56,18 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] C13 Mehrere Dinge auswählen und gruppieren (auch Handschrift + Kasten) – 15.12.2026: Strg+G / Strg+Umschalt+G und Rechtsklick ▸ Gruppieren; Klick auf ein Teil wählt die ganze Gruppe, zweiter Klick das einzelne Teil
 - [=] C14 Seitentitel mit einem Klick bearbeitbar; Enter aus dem Titel springt in die Seite – war schon da: ein Klick öffnet den Titel, Enter springt in die Seite
 - [x] C15 Strg+Z/Y funktionieren beim Tippen eines Namens/Titels – 15.12.2026: Strg+Z ging schon; Strg+Y in allen Textfeldern ergänzt
-- [ ] C16 Tippen auf Seiten mit viel Mathe ist nicht mehr langsam
-- [ ] C17 Code-Box: Kommentare grün, Strings warm; neue Code-Box in letzter Sprache; fragt vor dem Ausführen
-- [ ] C18 Dollarzeichen werden beim Öffnen nicht gelöscht (bei uns vermutlich nicht betroffen, prüfen)
+- [x] C16 Tippen auf Seiten mit viel Mathe ist nicht mehr langsam – 15.12.2026: Formeln werden nur neu berechnet, wenn sie sich ändern (OnoteMath merkt sich das Ergebnis); nicht gemessen
+- [x] C17 Code-Box: Kommentare grün, Strings warm; neue Code-Box in letzter Sprache; fragt vor dem Ausführen – 15.12.2026: Kommentare grün, Strings warm; neue Code-Box in zuletzt gewählter Sprache (gespeichert); fragt einmal pro Box und Sitzung vor dem Ausführen
+- [=] C18 Dollarzeichen werden beim Öffnen nicht gelöscht (bei uns vermutlich nicht betroffen, prüfen) – geprüft: Öffnen/Schließen lässt alle $ unverändert (Test in editor_engine_test)
 
 ## D. Stift, Handschrift, PDF
-- [ ] D1 Gerade Linien und einfache Formen mit dem Stift (als Tinte)
+- [=] D1 Gerade Linien und einfache Formen mit dem Stift (als Tinte) – war schon da: Stift kurz still halten macht Linie/Form (Formerkennung, abschaltbar)
 - [ ] D2 Stift still halten zum Radieren
-- [ ] D3 Leertaste halten und ziehen = Seite verschieben
-- [ ] D4 Lasso wählt auch Kästen, Bilder, Graphen; Schleife wird beim Zeichnen sichtbar; ein Strich bietet Löschen an
-- [ ] D5 Lasso verschiebt Striche nicht mehr in andere Kästen
-- [ ] D6 Radierer zeigt seine Reichweite
-- [ ] D7 Strg+Umschalt+C tauscht die letzten zwei Farben
+- [x] D3 Leertaste halten und ziehen = Seite verschieben – 15.12.2026: Leertaste halten + Maus ziehen schiebt die Seite (nicht beim Tippen); Leertaste startet kein Tippen mehr in einem ausgewählten Kasten
+- [x] D4 Lasso wählt auch Kästen, Bilder, Graphen; Schleife wird beim Zeichnen sichtbar; ein Strich bietet Löschen an – 15.12.2026: Lasso wählt auch Kästen/Bilder/Graphen (mind. halb innen, Folien ausgenommen); Schleife war schon beim Zeichnen sichtbar. Nicht: Löschen-Knopf für einen einzelnen Strich
+- [x] D5 Lasso verschiebt Striche nicht mehr in andere Kästen – 15.12.2026: Ganz eingefangene Handschrift bleibt unverändert; nur angeschnittene wird geteilt, nie mit anderer zusammengeschweißt
+- [=] D6 Radierer zeigt seine Reichweite – war schon da: Radierer zeigt seinen Kreis bei Berührung (beim Schweben bewusst nicht)
+- [x] D7 Strg+Umschalt+C tauscht die letzten zwei Farben – 15.12.2026: Strg+Umschalt+C wechselt zwischen den letzten zwei Textfarben (Start: Rot und Automatisch)
 - [ ] D8 Textmarker mit Farbwähler, getrennt von Textfarbe; im Dunkelmodus abgeschwächt
 - [ ] D9 Mittlere Maustaste schiebt auch über PDF/Bild; Auswahlrechteck über Folien
 - [ ] D10 PDF als Ganzes sperren/entsperren; gesperrte Folie verhält sich wie Hintergrund

@@ -1301,6 +1301,14 @@ class AppState extends ChangeNotifier
   Tool get preferredInkTool => _preferredInkTool;
   bool writingMode = false;
   bool shapeRecognition = true;
+
+  /// The language a new code box starts in: the one picked last (C17).
+  String _lastCodeLanguage = 'text';
+  String get lastCodeLanguage => _lastCodeLanguage;
+  set lastCodeLanguage(String id) {
+    _lastCodeLanguage = id;
+    _repo.setSetting('lastCodeLanguage', id);
+  }
   bool rulerVisible = false;
 
   void setWritingMode(bool value) {
@@ -2452,6 +2460,10 @@ class AppState extends ChangeNotifier
   // ── Text colour (inline {{#RRGGBB text}}) ──────────────────────────────
 
   String lastColor = 'C63838'; // last-used ink colour; default red
+
+  /// The colour used before [lastColor]; null is Automatic. Ctrl+Shift+C
+  /// flicks between the two (D7).
+  String? previousColor;
   final List<String> customColors = []; // recent/custom, persisted
   final Map<String, String> notebookColors = {};
 
@@ -2487,7 +2499,10 @@ class AppState extends ChangeNotifier
   void applyTextColor(String hex) {
     final ae = activeEditor;
     if (ae == null) return;
-    lastColor = hex;
+    if (hex != lastColor) {
+      previousColor = lastColor;
+      lastColor = hex;
+    }
     final c = ae.controller;
     final sel = c.selection;
     if (!sel.isValid || sel.isCollapsed) {
@@ -2553,8 +2568,8 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  /// The "flick" hotkey: colour the selection with the last colour, or strip
-  /// the colour if it's already coloured (back to default).
+  /// The "flick" hotkey (Ctrl+Shift+C): switch the selection between the
+  /// last two colours used, Automatic (no colour) counting as one.
   void toggleTextColor() {
     final ae = activeEditor;
     if (ae == null) return;
@@ -2565,7 +2580,25 @@ class AppState extends ChangeNotifier
     final e = math.max(sel.baseOffset, sel.extentOffset);
     final t = c.text;
     final m = _colorOpenRe.firstMatch(t.substring(0, s));
-    if (m != null && e + 2 <= t.length && t.substring(e, e + 2) == '}}') {
+    final coloured =
+        m != null && e + 2 <= t.length && t.substring(e, e + 2) == '}}';
+    // Coloured with the last colour → the one before it, so two colours
+    // alternate; with anything else → the last colour.
+    final current = coloured
+        ? m.group(1)!.toUpperCase()
+        : null;
+    final target =
+        current != null && current == lastColor.toUpperCase()
+            ? previousColor
+            : lastColor;
+    if (coloured && target != null) {
+      final keepLast = lastColor, keepPrev = previousColor;
+      applyTextColor(target);
+      lastColor = keepLast;
+      previousColor = keepPrev;
+      return;
+    }
+    if (coloured) {
       pushUndo();
       final openLen = m.group(0)!.length;
       c.text = t.replaceRange(e, e + 2, '').replaceRange(s - openLen, s, '');
@@ -3696,6 +3729,9 @@ class AppState extends ChangeNotifier
     if (highlighterColour is String &&
         RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(highlighterColour)) {
       highlighterCustomColor = highlighterColour.toUpperCase();
+    }
+    if (_repo.getSetting('lastCodeLanguage') case final String id) {
+      _lastCodeLanguage = id;
     }
     final storedShapeRecognition = _repo.getSetting('shapeRecognition');
     if (storedShapeRecognition is bool) {

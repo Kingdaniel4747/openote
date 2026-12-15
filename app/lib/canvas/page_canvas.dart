@@ -225,7 +225,7 @@ class _PageCanvasState extends State<PageCanvas> {
 
   bool _beginMiddlePan(PointerDownEvent e) {
     if (e.kind != PointerDeviceKind.mouse ||
-        (e.buttons & kMiddleMouseButton) == 0) {
+        ((e.buttons & kMiddleMouseButton) == 0 && !spacePanHeld())) {
       return false;
     }
     _middlePanPointer = e.pointer;
@@ -1052,51 +1052,67 @@ class _PageCanvasState extends State<PageCanvas> {
   /// strokes originally lived in (Ink Spec §2: strokes are immutable and carry
   /// page-absolute coordinates, so re-homing them is just a splice).
   void _gatherLassoedStrokes(List<Offset> poly) {
-    // 1) Detect matches WITHOUT mutating, so the undo snapshot below captures
-    //    the true pre-lasso state.
-    final gathered = <Map<String, dynamic>>[];
-    final keepByBlock = <String, List<dynamic>>{};
-    for (final b in app.blocks.where((b) => b.type == BlockType.ink)) {
-      final keep = <dynamic>[];
-      var blockChanged = false;
-      for (final sj in (b.content['strokes'] as List)) {
-        final s = Stroke.fromJson((sj as Map).cast<String, dynamic>());
-        if (_strokeInsidePoly(s, poly)) {
-          gathered.add(sj.cast<String, dynamic>());
-          blockChanged = true;
-        } else {
-          keep.add(sj);
+    // Handwriting wholly inside stays as it is and is simply selected (D5):
+    // re-homing everything into one new drawing welded separate words
+    // together for good. Only a drawing the loop cuts through is split, and
+    // its caught strokes stay their own drawing, never merged with another.
+    final selected = <String>[];
+    final splits = <Block, (List<dynamic> keep, List<dynamic> caught)>{};
+    for (final b in app.blocks) {
+      if (b.type != BlockType.ink) {
+        // D4: boxes, pictures and graphs at least half inside. A slide or a
+        // backdrop stays out, as in the rectangle selection.
+        final fixed = b.content['pdf'] is String ||
+            b.content['background'] == true;
+        if (!fixed && _rectHalfInsidePoly(_blockRect(b), poly)) {
+          selected.add(b.id);
         }
+        continue;
       }
-      if (blockChanged) keepByBlock[b.id] = keep;
-    }
-    if (gathered.isEmpty) return;
-
-    // 2) Snapshot, then apply: splice matched strokes out of their blocks,
-    //    drop now-empty blocks, and re-home the gathered strokes into one new
-    //    selected ink block.
-    app.pushUndo();
-    for (final entry in keepByBlock.entries) {
-      final b = app.blocks.where((x) => x.id == entry.key).firstOrNull;
-      if (b == null) continue;
-      if (entry.value.isEmpty) {
-        app.removeBlock(b.id, recordUndo: false);
+      final keep = <dynamic>[], caught = <dynamic>[];
+      for (final sj in (b.content['strokes'] as List)) {
+        final st = Stroke.fromJson((sj as Map).cast<String, dynamic>());
+        (_strokeInsidePoly(st, poly) ? caught : keep).add(sj);
+      }
+      if (caught.isEmpty) continue;
+      if (keep.isEmpty) {
+        selected.add(b.id);
       } else {
-        b.content['strokes'] = entry.value;
-        _refitInkBounds(b);
-        app.invalidateInkStorage(b);
-        b.updatedAt = nowMs();
+        splits[b] = (keep, caught);
       }
     }
-    final grouped = app.addBlock(
-      Block(type: BlockType.ink, x: 0, y: 0, content: {'strokes': gathered}),
-      recordUndo: false,
-    );
-    _refitInkBounds(grouped);
-    app.updateBlock(grouped);
-    app.select(grouped.id);
+    if (splits.isNotEmpty) app.pushUndo();
+    for (final MapEntry(key: b, value: (keep, caught)) in splits.entries) {
+      b.content['strokes'] = keep;
+      _refitInkBounds(b);
+      app.invalidateInkStorage(b);
+      b.updatedAt = nowMs();
+      final part = app.addBlock(
+        Block(type: BlockType.ink, x: 0, y: 0, content: {'strokes': caught}),
+        recordUndo: false,
+      );
+      _refitInkBounds(part);
+      app.updateBlock(part);
+      selected.add(part.id);
+    }
+    if (selected.isEmpty) return;
+    app.selectMany(selected);
     // Keep Lasso active: a fresh circle replaces the selection. The floating
     // toolbar offers actions without forcing the user to reselect Lasso.
+  }
+
+  /// At least half of [r] inside the loop, judged on a 3×3 grid of points.
+  bool _rectHalfInsidePoly(Rect r, List<Offset> poly) {
+    var inside = 0;
+    for (final fx in const [.1, .5, .9]) {
+      for (final fy in const [.1, .5, .9]) {
+        if (_pointInPoly(
+            Offset(r.left + r.width * fx, r.top + r.height * fy), poly)) {
+          inside++;
+        }
+      }
+    }
+    return inside >= 5;
   }
 
   /// A stroke counts as lassoed when the majority of its sample points lie
@@ -1827,6 +1843,10 @@ class _PageCanvasState extends State<PageCanvas> {
     Widget canvas = LayoutBuilder(
       builder: (context, constraints) {
         controller.viewport = Size(constraints.maxWidth, constraints.maxHeight);
+        controller.globalToViewport = (g) {
+          final box = context.findRenderObject() as RenderBox?;
+          return box != null && box.attached ? box.globalToLocal(g) : g;
+        };
         // A resized PDF viewport must recenter the page immediately. The
         // controller does not notify during layout, so the current build uses
         // the corrected transform without scheduling another frame.
@@ -3065,4 +3085,16 @@ class _AlignGuidePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AlignGuidePainter old) =>
       old.guides != guides || old.color != color;
+}
+
+/// Space held while nobody is typing turns a mouse drag into a pan (D3).
+bool spacePanHeld() {
+  if (!HardwareKeyboard.instance.logicalKeysPressed
+      .contains(LogicalKeyboardKey.space)) {
+    return false;
+  }
+  final ctx = FocusManager.instance.primaryFocus?.context;
+  return ctx == null ||
+      (ctx.widget is! EditableText &&
+          ctx.findAncestorWidgetOfExactType<EditableText>() == null);
 }

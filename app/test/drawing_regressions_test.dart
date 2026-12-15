@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/canvas/page_canvas.dart';
@@ -586,6 +588,74 @@ void main() {
       await lasso(const Offset(440, 370), const Offset(540, 430));
       expect(app.selectedIds, hasLength(1));
       expect(app.selectedIds, isNot(contains(selected.id)));
+      app.cancelPendingSave();
+      await t.pumpWidget(const SizedBox());
+    });
+    testWidgets('Space held turns a mouse drag into a pan (D3)', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      app.setTool(Tool.select);
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: ListenableBuilder(
+                  listenable: app,
+                  builder: (_, __) => PageCanvas(state: app)))));
+      await t.pump();
+      final before = app.canvas.offset;
+      await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+      final g = await t.startGesture(const Offset(300, 300),
+          kind: PointerDeviceKind.mouse);
+      await g.moveBy(const Offset(0, -80));
+      await g.up();
+      await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(app.canvas.offset.dy, lessThan(before.dy));
+      expect(app.selectedIds, isEmpty, reason: 'no marquee, no new box');
+      expect(app.blocks, isEmpty);
+      app.cancelPendingSave();
+      await t.pumpWidget(const SizedBox());
+    });
+    testWidgets('the lasso catches boxes and leaves whole drawings alone '
+        '(D4, D5)', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      t.view.physicalSize = const Size(1400, 1000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      app.setTool(Tool.lasso);
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: ListenableBuilder(
+                  listenable: app,
+                  builder: (_, __) => PageCanvas(state: app)))));
+      await t.pump();
+      Map<String, dynamic> line(Offset p) => Stroke(
+              tool: 'pen', colorHex: '#000000', size: 2,
+              x: [p.dx, p.dx + 30], y: [p.dy, p.dy], t: [0, 1])
+          .toJson();
+      final a = app.canvas.screenToPage(const Offset(160, 250));
+      final word = app.addBlock(Block(type: BlockType.ink, x: a.dx, y: a.dy,
+          content: {'strokes': [line(a), line(a + const Offset(0, 10))]}));
+      final far = app.canvas.screenToPage(const Offset(600, 450));
+      final split = app.addBlock(Block(type: BlockType.ink, x: a.dx, y: a.dy,
+          content: {'strokes': [line(a + const Offset(0, 30)), line(far)]}));
+      final box = app.addBlock(Block(type: BlockType.text,
+          x: a.dx, y: a.dy + 50, w: 60, content: {'text': 'x'}));
+      await t.pump();
+      final strokesBefore = jsonEncode(word.content['strokes']);
+      final g = await t.startGesture(const Offset(140, 230),
+          kind: PointerDeviceKind.mouse);
+      for (final p in const [Offset(420, 230), Offset(420, 370),
+          Offset(140, 370), Offset(140, 230)]) {
+        await g.moveTo(p);
+      }
+      await g.up();
+      await t.pump();
+      expect(app.selectedIds, containsAll([word.id, box.id]));
+      expect(jsonEncode(word.content['strokes']), strokesBefore,
+          reason: 'a drawing caught whole is not rewritten');
+      expect(app.blocks.where((b) => b.id == word.id), hasLength(1));
+      expect((split.content['strokes'] as List), hasLength(1),
+          reason: 'only the far stroke stays behind');
+      expect(app.selectedIds, hasLength(3));
       app.cancelPendingSave();
       await t.pumpWidget(const SizedBox());
     });

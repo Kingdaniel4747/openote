@@ -175,6 +175,23 @@ class CanvasController extends ChangeNotifier {
   /// Last known viewport size (set by the canvas widget each layout).
   Size viewport = Size.zero;
 
+  /// Global screen point → viewport point; set by the canvas widget.
+  Offset Function(Offset global)? globalToViewport;
+
+  /// Scrolls just enough that [global] (a caret) sits inside the viewport
+  /// with [margin] to spare (C7: the page follows the writing).
+  void reveal(Offset global, {double height = 20, double margin = 48}) {
+    final local = globalToViewport?.call(global);
+    if (local == null || viewport.isEmpty) return;
+    final below = local.dy + height + margin - viewport.height;
+    final above = margin - local.dy;
+    if (below > 0) {
+      panBy(Offset(0, -below));
+    } else if (above > 0 && offset.dy < 0) {
+      panBy(Offset(0, math.min(above, -offset.dy)));
+    }
+  }
+
   /// Current page-surface size in page coords. An ordinary canvas can keep a
   /// larger virtual runway the user has travelled into; paper/PDF pages keep
   /// their real finite bounds.
