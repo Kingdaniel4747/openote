@@ -35,3 +35,5 @@
 - Markieren in beliebiger Farbe: Knopf markiert/entfernt, Pfeil öffnet Farbwahl; Format `{{=RRGGBB text}}` (AppState.toggleHighlight, md_render.dart `inlineHighlightColour`)
 - Gesperrte Bilder/PDF-Folien sind Hintergrund: Auswahlrechteck startet darauf, Klick wählt sie nicht aus; Rechtsklick sperrt/entsperrt die ganze PDF (AppState.setPdfLocked)
 - Auswahlrechteck nimmt nur, was mindestens zur Hälfte drin liegt (page_canvas.dart `marqueeCatches`)
+- Einstellungen ▸ Stift und Touch ▸ „Test öffnen“: zeigt, was Stift, Finger und Tasten melden (ui/pen_test_dialog.dart)
+- Handschrift-Format beschrieben in docs/handschrift-format.md (Test: app/test/ink_format_spec_test.dart)

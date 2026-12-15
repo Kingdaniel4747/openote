@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openote/canvas/block_view.dart';
+import 'package:openote/canvas/canvas_controller.dart';
 import 'package:openote/canvas/page_canvas.dart';
 import 'package:openote/canvas/page_title_view.dart';
 import 'package:openote/editor/text_block_view.dart';
@@ -590,6 +591,93 @@ void main() {
       expect(app.selectedIds, isEmpty,
           reason: 'and no marquee ran behind the bar');
       app.cancelPendingSave();
+    });
+
+    testWidgets('two fingers zoom even when one starts on a box (D14)',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      app.addBlock(Block(
+          type: BlockType.text,
+          x: 150,
+          y: 150,
+          w: 200,
+          h: 100,
+          content: {'text': 'box', 'autoWidth': false}));
+      await pump(t);
+      final onBox = app.canvas.pageToScreen(const Offset(250, 200));
+      final empty = onBox + const Offset(160, 120);
+      final scale = app.canvas.scale;
+      final pageUnder = app.canvas.screenToPage((onBox + empty) / 2);
+      final a = await t.startGesture(onBox, kind: PointerDeviceKind.touch);
+      final b = await t.startGesture(empty, kind: PointerDeviceKind.touch);
+      for (var i = 1; i <= 6; i++) {
+        await a.moveTo(onBox - Offset(10.0 * i, 8.0 * i));
+        await b.moveTo(empty + Offset(10.0 * i, 8.0 * i));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(app.canvas.scale, greaterThan(scale));
+      expect(
+          (app.canvas.pageToScreen(pageUnder) - (onBox + empty) / 2).distance,
+          lessThan(2),
+          reason: 'the zoom holds the point it started on');
+      await a.up();
+      await b.up();
+      await t.pump();
+    });
+
+    testWidgets('two fingers still pan at the furthest zoom in (D14)',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      app.addBlock(Block(
+          type: BlockType.text,
+          x: 100,
+          y: 2400,
+          w: 300,
+          content: {'text': 'far below', 'autoWidth': false}));
+      await pump(t);
+      app.canvas.jumpTo(CanvasController.maxScale, app.canvas.offset);
+      await t.pump();
+      const p1 = Offset(300, 300), p2 = Offset(500, 300);
+      final before = app.canvas.offset;
+      final a = await t.startGesture(p1, kind: PointerDeviceKind.touch);
+      final b = await t.startGesture(p2, kind: PointerDeviceKind.touch);
+      for (var i = 1; i <= 6; i++) {
+        await a.moveTo(p1 + Offset(0, -15.0 * i));
+        await b.moveTo(p2 + Offset(0, -15.0 * i));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(app.canvas.offset.dy, lessThan(before.dy));
+      await a.up();
+      await b.up();
+      await t.pump();
+    });
+
+    testWidgets('a box moved by finger stays under it when zoomed (D15)',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final box = app.addBlock(Block(
+          type: BlockType.text,
+          x: 200,
+          y: 200,
+          w: 200,
+          h: 100,
+          content: {'text': 'move me', 'autoWidth': false}));
+      await pump(t);
+      app.canvas.jumpTo(.5, Offset.zero);
+      app.select(box.id);
+      await t.pump();
+      final x0 = box.x;
+      final from = app.canvas.pageToScreen(const Offset(300, 250));
+      final g = await t.startGesture(from, kind: PointerDeviceKind.touch);
+      for (var i = 1; i <= 10; i++) {
+        await g.moveTo(from + Offset(10.0 * i, 0));
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await t.pump();
+      // 100 screen px at 50 % zoom is 200 page px; the touch slop eats a
+      // little at the start.
+      expect(box.x - x0, inInclusiveRange(150, 205));
     });
 
     testWidgets('middle drag pans over a PDF slide (D9)', (t) async {

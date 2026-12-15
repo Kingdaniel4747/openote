@@ -950,7 +950,7 @@ class _BlockViewState extends State<BlockView> {
               if (app.touchCanvasGesture) return;
               app.pushUndo();
               app.setDragging(true);
-              _touchMoveLast = d.localPosition;
+              _touchMoveLast = d.globalPosition;
             },
       onPanUpdate: editing || _locked || _fastHoldMovable || !selected
           ? null
@@ -958,8 +958,10 @@ class _BlockViewState extends State<BlockView> {
               if (app.touchCanvasGesture) return;
               final last = _touchMoveLast;
               if (last == null) return;
-              final delta = d.localPosition - last;
-              _touchMoveLast = d.localPosition;
+              // Global, not local: the local frame moves with the box and is
+              // already scaled, so local deltas lagged or overshot (D15).
+              final delta = d.globalPosition - last;
+              _touchMoveLast = d.globalPosition;
               app.moveSelectedBy(
                 delta.dx / widget.controller.scale,
                 delta.dy / widget.controller.scale,
@@ -990,7 +992,7 @@ class _BlockViewState extends State<BlockView> {
               app.select(b.id);
               app.pushUndo();
               app.setDragging(true);
-              _touchMoveLast = d.localPosition;
+              _touchMoveLast = d.globalPosition;
             },
       onLongPressMoveUpdate: _fastHoldMovable || editing || _locked
           ? null
@@ -998,8 +1000,10 @@ class _BlockViewState extends State<BlockView> {
               if (app.touchCanvasGesture) return;
               final last = _touchMoveLast;
               if (last == null) return;
-              final delta = d.localPosition - last;
-              _touchMoveLast = d.localPosition;
+              // Global, not local: the local frame moves with the box and is
+              // already scaled, so local deltas lagged or overshot (D15).
+              final delta = d.globalPosition - last;
+              _touchMoveLast = d.globalPosition;
               app.moveSelectedBy(
                 delta.dx / widget.controller.scale,
                 delta.dy / widget.controller.scale,

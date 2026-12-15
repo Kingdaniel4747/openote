@@ -62,7 +62,7 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 
 ## D. Stift, Handschrift, PDF
 - [=] D1 Gerade Linien und einfache Formen mit dem Stift (als Tinte) – war schon da: Stift kurz still halten macht Linie/Form (Formerkennung, abschaltbar)
-- [ ] D2 Stift still halten zum Radieren
+- [-] D2 Stift still halten zum Radieren – abgelehnt (Daniel 15.12.2026): Stillhalten nach Linie/Form = perfekte Linie/Form (D1), Stillhalten ohne Strich = nichts, Radieren nur über den Seitenknopf
 - [x] D3 Leertaste halten und ziehen = Seite verschieben – 15.12.2026: Leertaste halten + Maus ziehen schiebt die Seite (nicht beim Tippen); Leertaste startet kein Tippen mehr in einem ausgewählten Kasten
 - [x] D4 Lasso wählt auch Kästen, Bilder, Graphen; Schleife wird beim Zeichnen sichtbar; ein Strich bietet Löschen an – 15.12.2026: Lasso wählt auch Kästen/Bilder/Graphen (mind. halb innen, Folien ausgenommen); Schleife war schon beim Zeichnen sichtbar. Nicht: Löschen-Knopf für einen einzelnen Strich
 - [x] D5 Lasso verschiebt Striche nicht mehr in andere Kästen – 15.12.2026: Ganz eingefangene Handschrift bleibt unverändert; nur angeschnittene wird geteilt, nie mit anderer zusammengeschweißt
@@ -72,11 +72,11 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] D9 Mittlere Maustaste schiebt auch über PDF/Bild; Auswahlrechteck über Folien – 15.12.2026: Mittlere Taste war schon da (jetzt mit Test); Auswahlrechteck startet auf gesperrten Folien. Ungesperrte Folien lassen sich weiter durch Ziehen verschieben
 - [x] D10 PDF als Ganzes sperren/entsperren; gesperrte Folie verhält sich wie Hintergrund – 15.12.2026: Rechtsklick „Alle Seiten dieser PDF sperren/entsperren“; gesperrtes Bild/Folie wird per Klick nicht ausgewählt, Rechtsklick-Menü bleibt
 - [x] D11 Auswahlrechteck nimmt nur, was es abdeckt – 15.12.2026: mindestens die Hälfte der Fläche muss im Rechteck liegen
-- [ ] D12 Einstellungen ▸ Stift- und Touch-Test
-- [=] D13 Finger zeichnet nicht mehr, sobald ein Stift benutzt wurde – war schon strenger: in „Automatisch“ zeichnet der Finger nie (nur „Immer“). Offen: Rückfrage, ob „Automatisch“ ohne Stift mit dem Finger zeichnen soll
-- [ ] D14 Touch: Zwei-Finger-Zoom auch auf Kasten, hält den Startpunkt; Finger über Kasten scrollt
-- [ ] D15 Gezogener Kasten folgt dem Zeiger bei jedem Zoom; Ziehen auf vollen Seiten flüssig
-- [ ] D16 Handschrift-Format als Spezifikation dokumentiert
+- [x] D12 Einstellungen ▸ Stift- und Touch-Test – 15.12.2026: Einstellungen ▸ Stift und Touch ▸ „Test öffnen“ zeigt Gerät, Tasten, Druck und was eine Seite daraus macht (ui/pen_test_dialog.dart)
+- [=] D13 Finger zeichnet nicht mehr, sobald ein Stift benutzt wurde – war schon strenger: in „Automatisch“ zeichnet der Finger nie (nur „Immer“). Bleibt so (Daniel 15.12.2026): Finger verschiebt nur, geschrieben wird mit dem Stift
+- [=] D14 Touch: Zwei-Finger-Zoom auch auf Kasten, hält den Startpunkt; Finger über Kasten scrollt – war schon da, jetzt mit Tests (Zoom mit Finger auf Kasten, Startpunkt, Schieben bei maximalem Zoom)
+- [x] D15 Gezogener Kasten folgt dem Zeiger bei jedem Zoom; Ziehen auf vollen Seiten flüssig – 15.12.2026: Textkasten mit dem Finger verschoben lief bei Zoom ≠ 100 % vor/nach (Zoom doppelt verrechnet), behoben; Maus und Größenänderung waren richtig. Nicht gemessen: Flüssigkeit auf vollen Seiten
+- [x] D16 Handschrift-Format als Spezifikation dokumentiert – 15.12.2026: docs/handschrift-format.md mit Byte-Beispiel, das ein Test gegen den Encoder prüft
 
 ## E. Mathe
 - [ ] E1 Werte in Formeln mit mehreren Variablen einsetzen; Auswerten-Knopf in der Formelleiste

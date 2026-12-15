@@ -18,3 +18,4 @@
 - Lasso teilt eine angeschnittene Zeichnung weiterhin auf (unsere Auswahl kennt nur ganze Blöcke, keine Einzelstriche); ganz gefangene bleiben unverändert (D5, 15.12.2026).
 - Farbige Markierung als `{{=RRGGBB text}}` wie upstream, `==x==` bleibt Gelb: alte Notizen unverändert, Markdown-Export schreibt `==x==` (D8, 15.12.2026).
 - Nur gesperrte Folien verhalten sich wie Hintergrund; ungesperrte PDF-Folien bleiben per Ziehen verschiebbar, weil sie bei uns standardmäßig ungesperrt importiert werden (D9/D10, 15.12.2026).
+- Stift: Stillhalten nach einer Linie/Form macht sie perfekt, Stillhalten ohne Strich tut nichts, Radieren nur per Seitenknopf; Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).

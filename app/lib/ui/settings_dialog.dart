@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../update/app_update.dart';
 import 'onote_dialog.dart';
+import 'pen_test_dialog.dart';
 import 'update_dialog.dart';
 
 /// App-wide preferences, grouped by what the user wants to change.
@@ -319,6 +320,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                     TouchDrawing.never =>
                       'Use a finger to move the page; draw only with your pen.',
                   }),
+              _row(
+                  'Pen and touch test',
+                  OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 44)),
+                      onPressed: () => showPenTestDialog(context, app),
+                      child: const AppText('Open test')),
+                  subtitle:
+                      'See what your pen, finger and buttons report.'),
             ]),
             _group('Writing assistance', [
               _row(
