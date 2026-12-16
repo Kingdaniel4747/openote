@@ -3,8 +3,35 @@ library;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../export/pdf_import.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
+
+/// Import an upload using the same placement rules as the desktop tools.
+Future<void> importScannerUpload(
+  AppState app, {
+  required String notebookId,
+  required String pageId,
+  required Uint8List bytes,
+  required String mime,
+  required String filename,
+  void Function(int done, int total)? onProgress,
+}) async {
+  if (mime == 'application/pdf') {
+    // The printout importer works on the open canvas. The modal pairing
+    // window keeps that canvas in place during the import.
+    if (app.notebookId != notebookId || app.pageId != pageId ||
+        app.notebookIsReadOnly(notebookId)) {
+      throw StateError('The paired page cannot accept this PDF.');
+    }
+    if (app.pageProps.pdfOnly) app.setPdfEditorView(false);
+    final result = await importPdfBytes(app, bytes, filename, onProgress: onProgress);
+    if (result.pages == 0) throw StateError('The PDF was not imported.');
+  } else {
+    await importPhoneFile(app, notebookId: notebookId, pageId: pageId,
+        bytes: bytes, mime: mime, filename: filename);
+  }
+}
 
 /// Store one phone scan in [notebookId] and continue the page's media row.
 /// The target is captured when the QR code is created, so navigating elsewhere

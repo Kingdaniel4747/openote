@@ -56,12 +56,15 @@
     ol:empty { display: none }
     li {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: .65rem;
       padding: .65rem 0;
       border-bottom: 1px solid var(--line);
     }
-    .name { flex: 1; min-width: 0; overflow-wrap: anywhere }
+    .name { flex: 1; min-width: 6rem; overflow-wrap: anywhere }
+    .row-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-left: auto }
+    #send { width: 100%; margin-top: .75rem }
     .preview {
       display: block;
       width: 2.75rem;
@@ -129,6 +132,7 @@
     <input id="camera" type="file" accept="image/*" capture="environment" hidden>
     <input id="files" type="file" accept="image/*,application/pdf,.pdf" multiple hidden>
     <ol id="pages"></ol>
+    <button class="primary" type="button" id="send" disabled>Send to Openote</button>
     <p id="status" class="status" role="status"></p>
   </main>
   <dialog id="crop" aria-labelledby="crop-title">
@@ -154,7 +158,11 @@
     const pages = byId('pages');
     const status = byId('status');
     const queue = [];
+    const token = new URLSearchParams(location.search).get('t');
+    const send = byId('send');
     let busy = false;
+    let sent = 0;
+    let finished = false;
 
     document.documentElement.lang = t('en', 'de');
     byId('description').textContent = t(
@@ -163,6 +171,7 @@
     );
     byId('take-photo').textContent = t('Take photo', 'Foto aufnehmen');
     byId('pick-files').textContent = t('Choose images or PDFs', 'Bilder oder PDFs wählen');
+    send.textContent = t('Send to Openote', 'An Openote senden');
     pages.setAttribute('aria-label', t('Selected scans', 'Ausgewählte Scans'));
 
     function fileType(file) {
@@ -186,6 +195,8 @@
 
     function renderQueue() {
       pages.replaceChildren();
+      send.disabled = busy || finished || (queue.length === 0 && sent === 0);
+      byId('take-photo').disabled = byId('pick-files').disabled = busy || finished;
       for (const entry of queue) {
         const row = document.createElement('li');
         if (entry.url) {
@@ -209,12 +220,15 @@
         remove.setAttribute('aria-label', t('Remove ', 'Entfernen: ') + entry.file.name);
         remove.disabled = busy;
         row.append(name);
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
         if (entry.url) {
           const crop = action(t('Crop', 'Zuschneiden'), () => openCrop(entry));
           crop.disabled = busy;
-          row.append(crop);
+          actions.append(crop);
         }
-        row.append(remove);
+        actions.append(remove);
+        row.append(actions);
         pages.append(row);
       }
     }
@@ -448,6 +462,93 @@
       }
     });
 
+    async function prepare(entry) {
+      if (entry.cropped) return entry.cropped;
+      if (['image/jpeg', 'image/png', 'application/pdf'].includes(entry.mime)) {
+        return entry.file.slice(0, entry.file.size, entry.mime);
+      }
+      const image = new Image();
+      image.src = entry.url;
+      await image.decode();
+      return jpeg(imagePixels(image));
+    }
+
+    async function request(path, headers, body) {
+      return fetch(path, {
+        method: 'POST',
+        headers: {...headers, Authorization: 'Bearer ' + token},
+        body,
+      });
+    }
+
+    function failure(statusCode) {
+      if (statusCode === 401) {
+        return t('Scan the new QR code in Openote.', 'Scanne den neuen QR-Code in Openote.');
+      }
+      if (statusCode === 413) {
+        return t('The limit is 30 MB per file.', 'Pro Datei sind höchstens 30 MB möglich.');
+      }
+      return t('Check the Openote window and try again.',
+        'Prüfe das Openote-Fenster und versuche es erneut.');
+    }
+
+    send.addEventListener('click', async () => {
+      if (busy || finished) return;
+      busy = true;
+      renderQueue();
+      const total = sent + queue.length;
+      let error = '';
+      try {
+        while (queue.length) {
+          const entry = queue[0];
+          status.textContent = t(
+            'Sending ' + (sent + 1) + ' of ' + total + '…',
+            'Sende ' + (sent + 1) + ' von ' + total + '…'
+          );
+          let file;
+          try {
+            file = await prepare(entry);
+          } catch {
+            error = entry.file.name + ' · ' + t('Choose a JPEG or PNG.', 'Wähle JPEG oder PNG.');
+            break;
+          }
+          if (file.size > 30 * 1024 * 1024) {
+            error = entry.file.name + ' · ' + failure(413);
+            break;
+          }
+          const filename = file.type === entry.mime ? entry.file.name :
+            entry.file.name.replace(/\\.[^.]*$/, '') + '.jpg';
+          const response = await request('/v1/scan', {
+            'Content-Type': file.type,
+            'X-Openote-Filename': encodeURIComponent(filename),
+            'X-Openote-Upload-Id': entry.id,
+          }, file);
+          if (!response.ok) {
+            error = entry.file.name + ' · ' + failure(response.status);
+            break;
+          }
+          if (entry.url) URL.revokeObjectURL(entry.url);
+          if (entry.preview) URL.revokeObjectURL(entry.preview);
+          queue.shift();
+          sent++;
+          renderQueue();
+        }
+        if (!error) {
+          const response = await request('/v1/complete');
+          if (response.ok) finished = true;
+          else error = failure(response.status);
+        }
+      } catch {
+        error = failure();
+      } finally {
+        busy = false;
+        renderQueue();
+        status.textContent = finished
+          ? t('Sent to Openote.', 'An Openote gesendet.')
+          : error;
+      }
+    });
+
     for (const [button, input] of [['take-photo', 'camera'], ['pick-files', 'files']]) {
       byId(button).addEventListener('click', () => byId(input).click());
       byId(input).addEventListener('change', event => {
@@ -459,6 +560,8 @@
             continue;
           }
           queue.push({
+            id: Array.from(crypto.getRandomValues(new Uint8Array(12)),
+              byte => byte.toString(16).padStart(2, '0')).join(''),
             file, mime, url: mime.startsWith('image/') ? URL.createObjectURL(file) : null,
           });
         }

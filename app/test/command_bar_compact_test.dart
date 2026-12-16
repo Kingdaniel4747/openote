@@ -139,7 +139,6 @@ void main() {
       (tester) async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     await pump(tester, const Size(2600, 1200));
-    addTearDown(app.planner.dispose);
 
     final now = DateTime.now();
     final section = app.nodes.firstWhere((node) => node.kind == NodeKind.section);

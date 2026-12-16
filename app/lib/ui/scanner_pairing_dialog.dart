@@ -6,7 +6,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api/scanner_import.dart';
 import '../api/scanner_receiver.dart';
-import '../export/pdf_import.dart';
 import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import 'onote_dialog.dart';
@@ -80,29 +79,22 @@ class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
           });
         }
         try {
-          if (mime == 'application/pdf') {
-            if (widget.app.pageProps.pdfOnly) {
-              widget.app.setPdfEditorView(false);
-            }
-            await importPdfBytes(widget.app, bytes, filename,
-                onProgress: (done, total) {
+          await importScannerUpload(
+            widget.app,
+            notebookId: widget.notebookId,
+            pageId: widget.pageId,
+            bytes: bytes,
+            mime: mime,
+            filename: filename,
+            onProgress: (done, total) {
               if (mounted) {
                 setState(() {
                   _pagesDone = done;
                   _pagesTotal = total;
                 });
               }
-            });
-          } else {
-            await importPhoneFile(
-              widget.app,
-              notebookId: widget.notebookId,
-              pageId: widget.pageId,
-              bytes: bytes,
-              mime: mime,
-              filename: filename,
-            );
-          }
+            },
+          );
           if (mounted) setState(() => _received++);
         } finally {
           if (mounted) setState(() => _importing = false);

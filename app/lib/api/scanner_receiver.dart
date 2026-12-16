@@ -33,6 +33,8 @@ class ScannerReceiver {
   final ScanCompleted? onComplete;
   final String token = _newToken();
   HttpServer? _server;
+  final _uploads = <String, Future<void>>{};
+  static final _uploadIdPattern = RegExp(r'^[a-f0-9]{24}$');
 
   int? get port => _server?.port;
 
@@ -72,6 +74,7 @@ class ScannerReceiver {
     final server = _server;
     _server = null;
     await server?.close(force: true);
+    _uploads.clear();
   }
 
   Future<void> _handle(HttpRequest request) async {
@@ -114,15 +117,17 @@ class ScannerReceiver {
         return;
       }
       final mime = request.headers.contentType?.mimeType.toLowerCase();
-      if (mime == null ||
-          mime.isEmpty ||
-          mime == 'application/x-msdownload' ||
-          mime == 'application/x-executable') {
+      if (!const {'image/jpeg', 'image/png', 'application/pdf'}.contains(mime)) {
         await _reply(
           request,
           HttpStatus.unsupportedMediaType,
           'That file type cannot be added',
         );
+        return;
+      }
+      final uploadId = request.headers.value('x-openote-upload-id');
+      if (uploadId != null && !_uploadIdPattern.hasMatch(uploadId)) {
+        await _reply(request, HttpStatus.badRequest, 'Invalid upload ID');
         return;
       }
       final advertised = request.contentLength;
@@ -150,15 +155,33 @@ class ScannerReceiver {
         return;
       }
       final rawName = request.headers.value('x-openote-filename') ?? 'scan.jpg';
-      final filename = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9._ -]'), '_');
-      await onScan(bytes, mime, filename);
+      String filename;
+      try {
+        filename = Uri.decodeComponent(rawName);
+      } on FormatException {
+        filename = rawName;
+      }
+      filename = filename.replaceAll(RegExp(r'[^a-zA-Z0-9._ -]'), '_');
+      if (uploadId == null) {
+        await onScan(bytes, mime!, filename);
+      } else {
+        // A phone can retry after losing the response to an already saved scan.
+        final upload = _uploads.putIfAbsent(
+            uploadId, () => onScan(bytes, mime!, filename));
+        try {
+          await upload;
+        } catch (_) {
+          if (identical(_uploads[uploadId], upload)) _uploads.remove(uploadId);
+          rethrow;
+        }
+      }
       await _reply(request, HttpStatus.created, 'Imported');
-    } catch (error) {
+    } catch (_) {
       try {
         await _reply(
           request,
           HttpStatus.internalServerError,
-          'Openote could not import this scan: $error',
+          'Openote could not import this scan',
         );
       } catch (_) {}
     }

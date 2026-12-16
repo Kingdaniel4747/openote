@@ -74,7 +74,7 @@ void main() {
   test('the QR URL serves the scanner page only with its token', () async {
     final scannerPage = File('assets/scanner.html').readAsStringSync();
     final receiver = ScannerReceiver(
-        scannerPage: scannerPage, onScan: (_, _, _) async {});
+        scannerPage: scannerPage, onScan: (bytes, mime, name) async {});
     final client = HttpClient();
     addTearDown(() => client.close(force: true));
     addTearDown(receiver.stop);
@@ -84,7 +84,7 @@ void main() {
     expect(uri.scheme, 'http');
     expect(uri.path, '/');
     expect(uri.queryParameters, {'t': receiver.token});
-    for (final query in ['', 't=wrong', 't=wrong&t=\${receiver.token}']) {
+    for (final query in ['', 't=wrong', 't=wrong&t=${receiver.token}']) {
       final denied = await (await client.getUrl(uri.replace(query: query))).close();
       expect(denied.statusCode, HttpStatus.unauthorized);
       expect(await denied.transform(utf8.decoder).join(), isNot(contains(scannerPage)));
@@ -99,12 +99,14 @@ void main() {
   test('receiver accepts only its paired token and forwards image bytes',
       () async {
     Uint8List? received;
+    var imported = 0;
     final completed = Completer<void>();
     final receiver = ScannerReceiver(
       scannerPage: File('assets/scanner.html').readAsStringSync(),
       onScan: (bytes, mime, filename) async {
         expect(mime, 'image/jpeg');
         expect(filename, 'page-1.jpg');
+        imported++;
         received = bytes;
       },
       onComplete: completed.complete,
@@ -112,7 +114,8 @@ void main() {
     await receiver.start();
     addTearDown(receiver.stop);
 
-    Future<int> send(String token, {String path = '/v1/scan'}) async {
+    Future<int> send(String token, {String path = '/v1/scan',
+        int? advertisedLength, String? uploadId, bool chunked = false}) async {
       final client = HttpClient();
       try {
         final request = await client.post(
@@ -124,7 +127,26 @@ void main() {
           ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
           ..contentType = ContentType('image', 'jpeg')
           ..set('x-openote-filename', 'page-1.jpg');
-        if (path == '/v1/scan') request.add(const [1, 2, 3, 4]);
+        if (advertisedLength != null) {
+          request.contentLength = advertisedLength;
+          // Read the rejection without allocating or sending the advertised body.
+          await request.flush();
+          final response = await request.done;
+          await response.drain<void>();
+          return response.statusCode;
+        }
+        if (uploadId != null) request.headers.set('x-openote-upload-id', uploadId);
+        if (chunked) {
+          request.headers.chunkedTransferEncoding = true;
+          try {
+            await request.addStream(Stream<List<int>>.fromIterable(
+                List.filled(31, Uint8List(1024 * 1024))));
+          } on SocketException {
+            // The receiver may close as soon as the streaming limit is hit.
+          }
+        } else if (path == '/v1/scan') {
+          request.add(const [1, 2, 3, 4]);
+        }
         final response = await request.close();
         await response.drain<void>();
         return response.statusCode;
@@ -135,7 +157,11 @@ void main() {
 
     expect(await send('wrong'), HttpStatus.unauthorized);
     expect(received, isNull);
-    expect(await send(receiver.token), HttpStatus.created);
+    expect(await send(receiver.token, uploadId: '0123456789abcdef01234567'),
+        HttpStatus.created);
+    expect(await send(receiver.token, uploadId: '0123456789abcdef01234567'),
+        HttpStatus.created);
+    expect(imported, 1);
     expect(received, Uint8List.fromList(const [1, 2, 3, 4]));
     expect(await send(receiver.token, path: '/v1/complete'), HttpStatus.ok);
     await completed.future.timeout(const Duration(seconds: 1));
