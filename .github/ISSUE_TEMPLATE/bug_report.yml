@@ -20,7 +20,7 @@ body:
         - Windows
         - macOS
         - Linux
-        - Android scanner
+        - Phone scanning in browser (Android or iPhone)
     validations:
       required: true
   - type: input

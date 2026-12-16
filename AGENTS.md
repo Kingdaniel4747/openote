@@ -15,11 +15,10 @@ Nur lesen, was die Aufgabe braucht. Der aktuelle Code ist die technische Wahrhei
 - Offene Geräteprüfungen und Release-Notizen: TASKS.md
 
 ## Befehle
-Im jeweiligen Paket `app/` oder `scanner/` ausführen.
+Im Flutter-Paket `app/` ausführen.
 - Starten: flutter run · Prüfen: flutter analyze · Tests: flutter test
 
 ## Regeln
-- Windows-App und Android-Scanner bleiben gemeinsam im Repository.
 - Bestehende Funktionen, Notizformate, unbekannte Blöcke, Sicherungen und QR-Übertragung erhalten.
 - Kleine, gezielte Änderungen. Vorhandene lokale Änderungen erhalten.
 - Keine globalen SDK-/Pub-Cache-Patches und keine pauschalen Paketupdates.

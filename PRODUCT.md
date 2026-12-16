@@ -2,7 +2,7 @@
 
 Openote ist eine lokale Schreib- und Notizapp für Schule und Studium.
 Windows hat Vorrang, besonders Stift und Touch auf einem Galaxy Book 360.
-Der Android-Scanner ist eine Begleitapp, kein zweiter Notizeditor.
+Handy-Scans gehen per QR-Link aus dem Browser direkt an Openote.
 
 ## Was erhalten bleiben soll
 
@@ -13,7 +13,7 @@ Der Android-Scanner ist eine Begleitapp, kein zweiter Notizeditor.
 - Gemeinsames Verhalten von Maus, Tastatur, Touch und Stift; Undo/Redo.
 - Planer für Hausaufgaben, Aufgaben, Erinnerungen, Prüfungen und Lesekalender.
 - Sicherung und Wiederherstellung der vollständigen Notizbücher.
-- QR-Kopplung und direkte Scan-Übertragung vom Android-Handy im lokalen Netz.
+- QR-Kopplung, Fotozuschnitt und direkter Bild-/PDF-Import vom Android-Handy oder iPhone im lokalen Netz.
 - OneNote-Import über den optionalen Rust-Kern.
 - Optionaler, rein lesender MCP-Lernzugriff für die aktuelle Seite oder ein
   ausdrücklich freigegebenes Notizbuch; Text, Handschrift, Bilder und PDFs.
@@ -136,7 +136,7 @@ Originaldateien und alte Prüfungsdaten werden nicht beim Aufräumen gelöscht.
 ## Grenzen
 
 Kein Benutzerkonto und kein benötigter Cloudserver. Die öffentliche Projektwebsite
-erklärt Funktionen und Bedienung und verlinkt Windows- und Scanner-Downloads;
+erklärt Funktionen und Bedienung und verlinkt Desktop-Downloads;
 sie speichert keine Notizbücher und ist für die Apps nicht erforderlich.
 Website und öffentliche README sind Englisch. Die Produktdarstellung verwendet
 Ansichten der echten Oberfläche mit Beispieldaten; keine gezeichneten App-Mockups.
@@ -158,7 +158,7 @@ Neue Funktionen oder größere Umbauten nur nach konkreter Anforderung.
 
 Kostenlose Open-Source-Alternative zu OneNote für handschriftliches Arbeiten
 unter Windows mit Stift und Touch. Schule, Studium, PDF-Aufgabenblätter und
-Lernmaterialien stehen im Mittelpunkt; Android ist der begleitende Scanner.
+Lernmaterialien stehen im Mittelpunkt. Der Handy-Scanner läuft im Browser.
 Kein universeller Plattform-Support und keine vollständige OneNote-Kompatibilität
 versprechen. Lokale `.one`/`.onepkg`-Importe brauchen den nativen Kern; Originale
 behalten und importierte Inhalte prüfen. Keine Aussage über einen Alleinstatus

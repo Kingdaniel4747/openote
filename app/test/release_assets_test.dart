@@ -19,17 +19,15 @@ void main() {
     expect(
         jobs.keys,
         unorderedEquals(
-            ['version', 'windows', 'macos', 'linux', 'android', 'publish']));
+            ['version', 'windows', 'macos', 'linux', 'publish']));
     for (final platform in ['windows', 'macos', 'linux']) {
       expect(jobs[platform]['needs'], 'version');
       expect(jobs[platform]['uses'], './.github/workflows/build-$platform.yml');
       expect(jobs[platform]['with']['version'],
           r'${{ needs.version.outputs.value }}');
     }
-    expect(jobs['android']['needs'], 'version');
-    expect(jobs['android']['runs-on'], 'ubuntu-latest');
     expect(jobs['publish']['needs'],
-        unorderedEquals(['version', 'windows', 'macos', 'linux', 'android']));
+        unorderedEquals(['version', 'windows', 'macos', 'linux']));
     expect(release['permissions']['contents'], 'write');
     expect(release['concurrency']['group'], 'openote-release');
     expect(release['concurrency']['cancel-in-progress'], false);
@@ -53,34 +51,23 @@ void main() {
     expect(packer, contains(r'Remove-Item -LiteralPath $taskStage'));
   });
 
-  test('the Android package requires protected signing secrets', () {
-    final steps = workflow('release.yml')['jobs']['android']['steps'] as List;
-    final signing = steps.singleWhere(
-        (s) => s['name'] == 'Configure the protected Android signing key');
-    final env = signing['env'] as Map;
-    expect(
-        env.keys,
-        containsAll([
-          'KEYSTORE_BASE64',
-          'KEYSTORE_PASSWORD',
-          'KEY_ALIAS',
-          'KEY_PASSWORD',
-        ]));
-    expect(signing['run'], contains('Missing Android signing secrets'));
-
-    final gradle = File('${root.path}/scanner/android/app/build.gradle.kts')
-        .readAsStringSync();
-    expect(gradle, contains('openoteRelease'));
-    expect(gradle, isNot(contains('signingConfigs.getByName("debug")')));
-  });
-
-  test('the public release verifies and attaches both packages', () {
+  test('the public release verifies and attaches every desktop package', () {
     final steps = workflow('release.yml')['jobs']['publish']['steps'] as List;
     final verify = steps.singleWhere((s) => s['name'] == 'Verify packages');
-    expect(verify['run'], contains('windows-x64-setup.exe'));
-    expect(verify['run'], contains('openote-scanner-'));
+    for (final suffix in [
+      'windows-x64-setup.exe',
+      'macos-universal.dmg',
+      'linux-amd64.deb',
+      'linux-x86_64.rpm',
+    ]) {
+      expect(verify['run'], contains(suffix));
+    }
+    expect(verify['run'], isNot(contains('.apk')));
     final publish =
         steps.singleWhere((s) => s['name'] == 'Publish the release');
+    final files = (publish['with']['files'] as String).trim().split('\n');
+    expect(files, hasLength(4));
+    expect(files, everyElement(isNot(endsWith('.apk'))));
     expect(publish['with']['draft'], false);
     expect(publish['with']['target_commitish'], r'${{ github.sha }}');
     expect(publish['with']['body_path'], 'release-body.md');

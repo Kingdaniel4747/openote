@@ -78,11 +78,6 @@ p + p { margin-top: 1rem; }
 .scanner-steps strong { display: block; font-weight: 650; margin-bottom: 4px; }
 .scanner-steps span { color: var(--muted); font-size: .94rem; }
 .scanner-copy > .small-note { margin-top: 16px; }
-.phone-gallery { display: flex; gap: 20px; align-items: start; padding: 35px 20px; background: var(--lavender); border-radius: 26px; }
-.phone-shot { width: calc(50% - 10px); min-width: 0; }
-.phone-shot img { border: 5px solid #26232f; border-radius: 23px; box-shadow: 0 15px 30px #24203020; }
-.phone-secondary { padding-top: 80px; }
-.phone-shot figcaption { font-size: .75rem; line-height: 1.5; text-align: center; margin-top: 15px; color: #605578; }
 .ai-section { background: var(--surface); padding-block: 80px; }
 .ai-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; }
 .ai-layout .lead { color: var(--accent); font-weight: 550; }
@@ -123,9 +118,6 @@ footer > .small-note { border-top: 1px solid var(--line); padding-top: 22px; mar
   .intro-section, .showcase-heading, .ai-layout { gap: 40px; }
   .capabilities { grid-template-columns: repeat(2, 1fr); gap: 35px; }
   .scanner-section { gap: 35px; }
-  .phone-gallery { gap: 12px; padding: 25px 12px; }
-  .phone-shot { width: calc(50% - 6px); }
-  .phone-shot img { border-width: 3px; border-radius: 16px; }
   .guide-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 760px) {
@@ -155,10 +147,6 @@ footer > .small-note { border-top: 1px solid var(--line); padding-top: 22px; mar
   .dark-image { border-radius: 10px; }
   .scanner-section { padding-block: 60px; gap: 40px; }
   .scanner-copy h2 { font-size: clamp(2rem, 7.2vw, 3.5rem); }
-  .phone-gallery { max-width: 480px; width: 100%; margin-inline: auto; padding: 30px 22px; gap: 20px; }
-  .phone-shot { width: calc(50% - 10px); }
-  .phone-secondary { padding-top: 50px; }
-  .phone-shot img { border-radius: 20px; border-width: 4px; }
   .ai-section { padding-block: 55px; }
   .guide-section { padding-block: 60px; }
   .guide-grid { gap: 30px 25px; }
@@ -174,9 +162,6 @@ footer > .small-note { border-top: 1px solid var(--line); padding-top: 22px; mar
 }
 @media (max-width: 420px) {
   .guide-grid { grid-template-columns: 1fr; }
-  .phone-gallery { padding-inline: 14px; gap: 12px; }
-  .phone-shot { width: calc(50% - 6px); }
-  .phone-shot img { border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

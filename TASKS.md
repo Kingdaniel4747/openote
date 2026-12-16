@@ -40,7 +40,7 @@ sonst werden Wartungshinweis und neue Commits ausgegeben.
 - Universal-DMG im gemeinsamen Release-Workflow ergänzt (Intel und Apple Silicon,
   macOS ab 12), einschließlich Rust-OneNote-Import. Noch kein macOS-Build gelaufen.
 - Nach dem ersten manuellen macOS-Build CI und Installation auf beiden Architekturen
-  prüfen: Start, Speichern/Neustart, PDF, Import/Export, Video, Android-Scan und MCP.
+  prüfen: Start, Speichern/Neustart, PDF, Import/Export, Video, Handy-Scan im Browser und MCP.
 - Pakete sind nur ad-hoc signiert; Developer-ID/Notarisierung bleibt offen.
   Gatekeeper-Freigabe und manuelles Ersetzen bei Updates stehen in README.md.
 
@@ -49,7 +49,7 @@ sonst werden Wartungshinweis und neue Commits ausgegeben.
 - Vorhandene DEB-/RPM-Paketierung in den gemeinsamen Release-Workflow eingebunden;
   x64-Build in Debian 12 mit Rust-Importer, mindestens glibc 2.36 und libmpv.so.2.
 - Ersten CI-Build sowie Installation, Menü-/Dateistart, Speichern/Neustart, PDF,
-  Video, OneNote-Import, Android-Scan und MCP auf Linux prüfen.
+  Video, OneNote-Import, Handy-Scan im Browser und MCP auf Linux prüfen.
 - Lokale Tests prüfen die Abhängigkeitskontrolle; echte DEB/RPM-Fixtures laufen
   zusätzlich in der Linux-CI. Unter Windows kein vollständiger Linux-Build möglich.
 - Lokal 22 Release-/Paketierungstests bestanden, ein echter Linux-Pakettest
@@ -67,13 +67,11 @@ sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 - Pages-Quelle im Nutzerscreenshot auf „GitHub Actions“ gesetzt; neue Änderungen
   selbst auf `master` pushen. Kein Push oder Release in dieser Sitzung.
-- Bestehende Android-Signatur-Secrets erhalten; GitHub-Build und gemeinsame
-  Release-Dateien nach dem ersten manuellen Hauptrelease prüfen. Live-CI ersetzt keine Geräteprüfung.
+- Die drei Desktop-Builds und ihre Release-Dateien beim nächsten manuellen Hauptrelease prüfen.
 - Website im GitHub-About verlinken; nach dem Deployment Search Console einrichten
   und `https://kingdaniel4747.github.io/openote/sitemap.xml` einreichen.
 - Öffentliche Screenshots aus den echten Widgets mit isolierten Beispieldaten
-  gerendert und angesehen: drei Windows- und zwei Scanner-Ansichten. Einige echte
-  Android-Beschriftungen sind noch Deutsch; die Website selbst bleibt Englisch.
+  gerendert und angesehen. Die Website bleibt Englisch.
 - Geprüft: 16 Node-Tests bestanden, drei opt-in Screenshot-Tests bestanden;
   Analyse beider neuer Dart-Dateien ohne Befund. 46 lokale Links/Anker und
   Assets, HTML-Verschachtelung, SVG/Sitemap-XML sowie Software-JSON-LD geprüft.
@@ -113,7 +111,7 @@ Gesamtsuite am 11.12.2026 grün: `flutter test` in `app/` mit 2563 bestanden, 23
 
 Diese Läufe überschneiden sich und dürfen nicht addiert werden. Windows-Release
 am 21.11.2026 erfolgreich gebaut (Dart-Kern; ohne Cargo kein OneNote-Import).
-Kein neuer APK-/Rust-Build. Ältere Ergebnisse weiter unten gelten für die damaligen
+Kein neuer Rust-Build. Ältere Ergebnisse weiter unten gelten für die damaligen
 Stände. Kein Push, Release oder manuelles Geräteergebnis daraus ableiten.
 
 Zum Wiederaufnehmen in `app/`: `flutter analyze --no-pub` und nach passender
@@ -229,14 +227,12 @@ Abschnitt abgerufen. Unveränderter Text erkannt; Ausschalten beendet den
 Server (Verbindung abgewiesen). Keine Notizen geändert.
 
 Windows startet; sichtbare Dart-Änderung und Rücknahme per Hot Reload geprüft.
-App-/Scanner-Analyse waren sauber. Gezielte Editor-/PDF-/Cache-/Tastaturtests:
+Die Desktop-Analyse war sauber. Gezielte Editor-/PDF-/Cache-/Tastaturtests:
 232 bestanden, 3 übersprungen; Abschnittsnavigation zusätzlich bestanden.
-Scanner: 3 Tests bestanden. Das ist kein grüner vollständiger Lauf.
 Nach der Repository-Bereinigung: 19 Tests für Releaseanzeige, Sidebar und
-Scan-Empfang sowie alle 3 Scanner-Tests bestanden; zentrale Markdown-Links gültig.
-`flutter analyze --no-pub` für App und Scanner: keine Probleme gefunden.
-Rust/Cargo und Android SDK waren lokal nicht installiert. OneNote-Import und
-ein lokaler APK-Build brauchen diese Werkzeuge.
+Scan-Empfang bestanden; zentrale Markdown-Links gültig.
+`flutter analyze --no-pub` für die Desktop-App: keine Probleme gefunden.
+Rust/Cargo war lokal nicht installiert. Der native OneNote-Import benötigt es.
 
 ## Erledigt
 

@@ -1,7 +1,6 @@
 # Contributing to Openote
 
-Openote is a free, local note app for pen and touch on Windows, with an Android
-companion scanner. Bug reports, ideas, device tests, translations and focused
+Openote is a free, local note app for pen and touch on Windows, with phone scanning in Android and iPhone browsers. Bug reports, ideas, device tests, translations and focused
 code changes are all welcome. English and German are both fine.
 
 ## Report a bug
@@ -31,7 +30,7 @@ the "Desktop development with C++" workload. Rust is optional; without it the
 OneNote import is disabled.
 
 ```sh
-cd app        # Windows/macOS/Linux app; use scanner/ for the Android companion
+cd app        # Windows/macOS/Linux app
 flutter pub get
 flutter run
 flutter analyze

@@ -20,7 +20,6 @@ node_modules/
 /openote-*.deb
 /openote-*.rpm
 /openote-*-setup.exe
-/openote-scanner.apk
 /AppDir/
 /appimagetool
 /installer-stage-*/

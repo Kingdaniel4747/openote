@@ -12,18 +12,14 @@ Hauptrelease wiederverwendet. Einzelbuilds laden nur Artefakte hoch (7 Tage),
 ohne Veröffentlichung; der Hauptrelease berechnet die gemeinsame Version.
 `features.html` listet die Werkzeuge und erklärt ihre Bedienung; beide Seiten
 verlinken sie über die auch mobil sichtbare Navigation „Features & guide“.
-`release.yml` (Main release) baut nur manuell Windows, macOS, Linux und Android; `release-notes.mjs` erstellt
+`release.yml` (Main release) baut nur manuell Windows, macOS und Linux; `release-notes.mjs` erstellt
 aus dem markierten TASKS-Abschnitt, vorherigem Release-Stand und Git-Commits den
 Release-Text. Keine neue separate Markdown-Chronik.
 
 Echte öffentliche UI-Bilder unter `website/assets/screenshots/` entstehen aus
-`app/test/publication_screenshots_test.dart` und dem gleichnamigen Scanner-Test:
+`app/test/publication_screenshots_test.dart`.
 opt-in `OPENOTE_PUBLICATION_SHOTS=1`, gesetztes `FLUTTER_ROOT`, `--update-goldens`.
 Nur temporäre Beispieldaten, keine persönlichen Bücher oder aktiven QR-Tokens.
-
-`app/` und `scanner/` sind eigenständige Flutter-Pakete mit eigener pubspec
-und Lockdatei. Sie bleiben in einem Repository. Die Verbindung läuft über das
-Scan-Protokoll, nicht über eine Website oder gemeinsame Laufzeit.
 
 ## macOS-Build
 
@@ -274,13 +270,15 @@ bindet den eigenen Rust-Kern per `dart:ffi`/C-ABI ein. Rust liefert unter andere
 Inhaltshashes und `.one`-/`.onepkg`-Import. CMake baut/bündelt ihn bei vorhandenem
 Cargo automatisch; sonst greift der Dart-Fallback. Hot Reload ersetzt keine DLL.
 
-## Scanner
+## Handy-Scanner
 
-`app/lib/api/scanner_receiver.dart` startet einen temporären HTTP-Empfänger.
-Der QR-Code enthält Host, Port, zufälliges Token und Zielseite. Der Scanner
-sendet Bilder an `/v1/scan` und den Abschluss an `/v1/complete`.
-Der Empfänger prüft Token, Größe und Typ; er bietet keinen Notebook-Lesezugriff.
-`scanner/lib/main.dart` enthält Kamera, QR-Auswertung und Upload.
+Der Desktop liefert während des Kopplungsdialogs über `app/lib/api/scanner_receiver.dart`
+die eingebettete HTML-Datei `app/assets/scanner.html` aus. Im QR-Link stehen
+die LAN-Adresse, der Port und ein zufälliger Sitzungstoken. Die Desktop-App
+behält die Zielseite. Der Browser erfasst Fotos und Dateien, entzerrt Bilder
+und sendet an `/v1/scan`. Der Empfänger prüft Token, Typ und Größe.
+`app/lib/api/scanner_import.dart` übergibt die Dateien an den bestehenden
+Bild- und PDF-Import. `/v1/complete` beendet die Sitzung.
 
 ## Lesender MCP-Lernzugriff
 
@@ -334,6 +332,6 @@ Bedienung (Fensterknopf/F11); MCP-Lesezugriffe ändern den Fensterzustand nicht.
 Windows-Runner: `app/windows/`; Linux-Runner: `app/linux/`.
 Lokale Plugin-Fixes liegen unter `app/third_party/` und sind über
 `dependency_overrides` eingebunden. Provenienz, Lizenzen und Patchnotizen bleiben
-beim jeweiligen Fremdcode. Desktop-App und Scanner beziehen Releaseinformationen
+beim jeweiligen Fremdcode. Die Desktop-App bezieht Releaseinformationen
 direkt von GitHub; die Website ist dafür unnötig. Der Workflow baut Windows,
-macOS, Linux und Android mit einer gemeinsamen Releaseversion.
+macOS und Linux mit einer gemeinsamen Releaseversion.

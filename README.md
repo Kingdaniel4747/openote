@@ -15,13 +15,11 @@
   <img src="https://img.shields.io/badge/Windows-x64-24232b?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/macOS-Intel_%2B_Apple_Silicon-24232b?style=flat-square" alt="macOS Intel and Apple Silicon">
   <img src="https://img.shields.io/badge/Linux-x64-24232b?style=flat-square" alt="Linux x64">
-  <img src="https://img.shields.io/badge/Android-companion_scanner-6250cf?style=flat-square" alt="Android companion scanner">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-24232b?style=flat-square" alt="License: AGPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Kingdaniel4747/openote/releases/latest"><img src="website/assets/download-windows.svg" width="244" height="56" alt="Download Openote for Windows"></a>
-  <a href="https://github.com/Kingdaniel4747/openote/releases/latest"><img src="website/assets/download-android.svg" width="244" height="56" alt="Download Android scanner"></a>
 </p>
 
 <p align="center">
@@ -34,7 +32,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="https://kingdaniel4747.github.io/openote/features.html">Features &amp; guide</a> ·
   <a href="#features">Features</a> ·
-  <a href="#android-scanner">Android scanner</a> ·
+  <a href="#phone-scanner">Phone scanner</a> ·
   <a href="#learn-with-your-ai-client">AI connection</a> ·
   <a href="#importing-from-onenote">OneNote import</a> ·
   <a href="https://github.com/Kingdaniel4747/openote/releases">What’s new</a> ·
@@ -50,7 +48,7 @@ your working and the next question together.
 
 Openote is a workspace for **handwriting, documents and learning on Windows**.
 It is built for the way you use a pen-enabled laptop or convertible at school,
-university or your desk. The Android companion brings paper and phone files
+university or your desk. The browser scanner brings paper and phone files
 straight onto the page you already have open.
 
 **Local notebooks. No required account. No subscription.** If you want a
@@ -70,7 +68,7 @@ helps other pen-and-paper thinkers discover the project.
   </tr>
   <tr>
     <td valign="top"><h3>Keep your own files</h3>Local storage, complete notebook backups and exports including PDF, Markdown, JSON Canvas and InkML. No cloud server required for your notebooks.</td>
-    <td valign="top"><h3>Bring paper along</h3>Scan a document or choose a phone file with the Android companion. Pair by QR code and send it directly to your selected Windows page over the local network.</td>
+    <td valign="top"><h3>Bring paper along</h3>Open the scanner in your phone browser with a QR code. Capture and crop a photo or choose images and PDFs, then send them to the selected page over the local network.</td>
     <td valign="top"><h3>Let your AI read along</h3>Optional, read-only MCP access for a compatible desktop AI client. Share a page or one notebook, including page images with handwriting and PDF annotations.</td>
   </tr>
 </table>
@@ -100,16 +98,11 @@ from the app’s widgets. They are not conceptual mockups or personal notebooks.
 | **Openote for Windows** | [Latest Windows release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-windows-x64-setup.exe` |
 | **Openote for macOS** | [Latest macOS release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-macos-universal.dmg` |
 | **Openote for Linux (x64)** | [Latest Linux release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-linux-amd64.deb` or `openote-<version>-linux-x86_64.rpm` |
-| **Openote Scanner for Android** | [Latest Android release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-scanner-<version>.apk` |
 
 **Windows:** download and run the setup. The published desktop package is x64,
 not a native Arm64 build. Use a compatible pen-enabled device for handwriting:
 for example a Surface, Galaxy Book 360, or a Yoga or ThinkPad model with pen
 support. The writing experience depends on the hardware; not every model is tested.
-
-**Android:** open the APK on your phone and allow installation from that source
-if prompted. Use the packages from this repository. Android 6 or later is required.
-This is a companion scanner, not a full Android notebook editor.
 
 **macOS (initial support, macOS 12 or later):** the release workflow now builds a
 universal DMG for Apple Silicon (M-series) and Intel Macs. Open the downloaded
@@ -133,8 +126,7 @@ ARM Linux packages are not provided; Linux device checks are still pending.
 
 All apps check GitHub for newer releases. On macOS and Linux, the update button
 opens the release page. Quit Openote before replacing it in Applications or
-installing a newer Linux package. Android updates must use the same signing key
-as the installed app.
+installing a newer Linux package.
 
 ## Quick start
 
@@ -167,30 +159,19 @@ For the complete feature list and practical guides to screen clips, split screen
 page modes, PDF editing, theme-aware ink and Windows writing checks, visit the
 **[Features & guide](https://kingdaniel4747.github.io/openote/features.html)**.
 
-## Android scanner
+## Phone scanner
 
-**Your phone is the bridge between the paper on your desk and your Windows notebook.**
+1. Open the destination page in Openote and choose **Insert → Scan from phone**.
+   Leave the pairing dialog open.
+2. Scan its QR code with the camera on your Android phone or iPhone and open the
+   link in your browser.
+3. Take a photo or choose several images or PDFs. For photos, drag the four
+   crop corners to straighten the page.
+4. Choose **Send to Openote**. The scans are added below the existing content.
 
-<p align="center">
-  <img src="website/assets/screenshots/scanner-home.png" width="280" alt="Actual Android scanner home screen explaining how to connect to an Openote page.">
-  &nbsp;&nbsp;
-  <img src="website/assets/screenshots/scanner-actions.png" width="280" alt="Actual scanner picker offering document scanning or file selection; these controls currently have German labels.">
-  <br><sub>Actual scanner UI. Some controls currently retain German labels.</sub>
-</p>
-
-1. **On Windows:** open the destination page and choose **Scan from phone**.
-   Leave its pairing window open.
-2. **On Android:** open Openote Scanner and choose scanning or a file.
-   Scan the QR code displayed by the Windows app.
-3. **Capture or choose:** scan a paper document or select an existing phone file.
-4. **Send:** the material arrives on the selected page, below existing content.
-
-Both devices need a reachable local network, usually the same Wi-Fi. Allow
-private incoming connections through the Windows firewall. A cloud server is
-not required. Closing the Windows pairing window stops the receiver.
-
-[Download the Android APK](https://github.com/Kingdaniel4747/openote/releases/latest) ·
-[Scanner source](scanner/)
+Connect both devices to the same Wi-Fi. If your school network blocks device
+connections, use your phone hotspot. Windows Firewall may ask on the first
+connection. Closing the pairing dialog stops the receiver.
 
 ## Learn with your AI client
 
@@ -261,15 +242,15 @@ flutter run -d windows
 ```
 
 `r` reloads, `R` restarts, `q` quits. Native C++/Rust changes require a new build.
-Run Flutter commands in `app/` or `scanner/`, not the repository root.
+Run Flutter commands in `app/`.
 
 For the OneNote importer, install Rust/Cargo, run `cargo build --release` in
 `rust/onote_core/`, then rebuild Windows. Without Cargo, the app uses the Dart
 core. End users do not need a Rust installation.
 
-In each Flutter package, run `flutter analyze` and relevant
+In the Flutter package, run `flutter analyze` and relevant
 `flutter test test/<file>_test.dart`. Build Windows with
-`flutter build windows --release`; Android also needs its SDK and Java.
+`flutter build windows --release`.
 Rust changes: `cargo test` in `rust/onote_core/`. Release scripts:
 `node --test .github/scripts/*.test.mjs` from the root.
 The entire historical test suite is not green; see TASKS.md. Manual pen,
@@ -278,8 +259,7 @@ touch and device checks are performed by the project owner.
 Public images are reproducible with disposable data: set
 `OPENOTE_PUBLICATION_SHOTS=1` and `FLUTTER_ROOT` to your Flutter SDK, then run
 `flutter test test/publication_screenshots_test.dart --update-goldens` in
-`app/` and `scanner/`. This renders current widgets without personal notebooks,
-a phone camera or a real pairing token. Review the PNGs before committing them.
+`app/`. This renders current widgets with disposable sample notebooks. Review the PNGs before committing them.
 
 </details>
 
@@ -289,7 +269,6 @@ a phone camera or a real pairing token. Review the PNGs before committing them.
 | Path | Purpose |
 |---|---|
 | `app/` | Windows, macOS and Linux desktop app |
-| `scanner/` | Android companion |
 | `rust/onote_core/` | Optional native core and OneNote import |
 | `packaging/` | Windows installer, macOS DMG and Linux DEB/RPM packages |
 | `website/` | English static website and shared public screenshots |
@@ -329,7 +308,7 @@ result is under the run’s **Artifacts** (available for 7 days). These builds d
 not publish a GitHub release.
 
 For a public release, start **Actions → Main release → Run workflow**. It runs
-the same three desktop builds plus the Android scanner. All four builds must
+the same three desktop builds. All three builds must
 succeed before publication. The next patch version is calculated
 from existing version tags and the Pubspec baseline. Enter a version override and optional notes in the manual release form if needed. Existing version tags are rejected. Runs are serialized; GitHub can
 replace an older pending run when several releases are started quickly.
@@ -339,12 +318,6 @@ with short user-facing changes. The workflow publishes new notes, a date and
 commit history. Unchanged notes are not presented as new features again; a
 maintenance summary is used instead. The in-app updater reads this release body.
 Agents must not push or publish without an explicit instruction.
-
-Android signing requires `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` as repository secrets. Keep and
-securely back up the existing signing key: changing it breaks Android updates.
-Never commit the keystore or `scanner/android/key.properties`. Missing secrets
-prevent the shared release; the website deploys independently.
 
 </details>
 
@@ -360,7 +333,7 @@ Bug reports, ideas, device tests and pull requests are welcome. Read
 This is an independently maintained continuation of
 [Openote by icmric and contributors](https://github.com/icmric/openote).
 This version focuses on Windows pen and touch, handwritten study notes, PDF
-workflows and an Android companion scanner. The original contributors retain
+workflows and browser-based phone scanning. The original contributors retain
 credit for their work; this repository contains its own subsequent changes.
 Use this repository and its linked website for this version's downloads and
 support.
@@ -369,7 +342,7 @@ support.
 
 | Component | License |
 |---|---|
-| App, scanner and general project code | AGPL-3.0-or-later — [LICENSE](LICENSE) |
+| App and general project code | AGPL-3.0-or-later — [LICENSE](LICENSE) |
 | Own Rust core | Apache-2.0 — [license](rust/onote_core/LICENSE) and [NOTICE](rust/onote_core/NOTICE) |
 | Local plugins and `rust/onote_core/vendor/cab/` | MIT; retain their licenses and patch notes |
 | Inter / JetBrains Mono | OFL-1.1; license texts beside the font assets |

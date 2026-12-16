@@ -103,76 +103,9 @@ jobs:
     with:
       version: ${{ needs.version.outputs.value }}
 
-  android:
-    name: Build Android scanner APK
-    needs: version
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out the source
-        uses: actions/checkout@v6
-
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-          cache-dependency-path: scanner/android/**/*.gradle*
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.44.8
-          cache: true
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0
-
-      - name: Configure the protected Android signing key
-        shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "Missing Android signing secrets. See README.md (APK signing) before releasing." >&2
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > scanner/android/app/openote-release.jks
-          cat > scanner/android/key.properties <<EOF
-          storeFile=openote-release.jks
-          storePassword=$KEYSTORE_PASSWORD
-          keyAlias=$KEY_ALIAS
-          keyPassword=$KEY_PASSWORD
-          EOF
-
-      - name: Get scanner packages
-        working-directory: scanner
-        run: flutter pub get
-
-      - name: Build scanner APK
-        working-directory: scanner
-        run: flutter build apk --release --build-name=${{ needs.version.outputs.value }} --build-number=${{ github.run_number }}
-
-      - name: Name scanner APK
-        run: cp scanner/build/app/outputs/flutter-apk/app-release.apk openote-scanner-${{ needs.version.outputs.value }}.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-android
-          path: openote-scanner-${{ needs.version.outputs.value }}.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
   publish:
     name: Publish GitHub release
-    needs: [version, windows, macos, linux, android]
+    needs: [version, windows, macos, linux]
     runs-on: ubuntu-latest
     steps:
       - name: Check out source and release history
@@ -191,7 +124,6 @@ jobs:
         shell: bash
         run: |
           test -s "release-files/openote-${{ needs.version.outputs.value }}-windows-x64-setup.exe"
-          test -s "release-files/openote-scanner-${{ needs.version.outputs.value }}.apk"
           test -s "release-files/openote-${{ needs.version.outputs.value }}-macos-universal.dmg"
           test -s "release-files/openote-${{ needs.version.outputs.value }}-linux-amd64.deb"
           test -s "release-files/openote-${{ needs.version.outputs.value }}-linux-x86_64.rpm"
@@ -213,7 +145,6 @@ jobs:
           generate_release_notes: true
           files: |
             release-files/openote-${{ needs.version.outputs.value }}-windows-x64-setup.exe
-            release-files/openote-scanner-${{ needs.version.outputs.value }}.apk
             release-files/openote-${{ needs.version.outputs.value }}-macos-universal.dmg
             release-files/openote-${{ needs.version.outputs.value }}-linux-amd64.deb
             release-files/openote-${{ needs.version.outputs.value }}-linux-x86_64.rpm

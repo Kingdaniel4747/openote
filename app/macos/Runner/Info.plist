@@ -29,6 +29,6 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Receive documents from the paired Openote Android scanner on your local network.</string>
+	<string>Receive documents from the paired phone browser on your local network.</string>
 </dict>
 </plist>

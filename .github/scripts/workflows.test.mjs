@@ -25,7 +25,7 @@ test('manual platform builds upload artifacts and the main release reuses them',
     assert.doesNotMatch(workflow, /action-gh-release|contents: write/);
     assert.ok(workflow.indexOf('Validate build version') < workflow.indexOf('run: flutter pub get'));
   }
-  assert.match(main, /needs: \[version, windows, macos, linux, android\]/);
+  assert.match(main, /needs: \[version, windows, macos, linux\]/);
   assert.match(main, /uses: softprops\/action-gh-release@/);
 });
 

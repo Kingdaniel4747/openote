@@ -10,7 +10,6 @@ test('publishes only marked user notes, with date, commits and all platform pack
   assert.match(result, /\*\*Neu:\*\* Scharfe PDFs/);
   assert.match(result, /2026-11-22/);
   assert.match(result, /windows-x64-setup\.exe/);
-  assert.match(result, /openote-scanner-0\.9\.1\.apk/);
   assert.match(result, /openote-0\.9\.1-macos-universal\.dmg/);
   assert.match(result, /ohne Apple-Notarisierung/);
   assert.match(result, /openote-0\.9\.1-linux-amd64\.deb/);

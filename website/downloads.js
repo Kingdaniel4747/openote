@@ -14,7 +14,6 @@
       macos: /^openote-[\d.]+-macos-universal\.dmg$/,
       'linux-deb': /^openote-[\d.]+-linux-amd64\.deb$/,
       'linux-rpm': /^openote-[\d.]+-linux-x86_64\.rpm$/,
-      android: /^openote-scanner-[\d.]+\.apk$/,
     };
     let resolved = 0;
     for (const [platform, pattern] of Object.entries(match)) {
