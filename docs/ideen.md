@@ -37,6 +37,29 @@ Vorbild ist der Aufbau bei SolidCraft und den anderen *Craft-Apps: kleine Befehl
 - **Mitgelieferter Skill**: Beim Verbinden bekommt die KI einen Skill mit Überblick, Bedienung und Tipps zum guten Erklären. Dafür Ideen aus Daniels Lern-Skills im Brain übernehmen (z. B. teach), damit es auch Nutzern ohne eigene Skills hilft.
 - Offen fürs Brainstorming: Soll die KI Änderungen erst bestätigen lassen? Wie macht man ihre Schritte mit Strg+Z rückgängig? Was gilt für geschützte Seiten (heute: kein MCP-Zugriff)?
 
-## 7. Eigene große Ideen (später)
-- **Eigener Sync-Ansatz**, anders als bei upstream. Der Rust-Merge (`mergeMirrors` in core/onote_ffi.dart) liegt noch bereit.
-- **Eigene Lernkarten-Idee** statt des Study-Panels von upstream.
+## 7. Großes Ziel: Sync + Lernen unterwegs (Vokora wird Teil von Openote)
+Daniels Idee vom 16.12.2026, nur notiert. Erst brainstormen.
+
+**Problem heute:** Der Ordner Dokumente\Openote liegt im Nextcloud-Desktop-Client. Während Daniel arbeitet, meldet Nextcloud manchmal „fehlgeschlagen“. Sobald er aufhört, klappt alles. Vermutliche Ursache, noch nicht geprüft: Die Notizbücher sind SQLite-Dateien, die sich beim Arbeiten laufend ändern.
+
+**Workflow, den Daniel will:**
+- Auf dem Laptop lokal und offline arbeiten: Notizen anlegen, Karteikarten bauen.
+- Auf dem Handy unterwegs Karteikarten lernen, Seiten nur lesen und durchklicken, PDFs herunterladen (z. B. für ChatGPT), Kalender ansehen.
+- Sync läuft im Hintergrund.
+
+**Bausteine:**
+- **Sync** zwischen Laptop, Server und Handy. Am liebsten über Nextcloud; wenn das nicht sauber geht, ein eigener Server.
+- **Vokora geht in Openote auf.** Der Name Vokora fällt weg. Was bleibt: Konten und Sync im Hintergrund und Vokabeln lernen.
+- **Karteikarten in Openote**, aber nicht als eingefügter Block. Sie öffnen sich als Fenster rechts, als Pop-up oder als eigene Lernseite, so wie Daniel es von seiner Vokora-Webseite kennt.
+- **Handy**: Lesen, Karteikarten lernen, Scannen und Importieren. Entweder im Browser oder in der vorhandenen Android-Scanner-App.
+- **Online nur lesen**: Seiten durchklicken, PDFs herunterladen. Bearbeitet wird nur am Rechner.
+- **Kalender** auch online sehen, oder den Kalender ganz streichen (offen).
+- **Server**: Daniels Homelab (Nextcloud vorhanden, Docker, eigene Domain). Möglich ist ein eigener Docker-Container mit Sync, Web-Leser und Lernen. Upstream hat eine Web-Demo, die als Vorlage dienen kann.
+- **MCP schreibt auch** (siehe Punkt 6).
+
+**Widerspricht einer alten Entscheidung:** „Kein Benutzerkonto, kein Cloudserver“ (docs/entscheidungen.md). Das muss neu entschieden werden. Vorschlag: Der Server ist freiwillig und selbst gehostet, Openote läuft ohne ihn voll offline weiter.
+
+**Vorhanden:** Rust-Merge für Seiten (`mergeMirrors`, `pageHash` in core/onote_ffi.dart), Android-Scanner mit Kopplung, Vokora (React + Docker, Repo Dokumente\GitHub\Vokora).
+
+## 8. Eigene Ideen (später)
+- Eigene Lernkarten-Idee statt des Study-Panels von upstream (siehe Punkt 7).
