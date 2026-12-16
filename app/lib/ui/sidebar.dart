@@ -108,7 +108,6 @@ class _PageListState extends State<_PageList> {
           visible.sublist(i, end).map((p) => p.id).toList();
     }
     double height(TreeNode page) {
-      if (widget.compact) return 44;
       final painter = TextPainter(
         text: TextSpan(
             text: 'Mg',
@@ -173,40 +172,42 @@ class _PageListState extends State<_PageList> {
             Tooltip(
               triggerMode: TooltipTriggerMode.manual,
               message: page.title,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(6),
-                  onTap: () => app.selectPage(page.id),
-                  onSecondaryTapUp: (d) => showNodeMenu(context, app, page,
-                      canIndent: true, position: d.globalPosition),
-                  child: AnimatedContainer(
-                    alignment: Alignment.center,
-                    duration: const Duration(milliseconds: 150),
-                    curve: Curves.easeOutCubic,
-                    padding: EdgeInsets.only(
-                        left: 6.0 *
-                            (previewBranch.any((p) => p.id == page.id)
-                                ? page.level + previewDelta
-                                : page.level)),
-                    decoration: BoxDecoration(
-                      color: _sectionColor(page.color,
-                              Theme.of(context).brightness == Brightness.dark)
-                          .withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(6),
-                      border: page.id == _previewTarget || app.pageId == page.id
-                          ? Border.all(
-                              color: Theme.of(context).colorScheme.primary)
-                          : null,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: height(page),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => app.selectPage(page.id),
+                    onSecondaryTapUp: (d) => showNodeMenu(context, app, page,
+                        canIndent: true, position: d.globalPosition),
+                    child: AnimatedContainer(
+                      alignment: Alignment.center,
+                      duration: const Duration(milliseconds: 150),
+                      curve: Curves.easeOutCubic,
+                      padding: EdgeInsets.only(
+                          left: 6.0 *
+                              (previewBranch.any((p) => p.id == page.id)
+                                  ? page.level + previewDelta
+                                  : page.level)),
+                      decoration: BoxDecoration(
+                        color: _sectionColor(page.color,
+                                Theme.of(context).brightness == Brightness.dark)
+                            .withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(6),
+                        border: page.id == _previewTarget || app.pageId == page.id
+                            ? Border.all(
+                                color: Theme.of(context).colorScheme.primary)
+                            : null,
+                      ),
+                      child: Icon(
+                          page.level == 0
+                              ? Icons.description_outlined
+                              : Icons.subdirectory_arrow_right,
+                          size: 16,
+                          color: app.pageId == page.id
+                              ? Theme.of(context).colorScheme.primary
+                              : context.surfaces.textSecondary),
                     ),
-                    child: Icon(
-                        page.level == 0
-                            ? Icons.description_outlined
-                            : Icons.subdirectory_arrow_right,
-                        size: 16,
-                        color: app.pageId == page.id
-                            ? Theme.of(context).colorScheme.primary
-                            : context.surfaces.textSecondary),
                   ),
                 ),
               ),
