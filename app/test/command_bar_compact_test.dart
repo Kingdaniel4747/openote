@@ -90,27 +90,20 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('MCP settings are only available through the AI button',
-      (tester) async {
+  testWidgets('MCP connection is available in settings only', (tester) async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     await pump(tester, const Size(2600, 1200));
+    expect(find.byTooltip('AI: off'), findsNothing);
+    expect(find.byType(LearningConnectionPanel), findsNothing);
     await tester.tap(find.byTooltip('Settings…'));
     await tester.pumpAndSettle();
-    expect(find.byType(LearningAccessPanel), findsNothing);
-    expect(find.text('AI learning access'), findsNothing);
+    await tester.tap(find.text('MCP connection'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LearningConnectionPanel), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('AI: off'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LearningAccessPanel), findsOneWidget);
-    final popover =
-        tester.getRect(find.byKey(const ValueKey('learning-access-popover')));
-    expect(popover.width, 360);
-    expect(popover.right, greaterThan(2500));
-    expect(popover.top, lessThan(120));
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LearningAccessPanel), findsNothing);
+    expect(find.byType(LearningConnectionPanel), findsNothing);
   });
 
   testWidgets('a wide window shows every trailing control inline, no fold',
@@ -121,7 +114,6 @@ void main() {
     expect(find.byIcon(Icons.calendar_month_outlined), findsOneWidget,
         reason: 'Planner');
     for (final tip in const [
-      'AI: off',
       'Find on page  (Ctrl+F)',
       'Settings…',
     ]) {

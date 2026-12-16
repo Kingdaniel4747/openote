@@ -111,48 +111,15 @@ const german = <String, String>{
   'Unlock window': 'Seitenfenster entsperren',
   'Turn off': 'Ausschalten',
   'Whole notebook': 'Ganzes Buch',
-  'Read-only. Keep Openote open. Locked pages stay private.':
-      'Nur lesend. Openote geöffnet lassen. Gesperrte Seiten bleiben privat.',
-  'Copy for chat': 'Für Chat kopieren',
-  'Paste into your desktop AI chat. Contains a secret access token.':
-      'Im Desktop-KI-Chat einfügen. Enthält ein geheimes Zugriffstoken.',
-  'More connection options': 'Weitere Verbindungsoptionen',
-  'Connect to my local Openote MCP server using this Streamable HTTP configuration. In Codex, update only the Openote entry in the personal config.toml (~/.codex or CODEX_HOME), preserving other settings. Keep the token secret and out of repositories. If setup or a restart is needed, tell me the next step. Verify with get_context before claiming success. If this client cannot reach localhost or configure MCP, explain the limitation. Read only the scope shared in Openote; page access follows navigation. Openote must stay open; sharing is off after restarting. Locked pages are excluded. Content sent stays in this chat and may be processed by the AI provider.':
-      'Verbinde dich mit meinem lokalen Openote-MCP-Server über diese Streamable-HTTP-Konfiguration. Aktualisiere in Codex nur den Openote-Eintrag in der persönlichen config.toml (~/.codex oder CODEX_HOME); erhalte alle anderen Einstellungen. Halte das Token geheim und aus Repositorys heraus. Falls eine Einrichtung oder ein Neustart nötig ist, nenne mir den nächsten Schritt. Prüfe die Verbindung mit get_context, bevor du Erfolg meldest. Falls dieser Client localhost nicht erreichen oder MCP nicht konfigurieren kann, erkläre diese Grenze. Lies nur den in Openote freigegebenen Bereich; die Seitenfreigabe folgt dem Seitenwechsel. Openote muss geöffnet bleiben; nach einem Neustart ist die Freigabe aus. Gesperrte Seiten sind ausgeschlossen. Gesendete Inhalte bleiben in diesem Chat und können beim KI-Anbieter verarbeitet werden.',
-  'AI learning access': 'KI-Lernzugriff',
-  'AI access': 'KI-Zugriff',
-  'AI: off': 'KI: aus',
-  'AI: current page': 'KI: aktuelle Seite',
-  'AI: shared notebook': 'KI: freigegebenes Buch',
-  'Current page (follows navigation)':
-      'Aktuelle Seite (folgt dem Seitenwechsel)',
-  'This notebook': 'Dieses Notizbuch',
-  'Shared notebook': 'Freigegebenes Notizbuch',
-  'Share the open notebook instead': 'Stattdessen das geöffnete Buch freigeben',
-  'The open notebook is not shared. Access is paused until you return to the shared notebook.':
-      'Das geöffnete Buch ist nicht freigegeben. Der Zugriff ruht, bis du zum freigegebenen Buch zurückkehrst.',
-  'Let a connected AI read your learning materials. It cannot edit, delete or open other notebooks.':
-      'Eine verbundene KI kann deine Lernmaterialien lesen. Sie kann nichts bearbeiten, löschen oder andere Bücher öffnen.',
-  'Reads happen only when the AI requests them. Long pages and books are read in small parts. Handwriting and scans are provided as page images.':
-      'Inhalte werden nur auf Anfrage der KI gelesen. Lange Seiten und Bücher werden in kleinen Teilen abgerufen. Handschrift und Scans werden als Seitenbilder bereitgestellt.',
-  'Openote must stay open. Access is off after restarting. Locked pages are excluded. Content already sent stays in the chat; a cloud AI processes it with its provider.':
-      'Openote muss geöffnet bleiben. Nach einem Neustart ist der Zugriff aus. Gesperrte Seiten sind ausgeschlossen. Bereits übertragene Inhalte bleiben im Chat; eine Cloud-KI verarbeitet sie bei ihrem Anbieter.',
-  'Connect your AI client': 'KI-Client verbinden',
-  'Add an MCP server in your desktop AI client: choose Streamable HTTP, use this URL and set the Authorization header to Bearer followed by the copied token. A web-only client cannot reach this local address.':
-      'Im Desktop-KI-Client einen MCP-Server hinzufügen: Streamable HTTP wählen, diese URL verwenden und den Authorization-Header auf Bearer gefolgt vom kopierten Token setzen. Ein reiner Web-Client erreicht diese lokale Adresse nicht.',
-  'Copy URL': 'URL kopieren',
-  'Copy Authorization value': 'Authorization-Wert kopieren',
-  'Copy Codex configuration': 'Codex-Konfiguration kopieren',
-  'Open Codex configuration': 'Codex-Konfiguration öffnen',
-  'Could not open the Codex configuration. Open config.toml manually.':
-      'Die Codex-Konfiguration konnte nicht geöffnet werden. Öffne die Datei config.toml manuell.',
-  'Choose Current page or This notebook to start the local MCP server.':
-      'Wähle „Aktuelle Seite“ oder „Dieses Notizbuch“, um den lokalen MCP-Server zu starten.',
-  'For Codex, paste the copied configuration into ~/.codex/config.toml (or the config.toml in CODEX_HOME). Replace any existing Openote entry, save the file, and restart Codex while sharing is on.':
-      'Füge die kopierte Konfiguration in ~/.codex/config.toml oder in die config.toml unter CODEX_HOME ein. Ersetze einen vorhandenen Openote-Eintrag, speichere die Datei und starte Codex bei aktiver Freigabe neu.',
-  'Copied': 'Kopiert',
-  'Last read': 'Zuletzt gelesen',
-  'Open a notebook first.': 'Öffne zuerst ein Notizbuch.',
+  'MCP connection': 'MCP-Verbindung',
+  'Connect an MCP client on this device.':
+      'Verbinde einen MCP-Client auf diesem Gerät.',
+  'MCP is running on this device.': 'MCP läuft auf diesem Gerät.',
+  'MCP is starting…': 'MCP wird gestartet…',
+  'Your connected client can read and edit unprotected pages. Passcode-protected content stays private.':
+      'Dein verbundener Client kann ungeschützte Seiten lesen und bearbeiten. Inhalte mit Passcode bleiben privat.',
+  'Copy MCP configuration': 'MCP-Konfiguration kopieren',
+  'MCP configuration copied.': 'MCP-Konfiguration kopiert.',
   'MCP could not start. The local port may already be in use.':
       'MCP konnte nicht starten. Der lokale Port wird möglicherweise bereits verwendet.',
   'Rotate': 'Drehen',

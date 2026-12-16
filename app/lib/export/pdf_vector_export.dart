@@ -114,6 +114,8 @@ class PdfPageSnapshot {
 
   factory PdfPageSnapshot.capture(AppState app, String pageId,
       {PageData? data,
+      Iterable<TreeNode>? sourceNodes,
+      Uint8List? Function(String)? sourceBlob,
       bool linkedTitles = true,
       bool expandCanvas = false,
       Rect? region}) {
@@ -126,7 +128,7 @@ class PdfPageSnapshot {
             .map((b) => Block.fromJson((b as Map).cast<String, dynamic>()))
             .toList();
     final nodes = <String, TreeNode>{};
-    for (final n in app.nodes) {
+    for (final n in sourceNodes ?? app.nodes) {
       if (n.id == pageId || linkedTitles) {
         nodes[n.id] = TreeNode(
             id: n.id, kind: n.kind, title: n.title, createdAt: n.createdAt);
@@ -135,7 +137,7 @@ class PdfPageSnapshot {
     final blobs = <String, Uint8List>{};
     void captureBlob(Object? ref) {
       if (ref is! String || blobs.containsKey(ref)) return;
-      final bytes = app.blob(ref);
+      final bytes = (sourceBlob ?? app.blob)(ref);
       if (bytes != null) blobs[ref] = bytes;
     }
 

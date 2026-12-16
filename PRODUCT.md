@@ -15,8 +15,7 @@ Handy-Scans gehen per QR-Link aus dem Browser direkt an Openote.
 - Sicherung und Wiederherstellung der vollständigen Notizbücher.
 - QR-Kopplung, Fotozuschnitt und direkter Bild-/PDF-Import vom Android-Handy oder iPhone im lokalen Netz.
 - OneNote-Import über den optionalen Rust-Kern.
-- Optionaler, rein lesender MCP-Lernzugriff für die aktuelle Seite oder ein
-  ausdrücklich freigegebenes Notizbuch; Text, Handschrift, Bilder und PDFs.
+- Lokaler MCP-Dienst zum Lesen und Bearbeiten ungeschützter Seiten aus allen Notizbüchern.
 
 ## Aktuelle Bedienung
 
@@ -126,8 +125,7 @@ Sektionssortierungen, Sektions-PDF-Exporte oder Prüfungsdialoge im Sektionsmen�
 Kein separater Share-as-PDF-Eintrag und kein Exportknopf oben.
 draw.io-Einfügen und Spezialeditor, Anki-/Browser-Start, Anki-Export sowie
 ungenutzte Lernkarten-Erstellung, Wiederholungsplanung und Study-Panel sind
-entfernt. Die MCP-Einrichtung liegt ausschließlich hinter dem KI-Symbol,
-nicht zusätzlich in den Einstellungen.
+entfernt. Die MCP-Verbindung steht in den Einstellungen. Der KI-Knopf in der Kopfzeile entfällt.
 
 Bestehende Lernkartenblöcke und Inline-Karten bleiben lesbar/bearbeitbar;
 alte draw.io-Dateien bleiben gewöhnliche Anhänge. Unbekannte Metadaten,
@@ -140,8 +138,7 @@ erklärt Funktionen und Bedienung und verlinkt Desktop-Downloads;
 sie speichert keine Notizbücher und ist für die Apps nicht erforderlich.
 Website und öffentliche README sind Englisch. Die Produktdarstellung verwendet
 Ansichten der echten Oberfläche mit Beispieldaten; keine gezeichneten App-Mockups.
-Kein eingebautes KI-Modell und kein neuer Lernkarten-Workflow. MCP verbindet
-einen externen Desktop-KI-Client; Freigaben sind nach einem App-Neustart aus.
+MCP verbindet einen externen Desktop-KI-Client mit Openote. Der Dienst läuft beim App-Start lokal an. Ein Client kann Lernkarten als Seitenkästen anlegen. Ein eingebautes KI-Modell gehört nicht zum Produkt.
 Alte Sync-, CRDT- oder Plattformpläne sind keine aktuellen Anforderungen.
 Kompatibilitätsleser für ältere Notizbücher bleiben erhalten.
 Zusätzliche macOS- und Linux-Pakete werden im gemeinsamen Release-Workflow gebaut;

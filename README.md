@@ -69,7 +69,7 @@ helps other pen-and-paper thinkers discover the project.
   <tr>
     <td valign="top"><h3>Keep your own files</h3>Local storage, complete notebook backups and exports including PDF, Markdown, JSON Canvas and InkML. No cloud server required for your notebooks.</td>
     <td valign="top"><h3>Bring paper along</h3>Open the scanner in your phone browser with a QR code. Capture and crop a photo or choose images and PDFs, then send them to the selected page over the local network.</td>
-    <td valign="top"><h3>Let your AI read along</h3>Optional, read-only MCP access for a compatible desktop AI client. Share a page or one notebook, including page images with handwriting and PDF annotations.</td>
+    <td valign="top"><h3>Study with a local MCP client</h3>Read and edit unprotected pages across your notebooks. Add worked solutions, PDF annotations, graphs and flashcards.</td>
   </tr>
 </table>
 
@@ -175,29 +175,29 @@ connection. Closing the pairing dialog stops the receiver.
 
 ## Learn with your AI client
 
-Try **“Explain my current page”** or **“Ask me questions about this notebook.”**
+Try **“Explain my current page”** or **“Make a study sheet in my maths notebook.”**
 
-1. Open the **AI icon** at the top right, next to settings.
-2. Enable access and choose **Current page** or **Whole notebook**.
-3. Paste the text from **Copy for chat** into a desktop AI client that supports
-   local MCP connections and follow its setup instructions. The text includes
-   configuration for your personal Codex config; reconnect the client afterward.
-4. Keep Openote open while the client reads your material.
+1. Open **Settings → MCP connection** in Openote and copy the configuration.
+2. In Codex, add or replace the `[mcp_servers.openote]` entry in your personal
+   `config.toml` and restart the client. Other desktop clients can use the same
+   URL and `Authorization` header over Streamable HTTP.
+3. Keep Openote open and ask your client to run `get_context` or `get_openote_guide`.
 
-Access is **read-only** and excludes locked pages. Page access follows the active
-page, including split view; notebook access stays bound to the chosen book and
-pauses when you switch books. Access turns off after an app restart. Connection
-settings are kept locally; they contain a secret token and must not be committed.
+The server starts with Openote and listens on `127.0.0.1`. The bearer token
+grants read and write access to unprotected pages across the workspace. Pages
+with their own or an inherited passcode stay inaccessible after you unlock
+them in Openote. Keep the token private. Copy the configuration again when
+upgrading from the earlier read-only integration.
 
-Text, including PDF text, is delivered in portions. Handwriting, images and PDF
-annotations are available as page images and detail crops. Handwriting is not
-automatically searchable OCR. Videos, attachments and linked pages are not
-automatically opened. The server listens only on `127.0.0.1`, so a browser-only
-client cannot reach it. A port conflict is reported in the app.
+A connected client can add notes, formulas, graphs, tables and flashcards.
+Use a configured MyHandwrite profile for personal pen strokes. The client can
+read page images and crops of scanned worksheets, place answers on the canvas
+and import supplied PDFs up to 8 MiB and 24 sheets. A batch produces one Undo
+entry on an open page. The client can also revert the most recent small batch
+while Openote is running, provided the page has not changed since that edit.
 
-Openote has no built-in model. Your chosen AI provider may charge separately.
-Content already sent stays in the chat, and a cloud provider processes it on
-its own servers.
+Openote has no built-in model. A cloud client or provider may receive the notes
+you ask it to use.
 
 ## Importing from OneNote
 

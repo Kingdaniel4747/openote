@@ -20,7 +20,7 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - **Tabellen und Bilder bleiben eigene Kästen**, nicht Teil eines Absatzes.
 - **Formelleiste als Zusatzzeile** unter der Werkzeugleiste, nicht in der Leiste.
 - **Stift**: Stillhalten = perfekte Linie/Form, Radieren nur per Seitenknopf, Finger zeichnet in „Automatisch“ nie.
-- **MCP gehört uns**: eigener Ansatz (heute lesend, geplant: volle Bedienung, docs/ideen.md), nicht der KI-Dialog von upstream.
+- **MCP gehört uns**: eigener lokaler Dienst mit Seitenbearbeitung (docs/ideen.md), nicht der KI-Dialog von upstream.
 - **Nur bei uns**: MyHandwrite (Beta), Splitscreen, Scanner-Kopplung, eigenes Windows-Fenster, Bücherverzeichnis.
 
 ## Gesehen, noch nicht entschieden

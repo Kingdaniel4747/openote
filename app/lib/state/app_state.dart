@@ -250,7 +250,6 @@ class AppState extends ChangeNotifier
     final owner = _editorOwner ?? this;
     if (owner.learningEditor == editor) return;
     owner._learningEditor = editor;
-    owner._learning?.editorChanged();
   }
 
   String? _learningNotebook;
@@ -258,18 +257,21 @@ class AppState extends ChangeNotifier
   bool get learningNavigationBusy =>
       _disposed || notebookId != _learningNotebook || pageId != _learningPage;
 
-  /// Include unsaved content from either split pane, without selecting or
-  /// saving it. Pending text is copied from the controller, never committed
-  /// as a side effect of a read request.
-  PageData learningPageData(String id) {
+  Iterable<AppState> get _workspaceEditors {
     final owner = _editorOwner ?? this;
-    final live = [owner, ...owner._editors]
+    return [owner, ...owner._editors].where((editor) => !editor._disposed);
+  }
+
+  /// Read live content without selecting the page or committing pending text.
+  PageData learningPageData(String id, {String? notebook}) {
+    final nb = notebook ?? notebookId!;
+    final live = _workspaceEditors
         .where((editor) =>
             !editor.learningNavigationBusy &&
-            editor.notebookId == notebookId &&
+            editor.notebookId == nb &&
             editor.pageId == id)
         .firstOrNull;
-    if (live == null) return readPageShared(id);
+    if (live == null) return readPageOf(nb, id);
     final active = live.activeEditor;
     if (active == null) return PageData(live.blocks, live.pageProps);
     return PageData([
@@ -283,6 +285,98 @@ class AppState extends ChangeNotifier
         else
           b,
     ], live.pageProps);
+  }
+
+  /// Apply a validated MCP batch without changing navigation or selection.
+  void writeLearningPage(String nb, String id, PageData data,
+      {Uint8List? sourcePdf}) {
+    final peers =
+        _workspaceEditors.where((editor) => editor.notebookId == nb).toList();
+    final live = peers.where((editor) => editor.pageId == id).toList();
+    if (live.length > 1 ||
+        live.any((editor) =>
+            editor.learningNavigationBusy ||
+            editor.editingBlockId != null ||
+            editor.activeEditor != null ||
+            editor.activeMath != null ||
+            editor.touchCanvasGesture ||
+            editor.draggingBlock ||
+            editor._saveInFlight != null ||
+            editor._movingHistory)) {
+      throw const FormatException(
+          'Finish editing the page in Openote and retry.');
+    }
+
+    // Publish the page and new assets together. Leave the live canvas and its
+    // history untouched if storage fails.
+    importBatch(nb, () {
+      if (sourcePdf != null) importBlob(nb, sourcePdf, 'application/pdf');
+      final stored = InkStorage.persistAll(
+          data.blocks, (bytes) => importBlob(nb, bytes, inkMimeType));
+      importPage(nb, id, stored, data.props);
+    });
+    for (final engine in {this.engine, ...peers.map((e) => e.engine)}) {
+      if (engine is RustEngine) engine.invalidateSavedPage(id);
+    }
+    if (live.isNotEmpty) {
+      final editor = live.single;
+      editor.pushUndo();
+      final previous = {for (final b in editor.blocks) b.id: b};
+      final ids = data.blocks.map((block) => block.id).toSet();
+      editor.renderSizes.removeWhere((id, _) => !ids.contains(id));
+      for (final block in data.blocks) {
+        if (!identical(previous[block.id], block)) {
+          editor.renderSizes.remove(block.id);
+        }
+      }
+      editor.blocks = data.blocks;
+      editor.selectedIds.removeWhere((id) => !ids.contains(id));
+      if (!ids.contains(editor.selectedBlockId)) {
+        editor.selectedBlockId = editor.selectedIds.firstOrNull;
+      }
+      editor._dirty = false;
+      editor._pageSaveError = null;
+      editor._cancelSaveTimers();
+      editor.docRevision++;
+    }
+    for (final editor in peers) {
+      editor._allTagsCache = null;
+      editor.notifyListeners();
+    }
+  }
+
+  static void validateLearningPlacement(Block b, PageProps props) {
+    final top = b.type == BlockType.ink ? 0 : contentTop;
+    if (b.y < top ||
+        b.x < 0 ||
+        (props.isPaged &&
+            (b.x < sheetMargin ||
+                b.x + b.w > props.paper.width - sheetMargin))) {
+      throw const FormatException(
+          'Block placement is outside the page content area.');
+
+    }
+  }
+
+  TreeNode createLearningPage(
+      String nb, TreeNode section, String title, List<TreeNode> tree) {
+    final last = tree
+        .where((n) => n.kind == NodeKind.page && n.parentId == section.id)
+        .lastOrNull;
+    final page = _putNode(
+        nb,
+        TreeNode(
+            kind: NodeKind.page,
+            parentId: section.id,
+            title: title,
+            position: last == null
+                ? _nextPosition()
+                : '${last.position}~${newId()}'));
+    for (final editor in _workspaceEditors.where((e) => e.notebookId == nb)) {
+      editor.reloadNodes();
+      editor.notifyListeners();
+    }
+    return page;
   }
 
   // Split editors own their selection, undo stack and camera, but share one
@@ -348,6 +442,8 @@ class AppState extends ChangeNotifier
   /// Bytes of a blob in the current notebook, or null.
   Uint8List? blob(String hash) =>
       notebookId == null ? null : _repo.getBlob(notebookId!, hash);
+
+  Uint8List? blobOf(String nb, String hash) => _repo.getBlob(nb, hash);
 
   /// Store bytes in the current notebook, returning the content hash.
   String addBlob(Uint8List bytes, String mime) =>
@@ -541,14 +637,29 @@ class AppState extends ChangeNotifier
 
   /// MCP never inherits a local unlock. Read shared settings so a change in
   /// another pane also takes effect for requests already in progress.
-  bool isLearningPageLocked(String pageId) {
-    String? current = pageId;
+  bool isLearningPageLocked(String pageId,
+      {String? notebook, List<TreeNode>? tree}) {
+    final nb = notebook ?? notebookId;
+    if (nb == null) return true;
+    final source = tree ?? nodes;
+    final byId = {for (final node in source) node.id: node};
+    return learningNodeProtected(nb, pageId, byId, source);
+  }
+
+  bool learningNodeProtected(
+      String nb, String id, Map<String, TreeNode> byId, List<TreeNode> tree) {
+    String? current = id;
     final visited = <String>{};
     while (current != null && visited.add(current)) {
-      if (_repo.getSetting(_protectKey(current)) != null) return true;
-      current = _protectionParent(node(current));
+      final node = byId[current];
+      if (node == null || _repo.getSetting('protect:$nb:$current') != null) {
+        return true;
+      }
+      final parent = _protectionParent(node, tree: tree);
+      if (parent == null && node.kind == NodeKind.page) return true;
+      current = parent;
     }
-    return current != null; // Corrupt ancestry fails closed.
+    return current != null;
   }
 
   /// Re-read which nodes are protected, for the notebook that is open now.
@@ -617,10 +728,17 @@ class AppState extends ChangeNotifier
   /// this relationship (the sidebar page tree): a page's
   /// parent is the nearest PRECEDING page in the section, in position order,
   /// with a strictly smaller level.
-  String? _protectionParent(TreeNode? n) {
+  String? _protectionParent(TreeNode? n, {List<TreeNode>? tree}) {
     if (n == null) return null;
     if (n.kind != NodeKind.page || n.level == 0) return n.parentId;
-    final siblings = pagesOf(n.parentId ?? '');
+    final siblings = tree == null
+        ? pagesOf(n.parentId ?? '')
+        : [
+            for (final sibling in tree)
+              if (sibling.kind == NodeKind.page &&
+                  sibling.parentId == n.parentId)
+                sibling,
+          ];
     final i = siblings.indexWhere((p) => p.id == n.id);
     // Not found: an id from another notebook, or nodes mid-reload. Falling
     // back to parentId keeps the walk terminating on something real.
@@ -2083,19 +2201,9 @@ class AppState extends ChangeNotifier
   /// Generated handwriting enters exactly the same ink path as live writing.
   Block? insertHandwriting(List<Stroke> strokes) {
     if (pageId == null || isPageLocked(pageId!) || strokes.isEmpty) return null;
-    final left = strokes.map((s) => s.bounds().minX).reduce(math.min);
-    final top = strokes.map((s) => s.bounds().minY).reduce(math.min);
-    final right = strokes.map((s) => s.bounds().maxX).reduce(math.max);
-    final bottom = strokes.map((s) => s.bounds().maxY).reduce(math.max);
-    final block = addBlock(Block(
-        type: BlockType.ink,
-        x: left,
-        y: top,
-        w: math.max(1, right - left),
-        h: math.max(1, bottom - top),
-        content: {
-          'strokes': [for (final s in strokes) s.toJson()]
-        }));
+    final ink = HandwritingProfile.inkBlock(strokes);
+    final left = ink.x, top = ink.y;
+    final block = addBlock(ink);
     // addBlock can snap/clamp the box. Ink positions are absolute.
     final dx = block.x - left, dy = block.y - top;
     for (final raw in block.content['strokes'] as List) {
@@ -4376,6 +4484,9 @@ class AppState extends ChangeNotifier
       final data = await engine.loadPage(notebookId!, id);
       blocks = data.blocks;
       pageProps = data.props;
+      final mcpUndo = (_editorOwner ?? this)._learning
+          ?.undoSnapshotOnOpen(notebookId!, id, data);
+      if (mcpUndo != null) _undo.add(mcpUndo);
       _repairImportedFieldCodes();
       // Heal a page whose content sits under the title band (§7f). Marked
       // dirty only when something actually moved, so merely opening pages

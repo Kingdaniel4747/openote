@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../update/app_update.dart';
 import 'interface_scale.dart';
+import 'learning_access_dialog.dart';
 import 'onote_dialog.dart';
 import 'pen_test_dialog.dart';
 import 'update_dialog.dart';
@@ -54,6 +55,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'Writing and drawing': Icons.edit_outlined,
     'Navigation': Icons.open_with,
     'Storage': Icons.folder_outlined,
+    'MCP connection': Icons.link,
     'About': Icons.info_outline,
   };
 
@@ -101,6 +103,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'Writing and drawing': 'Set up your pen, touch and writing assistance.',
     'Navigation': 'Choose where sections appear and how the page moves.',
     'Storage': 'Choose how long deleted notes can be restored.',
+    'MCP connection': 'Connect an MCP client on this device.',
     'About': 'Keep Openote up to date or get help.',
   };
 
@@ -433,6 +436,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             _hint(
                 'Hold a section or page for a moment to open its menu. Drag to change the order.'),
           ],
+        'MCP connection' => [LearningConnectionPanel(access: app.learning)],
         'Storage' => [
             _group('Recycle bin', [
               _row(

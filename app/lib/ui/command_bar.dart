@@ -25,7 +25,6 @@ import 'object_face.dart';
 import 'object_row.dart';
 import 'onote_switch.dart';
 import 'settings_dialog.dart';
-import 'learning_access_dialog.dart';
 import 'handwriting_dialog.dart';
 import 'scanner_pairing_dialog.dart';
 import 'update_dialog.dart';
@@ -284,7 +283,6 @@ class _CommandBarState extends State<CommandBar> {
           ),
         ),
         _PlannerButton(app: app),
-        LearningAccessButton(app: app),
         HandwritingButton(app: app),
         IconButton(
           icon: const Icon(Icons.settings_outlined, size: 18),
@@ -376,7 +374,6 @@ class _CommandBarState extends State<CommandBar> {
               ),
             ),
             _PlannerButton(app: app),
-            LearningAccessButton(app: app),
             HandwritingButton(app: app),
             IconButton(
               icon: const Icon(Icons.settings_outlined, size: 18),

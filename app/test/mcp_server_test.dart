@@ -84,15 +84,29 @@ void main() {
     expect((await send(rpc('ping'))).body['result'], isEmpty);
     final listed =
         (await send(rpc('tools/list'))).body['result']['tools'] as List;
-    expect(listed.map((t) => t['name']), [
-      'get_context',
-      'list_pages',
-      'search_pages',
-      'read_page',
-      'read_page_image'
-    ]);
     expect(
-        listed.every((t) => t['annotations']['readOnlyHint'] == true), isTrue);
+        listed.map((t) => t['name']),
+        containsAll([
+          'get_context',
+          'list_pages',
+          'search_pages',
+          'read_page',
+          'read_page_image',
+          'create_page',
+          'list_blocks',
+          'edit_page',
+          'undo_page_edit',
+          'import_pdf',
+          'get_openote_guide',
+        ]));
+    expect(
+        listed.singleWhere((t) => t['name'] == 'read_page')['annotations']
+            ['readOnlyHint'],
+        isTrue);
+    expect(
+        listed.singleWhere((t) => t['name'] == 'edit_page')['annotations']
+            ['readOnlyHint'],
+        isFalse);
     final result = await send(rpc('tools/call', {'name': 'get_context'}));
     expect(result.body['result']['content'][0]['text'], 'allowed');
     expect(calls, 1);

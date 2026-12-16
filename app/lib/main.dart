@@ -1,4 +1,4 @@
-import 'dart:async' show TimeoutException;
+import 'dart:async' show TimeoutException, unawaited;
 import 'dart:io' show exit;
 import 'dart:ui' show AppExitResponse;
 
@@ -114,6 +114,7 @@ class _OpenoteBootState extends State<OpenoteBoot> {
       final repo = await Repository.open();
       final app = AppState(repo);
       await app.init(notebookPath: widget.notebookPath);
+      unawaited(app.learning.start());
       // Every LATER double-click arrives here, as a request file the new
       // process left behind before exiting. See core/single_instance.dart.
       widget.instance?.listen(app.openNotebookFile);
@@ -151,6 +152,7 @@ class _OpenoteBootState extends State<OpenoteBoot> {
                 onTimeout: () {});
             if (app.hasUnsavedChanges) {
               PdfPages.resumeAfterFailedExit();
+              unawaited(app.learning.start());
               widget.instance?.listen(app.openNotebookFile);
               await WindowsWindowController.restoreAfterFailedExit();
               if (mounted) {
@@ -173,6 +175,7 @@ class _OpenoteBootState extends State<OpenoteBoot> {
             exitSavedProcess(0);
           } catch (_) {
             PdfPages.resumeAfterFailedExit();
+            unawaited(app.learning.start());
             widget.instance?.listen(app.openNotebookFile);
             await WindowsWindowController.restoreAfterFailedExit();
             if (mounted) {

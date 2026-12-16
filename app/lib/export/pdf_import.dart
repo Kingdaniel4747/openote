@@ -355,6 +355,31 @@ Block _slideBlock(
       },
     );
 
+/// Prepare reference blocks for a bounded remote printout. Publishing the
+/// blob and blocks is left to the caller after rechecking the target page.
+Future<List<Block>> pdfPrintoutBlocks(Uint8List bytes, String hash,
+    {required double x, required double y, required double width}) async {
+  final doc = await PdfRuntime.open(bytes, 'Openote MCP PDF');
+  try {
+    if (doc.pages.isEmpty || doc.pages.length > 24) {
+      throw const FormatException('A PDF import must contain 1..24 pages.');
+    }
+    final blocks = <Block>[];
+    for (final (index, page) in doc.pages.indexed) {
+      final height = page.height / page.width * width;
+      if (!height.isFinite || height < 1 || height > 12000) {
+        throw const FormatException('Unsupported PDF page dimensions.');
+      }
+      blocks.add(_slideBlock(hash, page, index, null, x: x, y: y, w: width)
+        ..h = height);
+      y += height + 24;
+    }
+    return blocks;
+  } finally {
+    await doc.dispose().timeout(const Duration(seconds: 5), onTimeout: () {});
+  }
+}
+
 /// Stack every slide down the page that is currently open, below whatever is
 /// already on it.
 ///

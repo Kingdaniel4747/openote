@@ -77,6 +77,9 @@ class RustEngine implements DocumentEngine {
   /// pageId → last content hash we know is persisted, so a save that didn't
   /// change anything is a no-op (cheap; keyed per session).
   final Map<String, String> _hashes = {};
+  // Transactional workspace edits can replace the mirror outside this engine.
+  void invalidateSavedPage(String pageId) => _hashes.remove(pageId);
+
   String? _lastSavedHash;
 
   late final String _label = 'Rust core v${core.version()}';

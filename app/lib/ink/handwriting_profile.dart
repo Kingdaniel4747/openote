@@ -116,6 +116,22 @@ class HandwritingProfile {
             String.fromCharCode(rune),
       };
 
+  static Block inkBlock(List<Stroke> strokes) {
+    final left = strokes.map((s) => s.bounds().minX).reduce(math.min);
+    final top = strokes.map((s) => s.bounds().minY).reduce(math.min);
+    final right = strokes.map((s) => s.bounds().maxX).reduce(math.max);
+    final bottom = strokes.map((s) => s.bounds().maxY).reduce(math.max);
+    return Block(
+        type: BlockType.ink,
+        x: left,
+        y: top,
+        w: math.max(1, right - left),
+        h: math.max(1, bottom - top),
+        content: {
+          'strokes': [for (final stroke in strokes) stroke.toJson()]
+        });
+  }
+
   /// Coordinates stay page-absolute, as for strokes recorded on the canvas.
   List<Stroke> generate(
     String text, {

@@ -280,24 +280,28 @@ und sendet an `/v1/scan`. Der Empfänger prüft Token, Typ und Größe.
 `app/lib/api/scanner_import.dart` übergibt die Dateien an den bestehenden
 Bild- und PDF-Import. `/v1/complete` beendet die Sitzung.
 
-## Lesender MCP-Lernzugriff
+## Lokaler MCP-Dienst
 
-`app/lib/api/mcp_server.dart` bietet zustandsloses Streamable HTTP unter
-`http://127.0.0.1:27191/mcp`: JSON-RPC, Bearer-Token, begrenzte Anfragen,
-keine Browser-Origin und keine Bindung ins LAN. Keine neuen Abhängigkeiten.
-`learning_access.dart` prüft für jedes Werkzeug den Freigabebereich: aus,
-aktive Seite oder das ausgewählte Buch. Buchwechsel erweitern keine Freigabe;
-gesperrte Seiten, beliebige Dateipfade und schreibende Werkzeuge sind ausgeschlossen.
-Freigaben leben nur in der Sitzung, Port und Token lokal in `learningMcp`.
+MCP startet mit der Desktop-App. `app/lib/api/mcp_server.dart` bietet
+zustandsloses Streamable HTTP auf IPv4-Loopback, standardmäßig Port 27191
+mit Ausweichport. JSON-RPC-Anfragen benötigen ein Bearer-Token und den
+passenden lokalen Host-Header. Browser-Origin-Header werden abgewiesen.
+Port und Token liegen lokal in `learningMcp`. Beim Umstieg vom lesenden
+Dienst auf den Editor wird das Token einmalig erneuert.
 
-Werkzeuge: `get_context`, `list_pages`, `search_pages`, `read_page` und
-`read_page_image`. Textantworten haben Fortsetzungen und Inhaltsrevisionen;
-Bildantworten sind auf 1600 Pixel standardmäßig, höchstens 2400 Pixel begrenzt.
-Seitenbilder und Detailausschnitte verwenden eingefrorene Eingaben der bestehenden
-Vektor-PDF-Ausgabe, einschließlich ungespeicherter Texte aus beiden Editorflächen.
-Asynchrone Bildantworten prüfen die Freigabe vor der Rückgabe erneut. Der Bildcache
-ist auf sechs Einträge/12 MiB begrenzt. Handschrift bleibt Bildinhalt, keine OCR.
-PDF-Quellen werden nicht als vollständiges mehrseitiges Dokument herausgegeben.
+`learning_access.dart` löst Notizbuch- und Seiten-IDs auf Anfrage auf.
+Gespeicherte Passcodes auf Seiten, Unterseiten, Abschnitten und Gruppen
+werden unabhängig vom lokalen Entsperrstatus geprüft. Fehlende Vorfahren
+sperren den Zugriff. Asynchrone Bild- und Importwerkzeuge prüfen das Ziel
+nach der asynchronen Arbeit erneut. Der Bildcache ist auf sechs Einträge
+und 12 MiB begrenzt. Detailausschnitte verwenden Seitenkoordinaten.
+
+`list_blocks` liefert Objektpositionen und eine Inhaltsrevision. `edit_page`
+validiert einen Stapel in einer Arbeitskopie und speichert über den vorhandenen
+SQLite-Schreibweg. PDF- und Ink-Blobs werden in derselben Transaktion wie ihre
+Seitenreferenzen veröffentlicht. Live-Ansichten übernehmen die gespeicherte
+Änderung samt Undo-Eintrag. Der MCP-Undo hält je Seite den letzten begrenzten
+Stapel im Speicher. `get_openote_guide` erklärt die Werkzeuge und Lernabläufe.
 
 ## Build und Abhängigkeiten
 
