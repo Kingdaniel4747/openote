@@ -45,3 +45,4 @@
 - Videos, Erinnerungen und App-Einstellungen werden vorerst nicht synchronisiert (16.12.2026).
 - Ändern zwei Geräte denselben Block, bleibt der neuere stehen und der ältere als Kopie daneben (Plan Punkt 4: nichts überschreiben) (16.12.2026).
 - Die App meldet sich nur über https an (http nur für localhost); die Login-Sperre gilt je Name und Absender, damit Fremde den Admin nicht aussperren können (16.12.2026).
+- Nutzerverwaltung für den Admin bleibt auch in den Einstellungen, zusätzlich zum Befehl im Container (Daniel, 16.12.2026).
