@@ -1,7 +1,7 @@
 # Status
 Stand: 16.12.2026
 ## Zuletzt gemacht
-- 16.12.2026: Upstream-Abgleich (A–F) nach master übernommen und als neues Hauptrelease über „Main release“ gestartet. Release-Notizen in TASKS.md.
+- 16.12.2026: Upstream-Abgleich (A–F) nach master übernommen und als Release v0.8.128 veröffentlicht (alle Plattformen grün; macOS-Job brauchte einen Neustart, weil GitHub keinen Runner zuteilte). Release-Notizen in TASKS.md.
 - 16.12.2026: Formelleiste kommt jetzt beim Erstellen/Anklicken einer Formel sofort (auch im Schreibmodus, dort unten über der Seite). Splitscreen: linke Leiste (Abschnitte oben, Breiten, Einklappen, eingeklappte Seiten/Gruppen) bleibt beim Wechsel der Hälfte gleich.
 - 16.12.2026: Verschiebeleiste wie upstream (ein Umriss, Drehen/Duplizieren/Löschen rechts), jetzt auch für Tabellen und Datei-Karten; Start-Tab im Aussehen und Aufbau von upstream (Felder für Format/Schrift/Größe, Symbolknöpfe, Farb-Split, Tag-Menü).
 - 16.12.2026: Upstream-Oberfläche mit adaptiven Werkzeugleisten, neuer Formelleiste, Kastenrahmen und den freigegebenen Punkten F1–F14 abgeglichen.
