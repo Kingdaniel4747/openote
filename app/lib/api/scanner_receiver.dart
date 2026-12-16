@@ -133,6 +133,8 @@ class ScannerReceiver {
       final advertised = request.contentLength;
       if (advertised > maxScanBytes) {
         request.response.persistentConnection = false;
+        // A response would otherwise wait for Dart to drain the upload.
+        request.listen((chunk) {}, onError: (Object error) {});
         await _reply(
             request, HttpStatus.requestEntityTooLarge, 'Scan too large');
         return;

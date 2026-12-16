@@ -175,6 +175,8 @@ void main() {
             socket.write('\r\n');
             await socket.flush();
           }
+          socket.write('0\r\n\r\n');
+          await socket.flush();
         } else {
           socket.write('Content-Length: ${ScannerReceiver.maxScanBytes + 1}\r\n\r\n');
           await socket.flush();
