@@ -46,3 +46,4 @@
 - Oberflächengröße, „Midnight“, Systemstandard für die Sprache und ein gemeinsames Exportfenster (`app/lib/ui/settings_dialog.dart`, `app/lib/ui/page_export_menu.dart`).
 - Optionaler Sync-Server (Docker, selbst gehostet): Konten mit 2FA und Sperre, seitenweiser Sync mit Dreiwege-Zusammenführung, Dateien nach SHA-256, tägliche Backups auf ein zweites Volume (HDD), Wiederherstellen per Befehl (`rust/onote_server/`, Anleitung in dessen README.md).
 - Einstellungen ▸ Sync-Server: Anmelden, 2FA einrichten, Nutzerverwaltung für den Admin; Sync-Wolke neben Suche und Kalender (`app/lib/sync/`, `app/lib/ui/sync_settings_panel.dart`, `app/lib/ui/sync_cloud_button.dart`).
+- Nur bei `flutter run`: Schalter Einstellungen ▸ Sync-Server ▸ „Test-Ordner“ nutzt nach Neustart `Dokumente\Openote Test` mit eigenem Sync-Zustand, getrennt von den echten Notizen (`app/lib/core/test_workspace.dart`).

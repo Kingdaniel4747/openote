@@ -545,6 +545,14 @@ const german = <String, String>{
       'Sync startet…',
   'Not signed in.':
       'Nicht angemeldet.',
+  'Test folder (development only)':
+      'Test-Ordner (nur Entwicklung)',
+  'Active: notes and sync use Documents\\Openote Test.':
+      'Aktiv: Notizen und Sync nutzen Dokumente\\Openote Test.',
+  'Use Documents\\Openote Test instead of your notes.':
+      'Dokumente\\Openote Test statt deiner Notizen verwenden.',
+  'Restart Openote to switch folders.':
+      'Starte Openote neu, um den Ordner zu wechseln.',
   'Uploading files':
       'Dateien werden hochgeladen',
   'Use an https:// address, so your password is sent encrypted.':

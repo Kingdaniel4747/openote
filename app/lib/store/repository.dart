@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/ids.dart';
+import '../core/test_workspace.dart';
 import '../ink/ink_codec.dart' show inkMimeType;
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
@@ -95,7 +96,8 @@ class Repository {
     Future<Directory?> tryCreate(Future<Directory> Function() base) async {
       try {
         final root = await base();
-        final dir = Directory(p.join(root.path, 'Openote'));
+        final dir = Directory(p.join(root.path,
+            TestWorkspace.active ? TestWorkspace.folder : 'Openote'));
         await dir.create(recursive: true);
         return dir;
       } catch (_) {
