@@ -19,7 +19,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 10 | Schreibmodus-Leiste links (senkrecht): lesbar, nichts gequetscht | ✔ 1d809f9 | | |
 | 11 | Kalender-Zähler zeigt keine dauerhafte „1“ mehr | ✔ f76c940 | | |
 | 12 | Einfügen ▸ Handy: QR-Code öffnet eine Webseite (Android und iPhone) | ✔ 87f91ea | | |
-| 13 | Webseite: Foto aufnehmen, mehrere Bilder/PDFs wählen | | | |
+| 13 | Webseite: Foto aufnehmen, mehrere Bilder/PDFs wählen | ✔ ca71ec4 | | |
 | 14 | Webseite: Zuschneiden auf dem Handy (vier Ecken, entzerrt) | | | |
 | 15 | Gesendete Scans landen in Openote wie bisher | | | |
 | 16 | Android-Scanner-App komplett entfernt, Release baut ohne APK | | | |

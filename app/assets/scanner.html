@@ -71,6 +71,43 @@
       border: 1px solid var(--line);
     }
     .status { min-height: 1.5em }
+    dialog {
+      width: min(calc(100% - 1rem), 32.5rem);
+      max-height: calc(100% - 1rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1rem;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    dialog::backdrop { background: rgb(16 13 32 / .65) }
+    h2 { margin: 0; font-size: 1.25rem }
+    .crop-area { padding: 1.375rem; margin-block: .25rem }
+    .crop-frame { position: relative; width: fit-content; margin: auto }
+    #crop-image { display: block; max-width: 100%; max-height: 55vh }
+    .corner {
+      position: absolute;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      transform: translate(-50%, -50%);
+      touch-action: none;
+      cursor: grab;
+    }
+    .corner::after {
+      content: '';
+      position: absolute;
+      inset: .875rem;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid white;
+      box-shadow: 0 1px 3px #0008;
+      pointer-events: none;
+    }
+    .crop-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
   </style>
 </head>
@@ -94,6 +131,20 @@
     <ol id="pages"></ol>
     <p id="status" class="status" role="status"></p>
   </main>
+  <dialog id="crop" aria-labelledby="crop-title">
+    <h2 id="crop-title"></h2>
+    <p id="crop-help"></p>
+    <div class="crop-area">
+      <div class="crop-frame">
+        <canvas id="crop-image" aria-describedby="crop-help"></canvas>
+      </div>
+    </div>
+    <p id="crop-status" role="status"></p>
+    <div class="crop-actions">
+      <button id="crop-cancel" type="button"></button>
+      <button class="primary" id="crop-apply" type="button"></button>
+    </div>
+  </dialog>
   <script>
     'use strict';
 
@@ -141,7 +192,7 @@
           const preview = document.createElement('img');
           preview.className = 'preview';
           preview.alt = '';
-          preview.src = entry.url;
+          preview.src = entry.preview || entry.url;
           preview.addEventListener('error', () => preview.remove());
           row.append(preview);
         }
@@ -150,16 +201,252 @@
         name.textContent = entry.file.name;
         const remove = action(t('Remove', 'Entfernen'), () => {
           if (entry.url) URL.revokeObjectURL(entry.url);
+          if (entry.preview) URL.revokeObjectURL(entry.preview);
           queue.splice(queue.indexOf(entry), 1);
           renderQueue();
           byId('pick-files').focus();
         });
         remove.setAttribute('aria-label', t('Remove ', 'Entfernen: ') + entry.file.name);
         remove.disabled = busy;
-        row.append(name, remove);
+        row.append(name);
+        if (entry.url) {
+          const crop = action(t('Crop', 'Zuschneiden'), () => openCrop(entry));
+          crop.disabled = busy;
+          row.append(crop);
+        }
+        row.append(remove);
         pages.append(row);
       }
     }
+
+    const cropDialog = byId('crop');
+    const cropCanvas = byId('crop-image');
+    const cropInk = cropCanvas.getContext('2d');
+    const cropStatus = byId('crop-status');
+    const cropApply = byId('crop-apply');
+    let editing;
+    let cropImage;
+    let points;
+    let cropping = false;
+
+    byId('crop-title').textContent = t('Crop scan', 'Scan zuschneiden');
+    byId('crop-help').textContent = t(
+      'Move the four corners to the edges of the sheet.',
+      'Ziehe die vier Ecken an die Ränder des Blatts.'
+    );
+    byId('crop-cancel').textContent = t('Cancel', 'Abbrechen');
+    cropApply.textContent = t('Apply crop', 'Zuschnitt übernehmen');
+
+    const corners = [
+      ['Top left', 'Oben links'], ['Top right', 'Oben rechts'],
+      ['Bottom right', 'Unten rechts'], ['Bottom left', 'Unten links'],
+    ].map(([english, deutsch], index) => {
+      const handle = action('', () => {});
+      handle.className = 'corner';
+      handle.setAttribute('aria-label', t(english, deutsch));
+      cropCanvas.parentElement.append(handle);
+      const move = event => {
+        const bounds = cropCanvas.getBoundingClientRect();
+        moveCorner(index, (event.clientX - bounds.left) / bounds.width,
+          (event.clientY - bounds.top) / bounds.height);
+      };
+      handle.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || !points || cropping) return;
+        handle.setPointerCapture(event.pointerId);
+        move(event);
+      });
+      handle.addEventListener('pointermove', event => {
+        if (handle.hasPointerCapture(event.pointerId) && points && !cropping) move(event);
+      });
+      handle.addEventListener('keydown', event => {
+        const delta = {
+          ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+          ArrowUp: [0, -1], ArrowDown: [0, 1],
+        }[event.key];
+        if (!delta || !points || cropping) return;
+        event.preventDefault();
+        const step = event.shiftKey ? .05 : .01;
+        moveCorner(index, points[index].x + delta[0] * step,
+          points[index].y + delta[1] * step);
+      });
+      return handle;
+    });
+
+    function moveCorner(index, x, y) {
+      const clamp = value => Math.max(0, Math.min(1, value));
+      const next = points.slice();
+      next[index] = {x: clamp(x), y: clamp(y)};
+      // A crossed or almost flat quad has no stable perspective transform.
+      if (next.some((a, i) => {
+        const b = next[(i + 1) % 4];
+        const c = next[(i + 2) % 4];
+        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < .002;
+      })) return;
+      points = next;
+      drawCrop();
+    }
+
+    async function openCrop(entry) {
+      if (busy || editing) return;
+      editing = entry;
+      cropImage = null;
+      points = null;
+      cropStatus.textContent = t('Opening image…', 'Bild wird geöffnet…');
+      cropApply.disabled = true;
+      for (const handle of corners) handle.hidden = true;
+      cropCanvas.hidden = true;
+      cropDialog.showModal();
+      try {
+        const image = new Image();
+        image.src = entry.url;
+        await image.decode();
+        if (editing !== entry) return;
+        cropImage = image;
+        points = entry.points || [
+          {x: .04, y: .04}, {x: .96, y: .04},
+          {x: .96, y: .96}, {x: .04, y: .96},
+        ];
+        const scale = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
+        cropCanvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        cropCanvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        cropCanvas.hidden = false;
+        for (const handle of corners) handle.hidden = false;
+        cropStatus.textContent = '';
+        cropApply.disabled = false;
+        drawCrop();
+        corners[0].focus();
+      } catch {
+        if (editing !== entry) return;
+        cropStatus.textContent = t(
+          'This browser cannot open the image. Choose a JPEG or PNG.',
+          'Der Browser kann dieses Bild nicht öffnen. Wähle JPEG oder PNG.'
+        );
+      }
+    }
+
+    function drawCrop() {
+      const {width, height} = cropCanvas;
+      cropInk.clearRect(0, 0, width, height);
+      cropInk.drawImage(cropImage, 0, 0, width, height);
+      const outline = new Path2D();
+      points.forEach(({x, y}, i) => {
+        if (i === 0) outline.moveTo(x * width, y * height);
+        else outline.lineTo(x * width, y * height);
+        corners[i].style.left = x * 100 + '%';
+        corners[i].style.top = y * 100 + '%';
+      });
+      outline.closePath();
+      const shaded = new Path2D();
+      shaded.rect(0, 0, width, height);
+      shaded.addPath(outline);
+      cropInk.fillStyle = 'rgba(0, 0, 0, .45)';
+      cropInk.fill(shaded, 'evenodd');
+      cropInk.strokeStyle = '#fff';
+      cropInk.lineWidth = Math.max(1, width / 180);
+      cropInk.stroke(outline);
+    }
+
+    function imagePixels(image) {
+      const scale = Math.min(1, 2200 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    function rectify(image, quad) {
+      const source = imagePixels(image);
+      const {width: sw, height: sh} = source;
+      const [a, b, c, d] = quad.map(({x, y}) => ({
+        x: x * (sw - 1), y: y * (sh - 1),
+      }));
+      const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(Math.max(distance(a, b), distance(d, c))));
+      canvas.height = Math.max(1, Math.round(Math.max(distance(a, d), distance(b, c))));
+      const {width, height} = canvas;
+      const output = canvas.getContext('2d');
+      const pixels = source.getContext('2d').getImageData(0, 0, sw, sh).data;
+      const result = output.createImageData(width, height);
+
+      // Map a unit rectangle into the photographed quadrilateral using a homography.
+      const bx = b.x - c.x, by = b.y - c.y;
+      const dx = d.x - c.x, dy = d.y - c.y;
+      const sx = a.x - b.x + c.x - d.x, sy = a.y - b.y + c.y - d.y;
+      const det = bx * dy - dx * by;
+      const g = det ? (sx * dy - dx * sy) / det : 0;
+      const h = det ? (bx * sy - sx * by) / det : 0;
+      const ux = b.x - a.x + g * b.x, uy = b.y - a.y + g * b.y;
+      const vx = d.x - a.x + h * d.x, vy = d.y - a.y + h * d.y;
+
+      let out = 0;
+      for (let y = 0; y < height; y++) {
+        const v = (y + .5) / height;
+        for (let x = 0; x < width; x++) {
+          const u = (x + .5) / width;
+          const divisor = 1 + g * u + h * v;
+          const px = Math.max(0, Math.min(sw - 1, (a.x + ux * u + vx * v) / divisor));
+          const py = Math.max(0, Math.min(sh - 1, (a.y + uy * u + vy * v) / divisor));
+          const ix = Math.floor(px), iy = Math.floor(py);
+          const tl = (iy * sw + ix) * 4;
+          const horizontal = ix + 1 < sw ? 4 : 0;
+          const vertical = iy + 1 < sh ? sw * 4 : 0;
+          const fx = px - ix, fy = py - iy;
+          for (let channel = 0; channel < 3; channel++) {
+            const i = tl + channel;
+            const top = pixels[i] + (pixels[i + horizontal] - pixels[i]) * fx;
+            const bot = pixels[i + vertical] +
+              (pixels[i + vertical + horizontal] - pixels[i + vertical]) * fx;
+            result.data[out++] = top + (bot - top) * fy;
+          }
+          result.data[out++] = 255;
+        }
+      }
+      output.putImageData(result, 0, 0);
+      return canvas;
+    }
+
+    function jpeg(canvas) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('JPEG')), 'image/jpeg', .92);
+      });
+    }
+
+    byId('crop-cancel').addEventListener('click', () => cropDialog.close());
+    cropDialog.addEventListener('cancel', event => {
+      if (cropping) event.preventDefault();
+    });
+    cropDialog.addEventListener('close', () => {
+      editing = null;
+      cropImage = null;
+      points = null;
+    });
+    cropApply.addEventListener('click', async () => {
+      if (!cropImage || cropping) return;
+      const entry = editing;
+      cropApply.disabled = byId('crop-cancel').disabled = cropping = true;
+      cropStatus.textContent = t('Applying crop…', 'Zuschnitt wird übernommen…');
+      try {
+        // Let the status paint before sampling the output pixels.
+        await new Promise(resolve => setTimeout(resolve, 30));
+        const cropped = await jpeg(rectify(cropImage, points));
+        if (entry.preview) URL.revokeObjectURL(entry.preview);
+        entry.cropped = cropped;
+        entry.preview = URL.createObjectURL(cropped);
+        entry.points = points;
+        cropDialog.close();
+        renderQueue();
+        pages.children[queue.indexOf(entry)].querySelector('button').focus();
+      } catch {
+        cropStatus.textContent = t('Could not crop the image.', 'Zuschnitt fehlgeschlagen.');
+      } finally {
+        cropApply.disabled = byId('crop-cancel').disabled = cropping = false;
+      }
+    });
 
     for (const [button, input] of [['take-photo', 'camera'], ['pick-files', 'files']]) {
       byId(button).addEventListener('click', () => byId(input).click());
