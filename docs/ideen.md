@@ -10,6 +10,8 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - **Der Server ist freiwillig** und selbst gehostet (für Homelabber). Openote läuft ohne ihn komplett offline. Das ersetzt die alte Entscheidung „kein Benutzerkonto, kein Cloudserver“, sobald Stufe 2 gebaut wird.
 
 ## Stufe 2: Sync-Server (Docker, Homelab)
+**Stand 16.12.2026: gebaut auf Branch `feat/sync-server`** (`rust/onote_server/`, `app/lib/sync/`). Zusätzlich: Admin-Nutzerverwaltung und 2FA-Einrichtung in den Einstellungen. Offen: Videos, Erinnerungen und Einstellungen syncen; Docker-Image noch nie gebaut (kein Docker auf dem Laptop, CI baut es im PR).
+
 - **Problem heute:** Der Ordner Dokumente\Openote liegt im Nextcloud-Client. Während Daniel arbeitet, meldet Nextcloud manchmal „fehlgeschlagen“, danach klappt es. Vermutliche Ursache, ungeprüft: Die Notizbücher sind SQLite-Dateien, die sich beim Arbeiten laufend ändern. Der Sync-Server ersetzt Nextcloud für diesen Ordner.
 - **Sparsam**: kein ständiges Mitlesen. Synchronisiert wird nach einer Schreibpause, beim Start und beim Schließen, und nur geänderte Seiten (über einen Seiten-Hash). Vorhanden: `mergeMirrors` und `pageHash` in core/onote_ffi.dart (Rust).
 - **Sync-Wolke** oben rechts neben Suche und Kalender, ohne eigene Leiste. Zustände: offline · lädt · alles gespeichert · Fehler.

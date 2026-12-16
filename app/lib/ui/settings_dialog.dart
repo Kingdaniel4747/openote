@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../core/platform_open.dart';
@@ -7,22 +8,26 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../update/app_update.dart';
 import 'interface_scale.dart';
+import '../core/test_workspace.dart';
 import 'learning_access_dialog.dart';
+import 'sync_settings_panel.dart';
 import 'onote_dialog.dart';
 import 'pen_test_dialog.dart';
 import 'update_dialog.dart';
 
 /// App-wide preferences, grouped by what the user wants to change.
-Future<void> showSettingsDialog(BuildContext context, AppState app) {
+Future<void> showSettingsDialog(BuildContext context, AppState app,
+    {String category = 'Appearance'}) {
   return showOnoteDialog<void>(
     context: context,
-    builder: (_) => _SettingsDialog(app: app),
+    builder: (_) => _SettingsDialog(app: app, category: category),
   );
 }
 
 class _SettingsDialog extends StatefulWidget {
-  const _SettingsDialog({required this.app});
+  const _SettingsDialog({required this.app, required this.category});
   final AppState app;
+  final String category;
 
   @override
   State<_SettingsDialog> createState() => _SettingsDialogState();
@@ -35,7 +40,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   bool _checkingLanguage = false;
 
   String? _updateNote;
-  String _category = 'Appearance';
+  late String _category = widget.category;
+  bool? _testFolder; // chosen in this dialog, applies after restart
   final _contentScroll = ScrollController();
 
   @override
@@ -55,6 +61,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'Writing and drawing': Icons.edit_outlined,
     'Navigation': Icons.open_with,
     'Storage': Icons.folder_outlined,
+    'Sync server': Icons.cloud_outlined,
     'MCP connection': Icons.link,
     'About': Icons.info_outline,
   };
@@ -103,6 +110,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'Writing and drawing': 'Set up your pen, touch and writing assistance.',
     'Navigation': 'Choose where sections appear and how the page moves.',
     'Storage': 'Choose how long deleted notes can be restored.',
+    'Sync server': 'Sync and back up your notebooks with your own server.',
     'MCP connection': 'Connect an MCP client on this device.',
     'About': 'Keep Openote up to date or get help.',
   };
@@ -437,6 +445,28 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 'Hold a section or page for a moment to open its menu. Drag to change the order.'),
           ],
         'MCP connection' => [LearningConnectionPanel(access: app.learning)],
+        'Sync server' => [
+            if (kDebugMode) ...[
+              _switch(
+                  'Test folder (development only)',
+                  _testFolder ?? TestWorkspace.active,
+                  (on) async {
+                    await TestWorkspace.choose(on);
+                    if (mounted) setState(() => _testFolder = on);
+                  },
+                  subtitle: (_testFolder ?? TestWorkspace.active) ==
+                          TestWorkspace.active
+                      ? (TestWorkspace.active
+                          ? 'Active: notes and sync use Documents\\Openote Test.'
+                          : 'Use Documents\\Openote Test instead of your notes.')
+                      : 'Restart Openote to switch folders.'),
+              const SizedBox(height: OnoteSpace.x6),
+            ],
+            if (app.sync case final sync?)
+              SyncSettingsPanel(sync: sync)
+            else
+              const AppText('Sync is starting…'),
+          ],
         'Storage' => [
             _group('Recycle bin', [
               _row(

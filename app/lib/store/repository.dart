@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/ids.dart';
+import '../core/test_workspace.dart';
 import '../ink/ink_codec.dart' show inkMimeType;
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
@@ -95,7 +96,8 @@ class Repository {
     Future<Directory?> tryCreate(Future<Directory> Function() base) async {
       try {
         final root = await base();
-        final dir = Directory(p.join(root.path, 'Openote'));
+        final dir = Directory(p.join(root.path,
+            TestWorkspace.active ? TestWorkspace.folder : 'Openote'));
         await dir.create(recursive: true);
         return dir;
       } catch (_) {
@@ -569,6 +571,7 @@ class Repository {
   /// Goes through the same chain as the debounced writes so the two can never
   /// interleave on the file.
   Future<void> _saveNow() {
+    if (!muteLocalWrites) onLocalWrite?.call();
     _writeDebounce?.cancel();
     _writePending = true;
     return _enqueueWorkspaceWrite();
@@ -712,8 +715,10 @@ class Repository {
   Database _db(String notebookId) {
     final nb = [...notebooks, ...trashedNotebooks]
         .firstWhere((n) => n.id == notebookId);
-    return _open.putIfAbsent(notebookId,
-        () => openExistingOnote(nb.file, notebookId: nb.id, title: nb.title));
+    return _open.putIfAbsent(
+        notebookId,
+        () => _track(
+            openExistingOnote(nb.file, notebookId: nb.id, title: nb.title)));
   }
 
   /// The container-level writer for [notebookId]. Built per call rather than
@@ -794,7 +799,7 @@ class Repository {
         rethrow;
       }
       notebooks.add(ref);
-      _open[id] = db;
+      _open[id] = _track(db);
       try {
         await _saveNow();
       } catch (_) {
@@ -897,7 +902,7 @@ class Repository {
     final id = newId();
     final ref = NotebookRef(id: id, file: local, title: name);
     notebooks.add(ref);
-    _open[id] = openOnote(local, notebookId: id, title: name);
+    _open[id] = _track(openOnote(local, notebookId: id, title: name));
     _writeNotebookIdentity(_open[id]!, id, name);
     await _saveNow();
     return ref;
@@ -947,7 +952,7 @@ class Repository {
         currentFile: path);
     final ref = NotebookRef(id: id, file: path, title: name);
     notebooks.add(ref);
-    _open[id] = openOnote(path, notebookId: id, title: name);
+    _open[id] = _track(openOnote(path, notebookId: id, title: name));
     _writeNotebookIdentity(_open[id]!, id, name);
     _renameNotebookFiles(ref, name, structureFlat: true);
     await _saveNow();
@@ -1902,6 +1907,114 @@ class Repository {
     // shared decoded-page cache above trustworthy.
     _decodedPages[notebookId]?.remove(pageId);
     _writer(notebookId).writePage(pageId, blocks, props);
+  }
+
+  // ── Sync access (lib/sync/) ────────────────────────────────────────────
+  //
+  // Raw rows in and out, so a synced page or node lands exactly as the other
+  // device stored it instead of being re-stamped with this device's clock.
+
+  /// Called (synchronously, from SQLite's update hook) after any local write,
+  /// and after workspace-registry saves. Must only schedule work.
+  void Function()? onLocalWrite;
+
+  /// While true, writes do not trigger [onLocalWrite] (sync applying changes).
+  bool muteLocalWrites = false;
+
+  Database _track(Database db) {
+    db.updatesSync.listen((_) {
+      if (!muteLocalWrites) onLocalWrite?.call();
+    });
+    return db;
+  }
+
+  static const _nodeColumns = 'id,kind,parent_id,title,position,color,level,'
+      'created_at,updated_at,deleted_at';
+
+  List<Map<String, dynamic>> syncNodeRows(String notebookId) => [
+        for (final r
+            in _db(notebookId).select('SELECT $_nodeColumns FROM nodes'))
+          {for (final c in r.keys) c: r[c]}
+      ];
+
+  Map<String, dynamic>? syncNodeRow(String notebookId, String nodeId) {
+    final r = _db(notebookId).select(
+        'SELECT $_nodeColumns FROM nodes WHERE id=?', [nodeId]).firstOrNull;
+    return r == null ? null : {for (final c in r.keys) c: r[c]};
+  }
+
+  int? syncPageRev(String notebookId, String pageId) => _db(notebookId)
+      .select('SELECT mirror_rev FROM page_mirror WHERE page_id=?', [pageId])
+      .firstOrNull?['mirror_rev'] as int?;
+
+  /// pageId -> mirror_rev, to find changed pages without reading them.
+  Map<String, int> syncPageRevs(String notebookId) => {
+        for (final r in _db(notebookId)
+            .select('SELECT page_id,mirror_rev FROM page_mirror'))
+          r['page_id'] as String: r['mirror_rev'] as int
+      };
+
+  String? syncPageJson(String notebookId, String pageId) =>
+      _db(notebookId).select('SELECT json FROM page_mirror WHERE page_id=?',
+          [pageId]).firstOrNull?['json'] as String?;
+
+  void applySyncedNode(String notebookId, Map<String, dynamic> row) {
+    _db(notebookId).execute(
+        'INSERT INTO nodes(id,kind,parent_id,title,position,color,level,'
+        'created_at,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?) '
+        'ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,'
+        'title=excluded.title,position=excluded.position,color=excluded.color,'
+        'level=excluded.level,updated_at=excluded.updated_at,'
+        'deleted_at=excluded.deleted_at',
+        [
+          for (final c in const [
+            'id', 'kind', 'parent_id', 'title', 'position', 'color', 'level',
+            'created_at', 'updated_at', 'deleted_at'
+          ])
+            row[c]
+        ]);
+  }
+
+  /// Writes a synced page through the normal funnel so blob and link indexes
+  /// stay right. Returns the JSON as stored.
+  String applySyncedPage(String notebookId, String pageId, String json) {
+    final data = _decodePage(json);
+    writePage(notebookId, pageId, data.blocks, data.props);
+    return syncPageJson(notebookId, pageId)!;
+  }
+
+  bool hasNode(String notebookId, String nodeId) => _db(notebookId)
+      .select('SELECT 1 FROM nodes WHERE id=?', [nodeId]).isNotEmpty;
+
+  Set<String> syncBlobHashes(String notebookId) => {
+        for (final r in _db(notebookId).select('SELECT hash FROM blobs'))
+          r['hash'] as String
+      };
+
+  Set<String> syncBlobRefs(String notebookId, Iterable<String> pageIds) {
+    final db = _db(notebookId);
+    return {
+      for (final id in pageIds)
+        for (final r
+            in db.select('SELECT hash FROM blob_refs WHERE page_id=?', [id]))
+          (r['hash'] as String).replaceFirst('sha256:', '').toLowerCase()
+    };
+  }
+
+  String putSyncedBlob(String notebookId, Uint8List bytes) =>
+      putBlob(notebookId, bytes, _mimeOf(bytes));
+
+  /// A notebook another device created, under that device's id.
+  Future<NotebookRef> createSyncedNotebook(String id, String title) async {
+    title = availableNotebookTitle(_validatedNotebookTitle(title));
+    final file = _newNotebookPath(title);
+    await Directory(p.dirname(file)).create(recursive: true);
+    final ref = NotebookRef(id: id, file: file, title: title);
+    _open[id] = _track(openOnote(file, notebookId: id, title: title));
+    notebooks.add(ref);
+    await _saveNow();
+    _notebooksChanged.changed();
+    return ref;
   }
 
   // ── Blobs (content-addressed) ──────────────────────────────────────────

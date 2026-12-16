@@ -1,7 +1,7 @@
 # Entscheidungen
 - Windows hat Vorrang für Stift und Touch auf dem Galaxy Book 360.
 - Handy-Scans laufen über einen kurzlebigen QR-Link im lokalen Netz. Der Datei- und Kamera-Picker im Browser funktioniert auf Android und iPhone und ersetzt die Scanner-App.
-- Kein Benutzerkonto, kein Cloudserver, kein eingebautes KI-Modell.
+- Kein eingebautes KI-Modell. Konto und Server nur freiwillig über den selbst gehosteten Sync-Server; ohne ihn läuft Openote komplett offline (16.12.2026).
 - Bewusst entfernte Funktionen nicht wieder einbauen (Liste in PRODUCT.md).
 - Neue Funktionen und größere Umbauten nur auf konkreten Wunsch.
 - Website und öffentliche README auf Englisch.
@@ -38,3 +38,11 @@
 - MCP startet lokal mit Openote und lädt Notizbuchdaten auf Anfrage. Der Wechsel zu Schreibrechten erneuert bestehende Nur-Lese-Zugangsdaten. Die Verbindung liegt in den Einstellungen (16.12.2026).
 - MCP bearbeitet Seiten anhand einer Inhaltsrevision. Seitenänderungen und neue Blobs werden zusammen gespeichert. Paket-Undo ist an die unveränderte Folgerevision gebunden (16.12.2026).
 - Für MCP-Lernabläufe liefert die Neuanlage von Notizbuch und Startseite sofort IDs und Revision. PDF-Text wird lokal mit Positionen aus dem angeforderten Ausschnitt gelesen. Ein Bildausschnitt bleibt für Scans und optische Kontrolle verfügbar (16.12.2026).
+- Sync-Server in Rust (axum + SQLite), auf Daniels Wunsch statt Dart (16.12.2026).
+- Der Server führt nichts zusammen, er tauscht nur Seiten mit passendem Ausgangsstand (Vergleich-und-Tausch). Zusammengeführt wird in der App in Dart (`sync/sync_merge.dart`), dreiwegig mit dem Ausgangsstand vom Server. `mergeMirrors` aus dem Rust-Kern kennt keine Löschungen und wird deshalb nicht genutzt (16.12.2026).
+- Bearbeiten schlägt Löschen; ein auf einem Gerät gelöschtes Notizbuch landet auf den anderen im Papierkorb, nie endgültig gelöscht (16.12.2026).
+- Sync-Zustand und Anmeldetoken liegen im App-Datenordner, nicht im Notizordner, damit kein Datei-Sync-Programm sie sieht (16.12.2026).
+- Videos, Erinnerungen und App-Einstellungen werden vorerst nicht synchronisiert (16.12.2026).
+- Ändern zwei Geräte denselben Block, bleibt der neuere stehen und der ältere als Kopie daneben (Plan Punkt 4: nichts überschreiben) (16.12.2026).
+- Die App meldet sich nur über https an (http nur für localhost); die Login-Sperre gilt je Name und Absender, damit Fremde den Admin nicht aussperren können (16.12.2026).
+- Nutzerverwaltung für den Admin bleibt auch in den Einstellungen, zusätzlich zum Befehl im Container (Daniel, 16.12.2026).

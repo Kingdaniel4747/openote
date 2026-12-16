@@ -270,6 +270,26 @@ bindet den eigenen Rust-Kern per `dart:ffi`/C-ABI ein. Rust liefert unter andere
 Inhaltshashes und `.one`-/`.onepkg`-Import. CMake baut/bündelt ihn bei vorhandenem
 Cargo automatisch; sonst greift der Dart-Fallback. Hot Reload ersetzt keine DLL.
 
+## Sync-Server (optional)
+
+`rust/onote_server/` ist ein eigenständiger Rust-Dienst (axum, SQLite) mit
+Konten, Sitzungstoken, TOTP und täglichem Backup auf ein zweites Volume. Er
+speichert je Nutzer Elemente der Arten `notebook`, `node` (Zeile aus `nodes`)
+und `page` (JSON aus `page_mirror`) mit fortlaufender Revision. Schreiben ist
+Vergleich-und-Tausch auf den Hash, den das Gerät zuletzt vom Server kannte;
+ältere Fassungen bleiben 60 Tage als Ausgangsstand. Dateien liegen nach SHA-256
+unter `blobs/<nutzer>/`.
+
+In der App hält `sync/sync_service.dart` den Abgleich: erst Änderungen holen
+(bei eigener Änderung dreiwegig zusammenführen, `sync/sync_merge.dart`), dann
+eigene Änderungen senden, Dateien zuerst. Der Zustand (bekannte Hashes,
+`mirror_rev`, Token) liegt in `sync-state.db` im App-Datenordner. Ausgelöst wird
+über den SQLite-Update-Hook der Notizbücher (`Repository.onLocalWrite`) nach
+30 Sekunden Schreibpause, beim Start und beim Schließen. Ändern zwei Geräte
+denselben Block, bleibt der neuere stehen und der andere als Kopie daneben.
+Eingespielte Seiten laufen über `AppState.applySyncedPage`; eine gerade
+bearbeitete Seite wird übersprungen und im nächsten Lauf nachgeholt.
+
 ## Handy-Scanner
 
 Der Desktop liefert während des Kopplungsdialogs über `app/lib/api/scanner_receiver.dart`

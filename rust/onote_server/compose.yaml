@@ -1,0 +1,16 @@
+name: openote
+services:
+  openote-server:
+    image: ${OPENOTE_IMAGE:?Set OPENOTE_IMAGE in .env to the published image}
+    restart: unless-stopped
+    ports:
+      - "${OPENOTE_PORT:-8080}:8080"
+    env_file: .env
+    environment:
+      TZ: ${OPENOTE_TIMEZONE:-Europe/Berlin}
+    volumes:
+      # Fast disk (SSD): database and files the server works with.
+      - ${OPENOTE_DATA_DIR:-./data}:/data
+      # Second disk (e.g. external HDD): automatic backups land here.
+      - ${OPENOTE_BACKUP_DIR:-./backups}:/backups
+    stop_grace_period: 30s

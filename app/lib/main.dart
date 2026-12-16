@@ -1,12 +1,15 @@
 import 'dart:async' show TimeoutException, unawaited;
-import 'dart:io' show exit;
+import 'dart:io' show Directory, exit;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'l10n/app_strings.dart';
 
 import 'core/single_instance.dart';
+import 'core/test_workspace.dart';
 import 'core/process_exit.dart';
 import 'canvas/writing_touch_guard.dart';
 import 'core/startup_args.dart';
@@ -39,6 +42,8 @@ Future<void> main(List<String> args) async {
   Object? startupError;
   var handedOver = false;
   try {
+    // Debug builds may use the separate test folder; decide before the lock.
+    await TestWorkspace.load();
     final dir = await Repository.resolveWorkspaceDir();
     instance = await SingleInstance.claim(dir, openPath: requested);
     handedOver = instance == null;
@@ -115,6 +120,10 @@ class _OpenoteBootState extends State<OpenoteBoot> {
       final app = AppState(repo);
       await app.init(notebookPath: widget.notebookPath);
       unawaited(app.learning.start());
+      // Kept outside the notes folder so no file-sync client ever sees it.
+      app.startSync(Directory(
+          p.join((await getApplicationSupportDirectory()).path,
+              TestWorkspace.active ? 'sync-test' : 'sync')));
       // Every LATER double-click arrives here, as a request file the new
       // process left behind before exiting. See core/single_instance.dart.
       widget.instance?.listen(app.openNotebookFile);

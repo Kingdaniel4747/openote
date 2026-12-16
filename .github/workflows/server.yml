@@ -1,0 +1,42 @@
+name: Sync server
+
+# Tests and builds the Docker image on every change to the server. The image is
+# only published when started by hand ("Run workflow").
+on:
+  pull_request:
+    paths: ['rust/onote_server/**', '.github/workflows/server.yml']
+  push:
+    branches: [master]
+    paths: ['rust/onote_server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the image to ghcr.io"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: rust/onote_server
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: inputs.publish
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: rust/onote_server
+          push: ${{ inputs.publish == true }}
+          tags: ghcr.io/kingdaniel4747/openote-server:latest

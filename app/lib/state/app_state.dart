@@ -34,6 +34,7 @@ import '../export/clipboard_export.dart';
 import '../markdown/md_syntax.dart';
 import '../update/app_update.dart';
 import '../store/repository.dart';
+import '../sync/sync_service.dart';
 import '../math/math_editor.dart';
 import '../theme/tokens.dart';
 import 'page_protection.dart';
@@ -222,7 +223,7 @@ typedef _Move = ({_MoveEnd from, _MoveEnd to});
 /// App-wide state. Deliberately simple (ChangeNotifier) for the MVP; the
 /// domain layer beneath it is what carries forward.
 class AppState extends ChangeNotifier
-    implements StudyDocument, PlannerDocument {
+    implements StudyDocument, PlannerDocument, SyncHost {
   AppState(this._repo, {DocumentEngine? documentEngine})
       : engine = documentEngine ?? _selectEngine(_repo) {
     // Forwarded, not replaced. Every surface listens to `AppState`, so the
@@ -244,6 +245,68 @@ class AppState extends ChangeNotifier
           writeSettings: (settings) =>
               _repo.setSetting('learningMcp', settings));
   AppState? _learningEditor;
+
+  // ── Sync server (optional, lib/sync/) ─────────────────────────────────
+  SyncService? _sync;
+
+  /// Null until [startSync]; one service for the whole workspace.
+  SyncService? get sync => (_editorOwner ?? this)._sync;
+
+  void startSync(Directory stateDir) {
+    final owner = _editorOwner ?? this;
+    owner._sync ??= SyncService(_repo, owner, stateDir: stateDir)..start();
+  }
+
+  bool _syncBusy(AppState e) =>
+      e._dirty ||
+      e.editingBlockId != null ||
+      e.activeEditor != null ||
+      e.activeMath != null ||
+      e.touchCanvasGesture ||
+      e.draggingBlock ||
+      e._saveInFlight != null ||
+      e._movingHistory;
+
+  @override
+  bool applySyncedPage(String notebookId, String pageId, String json) {
+    final live = _workspaceEditors
+        .where((e) => e.notebookId == notebookId && e.pageId == pageId)
+        .toList();
+    if (live.any(_syncBusy)) return false;
+    _repo.applySyncedPage(notebookId, pageId, json);
+    for (final editor in _workspaceEditors) {
+      if (editor.engine case final RustEngine engine) {
+        engine.invalidateSavedPage(pageId);
+      }
+    }
+    for (final editor in live) {
+      final data = _repo.readPage(notebookId, pageId);
+      editor.pushUndo();
+      editor.renderSizes.clear();
+      editor.blocks = data.blocks;
+      editor.pageProps = data.props;
+      final ids = data.blocks.map((b) => b.id).toSet();
+      editor.selectedIds.removeWhere((id) => !ids.contains(id));
+      if (!ids.contains(editor.selectedBlockId)) {
+        editor.selectedBlockId = editor.selectedIds.firstOrNull;
+      }
+      editor._allTagsCache = null;
+      editor.docRevision++;
+      editor.notifyListeners();
+    }
+    return true;
+  }
+
+  @override
+  void syncedTreeChanged(String notebookId) {
+    for (final editor in _workspaceEditors) {
+      if (editor.notebookId != notebookId) continue;
+      editor.nodes = _repo.loadNodes(notebookId);
+      editor.nodesRevision++;
+      editor.notifyListeners();
+    }
+  }
+
   AppState get learningEditor =>
       (_editorOwner ?? this)._learningEditor ?? (_editorOwner ?? this);
   void focusLearningEditor(AppState editor) {
@@ -6950,6 +7013,7 @@ class AppState extends ChangeNotifier
       _persistSession();
     }
     await _repo.flushWorkspace(); // settle the debounced registry write
+    await _sync?.flush();
   }
 
   /// Drop a pending debounced save without writing it.
@@ -6976,6 +7040,7 @@ class AppState extends ChangeNotifier
     interfaceScale.dispose();
     _repo.notebooksChanged.removeListener(_onNotebooksChanged);
     _learning?.dispose();
+    _sync?.dispose();
     if (_editorOwner?._learningEditor == this) {
       _editorOwner!.focusLearningEditor(_editorOwner!);
     }
