@@ -272,9 +272,7 @@ DateTime Function() sidebarNow = DateTime.now;
 /// The OneNote shape, adopted because the previous stacked layout made
 /// sections and pages fight over one column's height: with a real notebook
 /// both zones scrolled, and you could never see the section list and a page
-/// list at once. Beyond the shape itself, three things OneNote doesn't do:
-/// a Home pane with recent pages, a remembered per-section page so
-/// browsing never loses your place, and the rail.
+/// list at once. Each section remembers its last open page.
 class Sidebar extends StatefulWidget {
   const Sidebar({super.key, required this.app});
   final AppState app;
@@ -550,7 +548,7 @@ class _SidebarState extends State<Sidebar> {
     if (app.sectionTabsAbovePage) {
       return Container(
         color: context.surfaces.chrome,
-        child: app.navHome ? _HomePane(app: app) : _pagesZone(context, active),
+        child: _pagesZone(context, active),
       );
     }
     return Row(
@@ -585,8 +583,7 @@ class _SidebarState extends State<Sidebar> {
         Expanded(
           child: Container(
             color: context.surfaces.chrome,
-            child:
-                app.navHome ? _HomePane(app: app) : _pagesZone(context, active),
+            child: _pagesZone(context, active),
           ),
         ),
       ],
@@ -999,143 +996,41 @@ Future<void> _blankMenu(BuildContext context, AppState app, Offset position,
   }
 }
 
-/// Recent and the Recycle bin: fixed places at the foot of the navigator.
+/// The recycle bin stays at the foot of the navigator.
 class _NavFoot extends StatelessWidget {
   const _NavFoot({required this.app});
   final AppState app;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget place(
-            IconData icon, String label, bool selected, VoidCallback tap) =>
-        Expanded(
-          child: Tooltip(
-            message: tr(context, label),
-            child: InkWell(
-              onTap: tap,
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                height: 32,
-                decoration: selected
-                    ? BoxDecoration(
-                        color: scheme.primary
-                            .withValues(alpha: OnoteAlpha.selected),
-                        borderRadius: BorderRadius.circular(6))
-                    : null,
-                child: LayoutBuilder(
-                  builder: (context, c) => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon,
-                          size: 16,
-                          color: selected
-                              ? scheme.primary
-                              : context.surfaces.textSecondary),
-                      if (c.maxWidth >= 90) ...[
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: AppText(label,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                    ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(OnoteSpace.x2),
+        child: Tooltip(
+          message: tr(context, 'Recycle bin'),
+          child: InkWell(
+            onTap: () => showRecycleBin(context, app),
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 32,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.delete_outline,
+                      size: OnoteIcon.sm, color: context.surfaces.textSecondary),
+                  const SizedBox(width: OnoteSpace.x3),
+                  const Flexible(
+                    child: AppText('Recycle bin',
+                        overflow: TextOverflow.ellipsis, style: OnoteType.small),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-        );
-    return Padding(
-      padding: const EdgeInsets.all(4),
-      child: Row(children: [
-        place(Icons.history, 'Recent', app.navHome, () {
-          final section = app.activeSection;
-          if (app.navHome && section != null) {
-            app.activateSection(section.id);
-          } else {
-            app.openHome();
-          }
-        }),
-        place(Icons.delete_outline, 'Recycle bin', false,
-            () => showRecycleBin(context, app)),
-      ]),
-    );
-  }
-}
-
-/// The Home pane: recently visited pages. A springboard, not a place — any
-/// page tap returns the pane to that page's section.
-class _HomePane extends StatelessWidget {
-  const _HomePane({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final recents = app.recentPages(max: 8);
-
-    Widget label(String s) => Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: Text(s,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .6,
-                  color: context.surfaces.textSecondary)),
-        );
-
-    Widget row(TreeNode page, IconData icon, {Color? iconColor}) => InkWell(
-          onTap: () => app.selectPage(page.id),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(children: [
-              Icon(icon,
-                  size: 16, color: iconColor ?? context.surfaces.textSecondary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(page.title.isEmpty ? 'Untitled' : page.title,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13)),
-                    Text(app.node(page.parentId)?.title ?? '',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: context.surfaces.textSecondary)),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-        );
-
-    if (recents.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(14),
-        child: Text(
-          'Nothing here yet.\n\nPages you visit show up under Recent.',
-          style: TextStyle(fontSize: 12, height: 1.45),
         ),
       );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 12),
-      children: [
-        if (recents.isNotEmpty) ...[
-          label('RECENT'),
-          for (final p in recents) row(p, Icons.history),
-        ],
-      ],
-    );
-  }
 }
 
 /// The collapsed navigator: a 44px rail that keeps every destination one
-/// click away — expand, notebooks, Home, and a chip per section.
+/// click away — expand, notebooks, and a chip per section.
 class _NavRail extends StatelessWidget {
   const _NavRail({required this.app, required this.dark});
   final AppState app;

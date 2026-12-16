@@ -1,5 +1,4 @@
-// Recents, page hierarchy and the page outline
-// (TEXT-10) — the state logic behind the navigator and the outline panel.
+// Page hierarchy and manual ordering in the navigator.
 //
 // The property that matters most here is that sorting keeps subpages attached
 // to their parent: pages carry a level, the navigator renders hierarchy from
@@ -104,30 +103,5 @@ void main() {
     final positions = pages.map((p) => p.position).toList();
     expect(positions.toSet().length, positions.length);
     expect(positions, [...positions]..sort());
-  });
-
-  group('recents (ORG-10)', () {
-    test('recents record most-recent-first and de-duplicate', () async {
-      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
-      final (repo, tmp, app, section) = await fixture('onote_recent_');
-      addTearDown(() {
-        repo.dispose();
-        try {
-          tmp.deleteSync(recursive: true);
-        } catch (_) {}
-      });
-
-      final a = addPage(app, section, 'A', 'a100');
-      final b = addPage(app, section, 'B', 'a200');
-      await app.selectPage(a.id);
-      await app.selectPage(b.id);
-      await app.selectPage(a.id); // revisit
-
-      final recent = app.recentPages().map((n) => n.id).toList();
-      expect(recent.first, a.id, reason: 'most recent first');
-      expect(recent.where((id) => id == a.id).length, 1,
-          reason: 'a revisit moves the entry, it does not duplicate it');
-      expect(recent, contains(b.id));
-    });
   });
 }

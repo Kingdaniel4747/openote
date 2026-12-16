@@ -285,24 +285,6 @@ void main() {
         reason: 'a dangling memory must fall back, not crash or no-op');
   });
 
-  test('Home is a springboard: selecting any page leaves it', () async {
-    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
-    final (repo, tmp, app) = await fixture('onote_nav_home_');
-    addTearDown(() => cleanup(repo, tmp));
-
-    await app.selectPage(byTitle(app, 'A0').id);
-    app.openHome();
-    expect(app.navHome, isTrue);
-    // activeSectionId stays a REAL section while Home is up — Home is a
-    // boolean beside it, so study scoping and exam plans never see a
-    // sentinel id.
-    expect(app.node(app.activeSectionId!)?.kind, NodeKind.section);
-
-    await app.selectPage(byTitle(app, 'B2').id);
-    expect(app.navHome, isFalse,
-        reason: 'going somewhere returns the pane to that somewhere');
-  });
-
   test('layout state persists and clamps', () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final (repo, tmp, app) = await fixture('onote_nav_layout_');

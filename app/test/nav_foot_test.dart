@@ -14,7 +14,7 @@ import 'support/sqlite.dart';
 void main() {
   setUpAll(() => expect(initSqliteForTests(), isTrue));
 
-  testWidgets('Recent and the Recycle bin sit at the foot of the navigator',
+  testWidgets('The Recycle bin sits at the foot of the navigator',
       (tester) async {
     late Directory directory;
     late AppState app;
@@ -54,17 +54,10 @@ void main() {
 
     final recent = find.byTooltip('Recent');
     final bin = find.byTooltip('Recycle bin');
-    expect(recent, findsOneWidget);
+    expect(recent, findsNothing);
     expect(bin, findsOneWidget);
-    expect(tester.getTopLeft(recent).dy, greaterThan(600),
-        reason: 'the places sit at the bottom of the window');
-
-    await tester.tap(recent);
-    await tester.pumpAndSettle();
-    expect(app.navHome, isTrue);
-    await tester.tap(recent);
-    await tester.pumpAndSettle();
-    expect(app.navHome, isFalse, reason: 'a second tap goes back');
+    expect(tester.getTopLeft(bin).dy, greaterThan(600),
+        reason: 'the bin sits at the bottom of the window');
 
     await tester.tap(bin);
     await tester.pumpAndSettle();

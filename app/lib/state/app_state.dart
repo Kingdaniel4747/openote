@@ -1133,15 +1133,8 @@ class AppState extends ChangeNotifier
   /// the left navigator keeps only the pages for the active section.
   bool sectionTabsAbovePage = false;
 
-  /// The Home surface (recent pages) shown in the pages pane.
-  /// Transient by design: selecting any page returns the pane to that page's
-  /// section, so Home behaves like a springboard rather than a place you can
-  /// get stuck in. Deliberately a BOOLEAN beside a real [activeSectionId], not
-  /// a sentinel section id, so section navigation stays explicit.
-  bool navHome = false;
-
   /// Bumped when navigator-only state changes that nothing else observes —
-  /// collapse toggles, Home. The navigator memo in AppShell keys
+  /// collapse toggles. The navigator memo in AppShell keys
   /// on it; leaving one of these out is how a stale (not broken, just frozen)
   /// navigator ships.
   int navRevision = 0;
@@ -1188,12 +1181,6 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  void openHome() {
-    navHome = true;
-    navRevision++;
-    notifyListeners();
-  }
-
   /// Which page each section was last on, so browsing sections never loses
   /// your place. Keys are '<notebookId>:<sectionId>' because settings are
   /// workspace-scoped, with notebook-qualified page IDs.
@@ -1227,7 +1214,6 @@ class AppState extends ChangeNotifier
   /// flush — fire-and-forget here let two quick section clicks interleave
   /// their page loads and land on the loser's page.
   Future<void> activateSection(String id) async {
-    navHome = false;
     activeSectionId = id;
     final cur = node(pageId);
     if (cur == null || cur.parentId != id) {
@@ -1812,40 +1798,6 @@ class AppState extends ChangeNotifier
 
   bool get showPlannerPanel => openPanel == SidePanelKind.planner;
   void togglePlannerPanel() => togglePanel(SidePanelKind.planner);
-
-  // ── Recently visited pages ────────────────────────────────────
-  //
-  // Keys are '<notebookId>:<pageId>'. Settings are WORKSPACE-scoped, so a bare
-  // page id would collide across notebooks and dangle after one is deleted.
-
-  final List<String> _recents = [];
-
-  static const _recentsCap = 20;
-
-  String _pageKey(String pageId, [String? nb]) => '${nb ?? notebookId}:$pageId';
-
-  /// Recently visited pages in this notebook, most recent first.
-  List<TreeNode> recentPages({int max = 8}) {
-    final out = <TreeNode>[];
-    for (final k in _recents) {
-      final parts = k.split(':');
-      if (parts.length != 2 || parts[0] != notebookId) continue;
-      final n = node(parts[1]);
-      if (n != null) out.add(n);
-      if (out.length >= max) break;
-    }
-    return out;
-  }
-
-  void _recordRecent(String pageId) {
-    final k = _pageKey(pageId);
-    _recents.remove(k);
-    _recents.insert(0, k);
-    if (_recents.length > _recentsCap) {
-      _recents.removeRange(_recentsCap, _recents.length);
-    }
-    _repo.setSetting('recentPages', _recents);
-  }
 
   /// English uses the bundled word list; German uses local Windows services.
   bool spellCheckEnabled = true;
@@ -3865,8 +3817,6 @@ class AppState extends ChangeNotifier
     // after the reminders have been read.
     planner.startScheduler();
 
-    final rec = _repo.getSetting('recentPages');
-    if (rec is List) _recents.addAll(rec.cast<String>());
     final td = _repo.getSetting('touchDrawing') as String?;
     if (td != null) {
       touchDrawing = TouchDrawing.values.asNameMap()[td] ?? touchDrawing;
@@ -4431,15 +4381,13 @@ class AppState extends ChangeNotifier
       if (repairTitleBandOverlap() > 0) markDirty();
       // Keep the navigator's focused section in sync with the open page, and
       // remember it as the section's place so activateSection can come back
-      // here. Selecting a page also leaves Home — the pane shows the
+      // here. The pane shows the
       // destination's siblings, which is what "I went somewhere" looks like.
-      navHome = false;
       final parent = nodes.where((n) => n.id == id).firstOrNull?.parentId;
       if (parent != null) {
         activeSectionId = parent;
         _rememberSectionPage(parent, id);
       }
-      _recordRecent(id);
     }
     docRevision++;
     _learningNotebook = notebookId;

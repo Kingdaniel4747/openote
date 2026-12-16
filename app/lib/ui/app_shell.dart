@@ -1318,7 +1318,6 @@ class _AppShellState extends State<AppShell> {
       app.navSectionsW,
       app.navPagesW,
       app.sectionTabsAbovePage,
-      app.navHome,
       // Collapse toggles, Home — bumped explicitly. A counter and
       // not the sets' lengths, because one collapse plus one expand between
       // frames leaves the length identical while the CONTENTS changed.

@@ -292,7 +292,6 @@ class L {
   String get mathWritingLatex => _t('Writing LaTeX. Anything the buttons can’t do goes here.');
   String get mathXBothSides => _t('x is on both sides, so it can’t be graphed.');
   String get menuDelete => _t('Delete');
-  String get navRecent => _t('Recent');
   String mathSemanticLabel(Object latex) => _f('Equation: {latex}', {'latex': latex});
 }
 
