@@ -169,13 +169,13 @@ void main() {
         if (chunked) {
           socket.write('Transfer-Encoding: chunked\r\n\r\n');
           final chunk = Uint8List(1024 * 1024);
-          for (var i = 0; i < 31; i++) {
+          for (var i = 0; i < ScannerReceiver.maxScanBytes ~/ chunk.length; i++) {
             socket.write('100000\r\n');
             socket.add(chunk);
             socket.write('\r\n');
             await socket.flush();
           }
-          socket.write('0\r\n\r\n');
+          socket.write('1\r\nx\r\n0\r\n\r\n');
           await socket.flush();
         } else {
           socket.write('Content-Length: ${ScannerReceiver.maxScanBytes + 1}\r\n\r\n');

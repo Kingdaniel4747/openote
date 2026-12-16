@@ -22,7 +22,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 13 | Webseite: Foto aufnehmen, mehrere Bilder/PDFs wählen | ✔ ca71ec4 | | |
 | 14 | Webseite: Zuschneiden auf dem Handy (vier Ecken, entzerrt) | ✔ 76b8549 | | |
 | 15 | Gesendete Scans landen in Openote wie bisher | ✔ 233e870 | | |
-| 16 | Android-Scanner-App komplett entfernt, Release baut ohne APK | | | |
+| 16 | Android-Scanner-App komplett entfernt, Release baut ohne APK | ✔ 5fdabc2 | | |
 
 ## Was genau (für den bauenden Chat)
 
