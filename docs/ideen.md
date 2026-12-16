@@ -64,6 +64,16 @@ Daniels Idee vom 16.12.2026, nur notiert. Erst brainstormen.
 - **Handy als Web-App (PWA)** statt eigener App: Sie kommt vom Server und lässt sich auf Android und iPhone zum Startbildschirm hinzufügen. Offline zeigt sie das zuletzt Geladene und lernt weiter, online gleicht sie ab. Auf dem iPhone noch zu prüfen: wie lange iOS gespeicherte Daten behält und ob die Kamera in der Web-App geht.
 - Ohne Server gibt es keinen Handy-Teil, egal ob mit Web-App oder eigener App. Der Android-Scanner mit seiner WLAN-Kopplung bleibt davon unberührt.
 
+**Handy-Test vom 16.12.2026** (Android 10, Chrome 159; Testseite vom Laptop über http im WLAN):
+| Funktion | http im WLAN (Laptop) | https (eigener Server) |
+|---|---|---|
+| Foto mit der Kamera-App aufnehmen und hochladen | ✔ getestet (3,4 MB in 0,2 s) | ✔ erwartet |
+| Bilder/PDFs aus der Galerie hochladen | ✔ getestet | ✔ erwartet |
+| Live-Kamera in der Seite | ✘ getestet, gesperrt | ✔ erwartet |
+| Offline-Speicher / echtes Installieren | ✘ getestet, gesperrt | ✔ erwartet |
+| Automatische Kantenerkennung wie ML Kit | ✘ gibt es im Browser nicht | ✘, Ersatz nötig |
+Folge: Im WLAN kann eine Webseite den Scanner beim Fotografieren und Hochladen ersetzen, aber nichts offline anbieten. Offline-Lernen geht nur über den eigenen Server mit https. iPhone ist ungetestet.
+
 **Widerspricht einer alten Entscheidung:** „Kein Benutzerkonto, kein Cloudserver“ (docs/entscheidungen.md). Das muss neu entschieden werden. Vorschlag: Der Server ist freiwillig und selbst gehostet, Openote läuft ohne ihn voll offline weiter.
 
 **Vorhanden:** Rust-Merge für Seiten (`mergeMirrors`, `pageHash` in core/onote_ffi.dart), Android-Scanner mit Kopplung, Vokora (React + Docker, Repo Dokumente\GitHub\Vokora).
