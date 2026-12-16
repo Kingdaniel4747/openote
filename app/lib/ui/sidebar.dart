@@ -736,7 +736,6 @@ class _SidebarState extends State<Sidebar> {
       onNestPreview: (_, target) => setState(() => _sectionNestTarget = target),
       onNest: app.groupSections,
       trailing: const SizedBox.shrink(),
-      ),
       onReorder: (moving, target, after) {
         final targetNode = app.node(target);
         final groupId = target == looseBoundary
