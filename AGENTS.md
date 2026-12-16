@@ -25,6 +25,6 @@ Im Flutter-Paket `app/` ausführen.
 - Funktionale Regressionstests behalten; Fehler nicht durch Löschen oder Abschwächen von Tests verstecken.
 - Für reine Dokumentationsänderungen keine vollständige Testsuite starten.
 - Manuelle Geräte- und Bedienprüfungen übernimmt Daniel.
-- Kein Push und kein Release ohne ausdrücklichen Auftrag. Nur „Main release“ veröffentlicht.
+- Fertige Aufgabe: eigenen Branch pushen und PR öffnen. Merge in `master` nur auf Daniels Ja, Release nur auf ausdrücklichen Auftrag. Nur „Main release“ veröffentlicht.
 - Vor einem Release den markierten Abschnitt „Nächstes Release“ in TASKS.md aktualisieren (Markierungen erhalten).
 - Keine Schlüssel, persönlichen Notizen oder lokalen Testdaten einchecken.
