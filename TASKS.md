@@ -10,29 +10,23 @@ Vor dem nächsten manuellen Hauptrelease die folgenden Punkte durch die dann akt
 sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 <!-- release-notes:start -->
-- Neue Oberfläche: kompakte Werkzeugleisten, die bei wenig Platz in „Mehr“
-  zusammenklappen. Der Start-Tab hat Felder für Format, Schrift und Größe,
-  Farb-Split-Knöpfe und ein Tag-Menü. Neues Design „Midnight“, Farbwähler mit
-  Farbrad und Hex-Eingabe, Oberflächengröße von 75 bis 200 %.
-- Kästen: Beim Darüberfahren zeigen Text, Code, Bilder, Tabellen und Dateien
-  einen Rahmen mit Verschiebeleiste (Drehen, Duplizieren, Löschen) und
-  Größengriffen. Mehrere Dinge lassen sich gruppieren (Strg+G).
-- Mathe: Formelleiste erscheint sofort beim Erstellen oder Anklicken einer
-  Formel, auch im Schreibmodus. Werte in Formeln mit mehreren Variablen
-  einsetzen, „Graph“ und „Auswerten“ direkt in der Leiste, Umklammern per
-  Markieren und `(`, Formeln für Screenreader.
-- Navigator: Strg+Z/Strg+Y für gelöschte oder neu angelegte Seiten, Abschnitte
-  und Gruppen; Duplizieren; Verschieben in andere Notizbücher; „Zuletzt“ und
-  Papierkorb unten in der Leiste; eingeklappte Einträge bleiben nach Neustart.
-- Text und Tabellen: Strg+B/I/U für das Nächste, was man tippt; Links mit
-  Strg+K; Tabellenzellen direkt bearbeiten, Spalten ziehen; Kopieren nach Word
-  und Google Docs mit Formatierung; die Seite rollt beim Tippen mit.
-- Stift und PDF: Lasso wählt auch Kästen, Leertaste + Ziehen verschiebt die
-  Seite, Textmarker in jeder Farbe, ganze PDF sperren, Stift- und Touch-Test in
-  den Einstellungen.
-- Splitscreen: Die linke Leiste bleibt beim Wechsel der Hälfte gleich, nichts
-  springt mehr.
-- Sicherheit: Die SQL-Box kann keine Dateien mehr anlegen.
+- Handy-Scan ohne App: Einfügen ▸ Handy zeigt einen QR-Code. Man scannt ihn
+  mit der normalen Kamera, Android und iPhone öffnen eine Webseite. Dort
+  fotografiert man oder wählt Bilder und PDFs, schneidet mit vier Ecken zu und
+  sendet alles an die Seite. Die Android-Scanner-App entfällt.
+- KI-Anbindung (MCP): startet mit Openote. Verbundene Clients können Seiten in
+  allen Notizbüchern lesen und bearbeiten, PDFs und Handschrift aus
+  MyHandwrite einfügen und mit einem Strg+Z zurücknehmen. Geschützte Seiten
+  bleiben gesperrt. Ein Notizbuch samt erster Seite entsteht in einem Schritt,
+  PDF-Text wird gezielt aus einem Ausschnitt gelesen.
+- Kästen: Der Eckgriff sitzt außen und skaliert und dreht. Die Seitengriffe
+  sitzen mittig und sind deckend. Ausrichtungshilfen erscheinen beim
+  Verschieben. Strg+C/Strg+V kopiert Kästen auch zwischen Seiten.
+- Navigator: „+ Neue Seite“ direkt unter der letzten Seite. Eingeklappt sind
+  die Kacheln so groß wie eine Seitenzeile. Unten steht nur noch der Papierkorb.
+- Schreibmodus: Die Leiste zeigt alles mit Beschriftung, auch links angedockt.
+- Kalender: Der Zähler zeigt nur, was heute fällig oder überfällig ist.
+- Entfernt: Wortzahl, Seitenübersicht (Gliederung, Tags, Links) und „Zuletzt“.
 <!-- release-notes:end -->
 
 ## macOS-Erstprüfung
