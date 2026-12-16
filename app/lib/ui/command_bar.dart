@@ -96,7 +96,7 @@ class _PlannerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app.planner,
+    listenable: Listenable.merge([app, app.planner, app.study]),
     builder: _buildButton,
   );
 
