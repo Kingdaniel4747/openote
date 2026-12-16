@@ -38,6 +38,39 @@
     header svg { width: 3.75rem; color: var(--accent) }
     h1 { margin: .75rem 0 .25rem; font-size: 1.65rem; line-height: 1.25 }
     p { margin: .5rem 0 0; color: var(--muted) }
+    button {
+      font: inherit;
+      font-weight: 650;
+      color: var(--accent);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      padding: .6rem .9rem;
+      min-height: 2.75rem;
+      cursor: pointer;
+    }
+    button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent) }
+    button:disabled { opacity: .6; cursor: default }
+    .actions { display: grid; gap: .5rem }
+    ol { list-style: none; padding: 0; margin: 1.25rem 0 }
+    ol:empty { display: none }
+    li {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      padding: .65rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .name { flex: 1; min-width: 0; overflow-wrap: anywhere }
+    .preview {
+      display: block;
+      width: 2.75rem;
+      height: 2.75rem;
+      object-fit: cover;
+      border-radius: .35rem;
+      border: 1px solid var(--line);
+    }
+    .status { min-height: 1.5em }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
   </style>
 </head>
@@ -50,8 +83,105 @@
         <path d="M16 12h11l6 6v18H16zm11 0v7h6M20 24h9m-9 5h9"/>
       </svg>
       <h1>Openote Scanner</h1>
-      <p>Scans are added to the open Openote page.</p>
+      <p id="description">Scans are added to the open Openote page.</p>
     </header>
+    <div class="actions">
+      <button class="primary" type="button" id="take-photo">Take photo</button>
+      <button type="button" id="pick-files">Choose images or PDFs</button>
+    </div>
+    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="files" type="file" accept="image/*,application/pdf,.pdf" multiple hidden>
+    <ol id="pages"></ol>
+    <p id="status" class="status" role="status"></p>
   </main>
+  <script>
+    'use strict';
+
+    const german = navigator.language.toLowerCase().startsWith('de');
+    const t = (english, deutsch) => german ? deutsch : english;
+    const byId = id => document.getElementById(id);
+    const pages = byId('pages');
+    const status = byId('status');
+    const queue = [];
+    let busy = false;
+
+    document.documentElement.lang = t('en', 'de');
+    byId('description').textContent = t(
+      'Scans are added to the open Openote page.',
+      'Die Scans werden auf der geöffneten Openote-Seite eingefügt.'
+    );
+    byId('take-photo').textContent = t('Take photo', 'Foto aufnehmen');
+    byId('pick-files').textContent = t('Choose images or PDFs', 'Bilder oder PDFs wählen');
+    pages.setAttribute('aria-label', t('Selected scans', 'Ausgewählte Scans'));
+
+    function fileType(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'pdf' || file.type === 'application/pdf') return 'application/pdf';
+      if (file.type.startsWith('image/')) return file.type;
+      return {
+        jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+        heic: 'image/heic', heif: 'image/heif', webp: 'image/webp',
+        gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif'
+      }[ext];
+    }
+
+    function action(label, run) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', run);
+      return button;
+    }
+
+    function renderQueue() {
+      pages.replaceChildren();
+      for (const entry of queue) {
+        const row = document.createElement('li');
+        if (entry.url) {
+          const preview = document.createElement('img');
+          preview.className = 'preview';
+          preview.alt = '';
+          preview.src = entry.url;
+          preview.addEventListener('error', () => preview.remove());
+          row.append(preview);
+        }
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = entry.file.name;
+        const remove = action(t('Remove', 'Entfernen'), () => {
+          if (entry.url) URL.revokeObjectURL(entry.url);
+          queue.splice(queue.indexOf(entry), 1);
+          renderQueue();
+          byId('pick-files').focus();
+        });
+        remove.setAttribute('aria-label', t('Remove ', 'Entfernen: ') + entry.file.name);
+        remove.disabled = busy;
+        row.append(name, remove);
+        pages.append(row);
+      }
+    }
+
+    for (const [button, input] of [['take-photo', 'camera'], ['pick-files', 'files']]) {
+      byId(button).addEventListener('click', () => byId(input).click());
+      byId(input).addEventListener('change', event => {
+        let rejected = false;
+        for (const file of event.target.files) {
+          const mime = fileType(file);
+          if (!mime || !file.size) {
+            rejected = true;
+            continue;
+          }
+          queue.push({
+            file, mime, url: mime.startsWith('image/') ? URL.createObjectURL(file) : null,
+          });
+        }
+        event.target.value = '';
+        renderQueue();
+        status.textContent = rejected
+          ? t('Choose a non-empty image or PDF.', 'Wähle ein Bild oder PDF mit Inhalt.')
+          : '';
+      });
+    }
+  </script>
 </body>
 </html>
