@@ -735,20 +735,7 @@ class _SidebarState extends State<Sidebar> {
           app.node(target)?.parentId == null,
       onNestPreview: (_, target) => setState(() => _sectionNestTarget = target),
       onNest: app.groupSections,
-      verticalTrailingHeight: OnoteSize.ribbonCompact,
-      trailing: Align(
-        alignment: widget.compact ? Alignment.center : Alignment.centerLeft,
-        child: widget.compact
-            ? IconButton(
-                tooltip: tr(context, 'New page'),
-                icon: const Icon(Icons.add, size: OnoteIcon.md),
-                onPressed: () => app.addPage(sectionId: widget.section.id),
-              )
-            : TextButton.icon(
-                onPressed: () => app.addPage(sectionId: widget.section.id),
-                icon: const Icon(Icons.add, size: OnoteIcon.sm),
-                label: const AppText('New page'),
-              ),
+      trailing: const SizedBox.shrink(),
       ),
       onReorder: (moving, target, after) {
         final targetNode = app.node(target);
