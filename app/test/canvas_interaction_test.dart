@@ -182,7 +182,7 @@ void main() {
       expect(link.x, closeTo(at.dx, 60));
     });
 
-    testWidgets('top-right rotation handle rotates media and supports undo',
+    testWidgets('bottom-right rotation handle rotates media and supports undo',
         (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       final image = app.addBlock(
@@ -204,7 +204,7 @@ void main() {
       app.cancelPendingSave();
     });
 
-    testWidgets('top-right rotation starts gently from a straight object',
+    testWidgets('bottom-right rotation starts gently from a straight object',
         (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       final image = app.addBlock(Block(
@@ -217,7 +217,7 @@ void main() {
               .byWidgetPredicate((w) => w is SizedBox && w.key is GlobalKey));
       final center = t.getCenter(frame);
       final handle = t.widget<GestureDetector>(find
-          .descendant(
+          .ancestor(
               of: find.byTooltip('Rotate'),
               matching: find.byType(GestureDetector))
           .first);

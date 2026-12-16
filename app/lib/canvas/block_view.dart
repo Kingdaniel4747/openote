@@ -78,7 +78,30 @@ double? autoWidthEdgeCap({
 const double _kChromePad = 8;
 const double _kCornerHandle = 14;
 const double _kEdgeHitHalfWidth = 7;
-const double _kCornerPad = _kCornerHandle;
+const double _kRotateRingWidth = 14;
+const double _kCornerPad = _kCornerHandle + _kRotateRingWidth;
+const double _kRotateRadius = _kCornerHandle / 2 + _kRotateRingWidth;
+
+class _RotateRingClip extends CustomClipper<Path> {
+  const _RotateRingClip();
+
+  @override
+  Path getClip(Size size) {
+    final center = size.center(Offset.zero);
+    final corner = center - const Offset(_kCornerHandle / 2, _kCornerHandle / 2);
+    return Path.combine(
+      PathOperation.difference,
+      Path()..addOval(Offset.zero & size),
+      Path()
+        ..addRect(Rect.fromCenter(
+            center: center, width: _kCornerHandle, height: _kCornerHandle))
+        ..addRect(Offset.zero & Size(corner.dx, corner.dy)),
+    );
+  }
+
+  @override
+  bool shouldReclip(_RotateRingClip oldClipper) => false;
+}
 
 /// Height of the move bar — the strip above the content that is the ONLY place
 /// a drag moves the container. OneNote's model, and the reason for it is that
@@ -131,6 +154,7 @@ class _BlockViewState extends State<BlockView> {
   bool get _hover => _hoverBody;
   bool _dragUndoPushed = false;
   bool _resizeUndoPushed = false;
+  Offset? _rotationHover;
   double? _rotationPointerAngle;
   double _rotationRawDegrees = 0;
   double? _rotationSnapDegrees;
@@ -1195,35 +1219,6 @@ class _BlockViewState extends State<BlockView> {
                         fill: barFill,
                         primaryColor: primaryColor),
                   ),
-                // In the bar, left of Duplicate and Delete (2 × 18 px), not on
-                // the corner where the rounding hid it. A sibling of the bar,
-                // not inside it, so the bar's move drag cannot swallow it.
-                if (showChrome && primary && b.type == BlockType.image)
-                  Positioned(
-                    right: _kCornerPad + 3 + 36,
-                    top: 0,
-                    height: _kBarH,
-                    child: Tooltip(
-                      message: tr(context, 'Rotate'),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          supportedDevices: devices,
-                          onPanDown: _grabHandle,
-                          onPanStart: _rotateStart,
-                          onPanUpdate: _rotateUpdate,
-                          onPanEnd: (_) => _rotateEnd(),
-                          onPanCancel: _rotateEnd,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Icon(Icons.rotate_right,
-                                size: 12, color: primaryColor),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 // Resize handles. Now that the chrome sits INSIDE the render
                 // box, each handle's full visual extent is grabbable instead of
                 // the 4px sliver that was all the old negative offsets left
@@ -1303,6 +1298,48 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   ],
+                  // Keep the annulus and resize handle as siblings so a pan
+                  // starting in the ring belongs to rotation alone.
+                  if (primary && b.type == BlockType.image)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      width: 2 * _kRotateRadius,
+                      height: 2 * _kRotateRadius,
+                      child: ClipPath(
+                        clipper: const _RotateRingClip(),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.none,
+                          onEnter: (e) =>
+                              setState(() => _rotationHover = e.localPosition),
+                          onHover: (e) =>
+                              setState(() => _rotationHover = e.localPosition),
+                          onExit: (_) {
+                            if (mounted) setState(() => _rotationHover = null);
+                          },
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            supportedDevices: devices,
+                            onPanDown: _grabHandle,
+                            onPanStart: _rotateStart,
+                            onPanUpdate: _rotateUpdate,
+                            onPanEnd: (_) => _rotateEnd(),
+                            onPanCancel: _rotateEnd,
+                            child: Stack(children: [
+                              Positioned(
+                                right: 6,
+                                bottom: 6,
+                                child: Tooltip(
+                                  message: tr(context, 'Rotate'),
+                                  child: Icon(Icons.rotate_right,
+                                      size: OnoteIcon.sm, color: primaryColor),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     right: _kCornerPad - _kCornerHandle,
                     bottom: _kCornerPad - _kCornerHandle,
@@ -1329,6 +1366,21 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   ),
+                  if (primary && b.type == BlockType.image && _rotationHover != null)
+                    Positioned(
+                      right: 2 * _kRotateRadius - _rotationHover!.dx - OnoteIcon.md,
+                      bottom: 2 * _kRotateRadius - _rotationHover!.dy - OnoteIcon.md,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: boxFill,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.rotate_right,
+                              size: OnoteIcon.md, color: primaryColor),
+                        ),
+                      ),
+                    ),
                 ],
               ],
             ),
