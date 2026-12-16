@@ -41,9 +41,16 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - Einzelne Blöcke und PDF-Text mit Positionen lassen sich gezielt lesen, Bildausschnitte bleiben für Scans.
 - Mitgelieferte Anleitung über `get_openote_guide`.
 
+Messung am 16.12.2026: dasselbe Arbeitsblatt-PDF, Median aus 8 Läufen, Wegwerf-Notizbuch:
+| | Alt (ganzes Seitenbild) | Alt (Bildausschnitt) | Neu |
+|---|---|---|---|
+| MCP-Aufrufe | 8 + Notizbuch per Hand | 8 + Notizbuch per Hand | 6 |
+| Dauer in Openote | 404 ms | 345 ms | 254 ms |
+| Daten ans Modell (geschätzt) | ~4 500 Tokens | ~2 600 Tokens | ~1 600 Tokens |
+Die Schätzung rechnet Text mit 4 Zeichen pro Token und Bilder mit Pixel/750. Die abschließende Kontrollansicht (~900 Tokens) ist in allen drei Fällen gleich.
+
 Noch offen:
 - Lernsitzungen fortsetzbar machen: Die KI notiert auf der Lernseite kurz, was sitzt, was offen ist und was als Nächstes kommt.
-- Vorher-nachher-Messung mit demselben Arbeitsblatt: Dauer, Anzahl Aufrufe, Datenmenge.
 - Karteikarten (Stufe 4).
 
 Ursprüngliche Wünsche:
