@@ -13,17 +13,22 @@ typedef ScanReceived = Future<void> Function(
 );
 typedef ScanCompleted = FutureOr<void> Function();
 
-/// A short-lived, LAN-only receiver for the Openote Scanner Android app.
+/// A short-lived LAN receiver for the Openote Scanner web page.
 ///
 /// It exists only while the pairing dialog is open. The random bearer token
 /// is embedded in the QR code, requests have a strict size/type limit, and no
 /// endpoint can read notebook data back from the computer.
 class ScannerReceiver {
-  ScannerReceiver({required this.onScan, this.onComplete});
+  ScannerReceiver({
+    required this.scannerPage,
+    required this.onScan,
+    this.onComplete,
+  });
 
   static const int maxScanBytes = 30 * 1024 * 1024;
   static const int preferredPort = 27198;
 
+  final String scannerPage;
   final ScanReceived onScan;
   final ScanCompleted? onComplete;
   final String token = _newToken();
@@ -51,25 +56,15 @@ class ScannerReceiver {
     return _lanAddresses();
   }
 
-  Uri pairingUri({
-    required String host,
-    required String notebookId,
-    required String pageId,
-    required String pageTitle,
-  }) {
+  Uri pairingUri({required String host}) {
     final activePort = port;
     if (activePort == null) throw StateError('Scanner receiver is not running');
     return Uri(
-      scheme: 'openote-scan',
-      host: 'pair',
-      queryParameters: {
-        'host': host,
-        'port': '$activePort',
-        'token': token,
-        'notebook': notebookId,
-        'page': pageId,
-        'title': pageTitle,
-      },
+      scheme: 'http',
+      host: host,
+      port: activePort,
+      path: '/',
+      queryParameters: {'t': token},
     );
   }
 
@@ -82,6 +77,25 @@ class ScannerReceiver {
   Future<void> _handle(HttpRequest request) async {
     try {
       final path = request.uri.path;
+      if (request.method == 'GET' && path == '/') {
+        final tokens = request.uri.queryParametersAll['t'];
+        if (tokens == null || tokens.length != 1 || tokens.single != token) {
+          await _reply(request, HttpStatus.unauthorized, 'Pairing expired');
+          return;
+        }
+        request.response.headers
+          ..contentType = ContentType.html
+          ..set('Cache-Control', 'no-store')
+          ..set('Referrer-Policy', 'no-referrer')
+          ..set('X-Content-Type-Options', 'nosniff')
+          ..set('Content-Security-Policy',
+              "default-src 'none'; script-src 'unsafe-inline'; "
+              "style-src 'unsafe-inline'; img-src blob:; connect-src 'self'; "
+              "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        request.response.write(scannerPage);
+        await request.response.close();
+        return;
+      }
       if (request.method != 'POST' ||
           (path != '/v1/scan' && path != '/v1/complete')) {
         await _reply(request, HttpStatus.notFound, 'Not found');

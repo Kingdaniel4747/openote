@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../api/scanner_import.dart';
 import '../api/scanner_receiver.dart';
 import '../export/pdf_import.dart';
+import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import 'onote_dialog.dart';
 import 'transfer_progress.dart';
@@ -50,7 +52,7 @@ class _ScannerPairingDialog extends StatefulWidget {
 }
 
 class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
-  late final ScannerReceiver _receiver;
+  ScannerReceiver? _receiver;
   List<String> _hosts = const [];
   String? _host;
   String? _error;
@@ -63,7 +65,11 @@ class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
   @override
   void initState() {
     super.initState();
-    _receiver = ScannerReceiver(
+    unawaited(_start());
+  }
+
+  ScannerReceiver _createReceiver(String scannerPage) => ScannerReceiver(
+      scannerPage: scannerPage,
       onScan: (bytes, mime, filename) async {
         if (mounted) {
           setState(() {
@@ -106,13 +112,17 @@ class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
         if (mounted) Navigator.of(context).pop();
       },
     );
-    unawaited(_start());
-  }
 
   Future<void> _start() async {
     try {
-      final hosts = await _receiver.start();
+      final scannerPage = await rootBundle.loadString('assets/scanner.html');
       if (!mounted) return;
+      final receiver = _receiver = _createReceiver(scannerPage);
+      final hosts = await receiver.start();
+      if (!mounted) {
+        await receiver.stop();
+        return;
+      }
       setState(() {
         _hosts = hosts;
         _host = hosts.firstOrNull;
@@ -128,21 +138,14 @@ class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
 
   @override
   void dispose() {
-    unawaited(_receiver.stop());
+    unawaited(_receiver?.stop());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final host = _host;
-    final pairing = host == null
-        ? null
-        : _receiver.pairingUri(
-            host: host,
-            notebookId: widget.notebookId,
-            pageId: widget.pageId,
-            pageTitle: widget.pageTitle,
-          );
+    final pairing = host == null ? null : _receiver?.pairingUri(host: host);
     return AlertDialog(
       title: const Text('Scan from phone'),
       content: SizedBox(
@@ -173,9 +176,11 @@ class _ScannerPairingDialogState extends State<_ScannerPairingDialog> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Open Openote Scanner on your phone and scan this code. '
-                        'Both devices must use the same Wi-Fi network.',
+                      const AppText(
+                        'Scan this code with your phone camera. Both devices '
+                        'must be on the same Wi-Fi. If your school network '
+                        'blocks the connection, use your phone hotspot. '
+                        'Windows Firewall may ask on the first connection.',
                         textAlign: TextAlign.center,
                       ),
                       if (_hosts.length > 1) ...[

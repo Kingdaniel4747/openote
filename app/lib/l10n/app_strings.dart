@@ -413,6 +413,8 @@ const german = <String, String>{
   'Select': 'Auswahl',
   'Lasso': 'Lasso',
   'Shapes': 'Formen',
+  'Scan this code with your phone camera. Both devices must be on the same Wi-Fi. If your school network blocks the connection, use your phone hotspot. Windows Firewall may ask on the first connection.':
+      'Scanne den Code mit der Handy-Kamera. Beide Geräte müssen im selben WLAN sein. Wenn das Schul-WLAN die Verbindung blockiert, nutze den Handy-Hotspot. Die Windows-Firewall kann beim ersten Mal nachfragen.',
   'Pen width': 'Stiftdicke',
   'Eraser size': 'Radierergröße',
   'Sample': 'Pipette',

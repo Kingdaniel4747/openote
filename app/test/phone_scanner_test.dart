@@ -71,11 +71,37 @@ void main() {
       }
     });
   }
+  test('the QR URL serves the scanner page only with its token', () async {
+    final scannerPage = File('assets/scanner.html').readAsStringSync();
+    final receiver = ScannerReceiver(
+        scannerPage: scannerPage, onScan: (_, _, _) async {});
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    addTearDown(receiver.stop);
+    await receiver.start();
+
+    final uri = receiver.pairingUri(host: InternetAddress.loopbackIPv4.host);
+    expect(uri.scheme, 'http');
+    expect(uri.path, '/');
+    expect(uri.queryParameters, {'t': receiver.token});
+    for (final query in ['', 't=wrong', 't=wrong&t=\${receiver.token}']) {
+      final denied = await (await client.getUrl(uri.replace(query: query))).close();
+      expect(denied.statusCode, HttpStatus.unauthorized);
+      expect(await denied.transform(utf8.decoder).join(), isNot(contains(scannerPage)));
+    }
+    final allowed = await (await client.getUrl(uri)).close();
+    expect(allowed.statusCode, HttpStatus.ok);
+    expect(allowed.headers.contentType?.mimeType, 'text/html');
+    expect(allowed.headers.value('Cache-Control'), 'no-store');
+    expect(await allowed.transform(utf8.decoder).join(), scannerPage);
+  });
+
   test('receiver accepts only its paired token and forwards image bytes',
       () async {
     Uint8List? received;
     final completed = Completer<void>();
     final receiver = ScannerReceiver(
+      scannerPage: File('assets/scanner.html').readAsStringSync(),
       onScan: (bytes, mime, filename) async {
         expect(mime, 'image/jpeg');
         expect(filename, 'page-1.jpg');

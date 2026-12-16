@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Openote Scanner</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: #f7f7ff;
+      --surface: #fff;
+      --ink: #1d1c2c;
+      --muted: #585568;
+      --line: #d7d4e5;
+      --accent: #4947c5;
+      --on-accent: #fff;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #171626;
+        --surface: #222135;
+        --ink: #f4f1ff;
+        --muted: #bfbad2;
+        --line: #4a465f;
+        --accent: #c2bfff;
+        --on-accent: #242259;
+      }
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; background: var(--canvas); color: var(--ink) }
+    main {
+      width: min(100%, 32.5rem);
+      margin: 0 auto;
+      padding: clamp(2.5rem, 12vh, 6rem) 1.5rem 2rem;
+    }
+    header { text-align: center; margin-bottom: 1.75rem }
+    header svg { width: 3.75rem; color: var(--accent) }
+    h1 { margin: .75rem 0 .25rem; font-size: 1.65rem; line-height: 1.25 }
+    p { margin: .5rem 0 0; color: var(--muted) }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 16V5h11m16 0h11v11m0 16v11H32m-16 0H5V32"/>
+        <path d="M16 12h11l6 6v18H16zm11 0v7h6M20 24h9m-9 5h9"/>
+      </svg>
+      <h1>Openote Scanner</h1>
+      <p>Scans are added to the open Openote page.</p>
+    </header>
+  </main>
+</body>
+</html>
