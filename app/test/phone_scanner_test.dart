@@ -115,7 +115,7 @@ void main() {
     addTearDown(receiver.stop);
 
     Future<int> send(String token, {String path = '/v1/scan',
-        int? advertisedLength, String? uploadId, bool chunked = false}) async {
+        String? uploadId}) async {
       final client = HttpClient();
       try {
         final request = await client.post(
@@ -127,26 +127,8 @@ void main() {
           ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
           ..contentType = ContentType('image', 'jpeg')
           ..set('x-openote-filename', 'page-1.jpg');
-        if (advertisedLength != null) {
-          request.contentLength = advertisedLength;
-          // Read the rejection without allocating or sending the advertised body.
-          await request.flush();
-          final response = await request.done;
-          await response.drain<void>();
-          return response.statusCode;
-        }
         if (uploadId != null) request.headers.set('x-openote-upload-id', uploadId);
-        if (chunked) {
-          request.headers.chunkedTransferEncoding = true;
-          try {
-            await request.addStream(Stream<List<int>>.fromIterable(
-                List.filled(31, Uint8List(1024 * 1024))));
-          } on SocketException {
-            // The receiver may close as soon as the streaming limit is hit.
-          }
-        } else if (path == '/v1/scan') {
-          request.add(const [1, 2, 3, 4]);
-        }
+        if (path == '/v1/scan') request.add(const [1, 2, 3, 4]);
         final response = await request.close();
         await response.drain<void>();
         return response.statusCode;
@@ -165,6 +147,46 @@ void main() {
     expect(received, Uint8List.fromList(const [1, 2, 3, 4]));
     expect(await send(receiver.token, path: '/v1/complete'), HttpStatus.ok);
     await completed.future.timeout(const Duration(seconds: 1));
+  });
+
+  test('receiver rejects large declared and streaming uploads', () async {
+    final receiver = ScannerReceiver(
+      scannerPage: '',
+      onScan: (bytes, mime, filename) async => fail('Oversized upload accepted'),
+    );
+    await receiver.start();
+    addTearDown(receiver.stop);
+
+    Future<String> send({required bool chunked}) async {
+      final socket = await Socket.connect(InternetAddress.loopbackIPv4, receiver.port!);
+      try {
+        final response = socket.cast<List<int>>().transform(ascii.decoder).join();
+        socket.write('POST /v1/scan HTTP/1.1\r\n'
+            'Host: localhost\r\n'
+            'Authorization: Bearer ${receiver.token}\r\n'
+            'Content-Type: image/png\r\n'
+            'Connection: close\r\n');
+        if (chunked) {
+          socket.write('Transfer-Encoding: chunked\r\n\r\n');
+          final chunk = Uint8List(1024 * 1024);
+          for (var i = 0; i < 31; i++) {
+            socket.write('100000\r\n');
+            socket.add(chunk);
+            socket.write('\r\n');
+            await socket.flush();
+          }
+        } else {
+          socket.write('Content-Length: ${ScannerReceiver.maxScanBytes + 1}\r\n\r\n');
+          await socket.flush();
+        }
+        return await response.timeout(const Duration(seconds: 5));
+      } finally {
+        socket.destroy();
+      }
+    }
+
+    expect(await send(chunked: false), startsWith('HTTP/1.1 413'));
+    expect(await send(chunked: true), startsWith('HTTP/1.1 413'));
   });
 
   test('a received scan is stored inside the selected notebook page', () async {

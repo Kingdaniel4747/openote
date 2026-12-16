@@ -517,7 +517,7 @@
             break;
           }
           const filename = file.type === entry.mime ? entry.file.name :
-            entry.file.name.replace(/\\.[^.]*$/, '') + '.jpg';
+            entry.file.name.replace(/\.[^.]*$/, '') + '.jpg';
           const response = await request('/v1/scan', {
             'Content-Type': file.type,
             'X-Openote-Filename': encodeURIComponent(filename),

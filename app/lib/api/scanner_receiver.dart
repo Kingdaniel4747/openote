@@ -132,6 +132,7 @@ class ScannerReceiver {
       }
       final advertised = request.contentLength;
       if (advertised > maxScanBytes) {
+        request.response.persistentConnection = false;
         await _reply(
             request, HttpStatus.requestEntityTooLarge, 'Scan too large');
         return;
@@ -141,6 +142,7 @@ class ScannerReceiver {
       await for (final chunk in request) {
         builder.add(chunk);
         if (builder.length > maxScanBytes) {
+          request.response.persistentConnection = false;
           await _reply(
             request,
             HttpStatus.requestEntityTooLarge,
