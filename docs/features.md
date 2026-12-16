@@ -4,7 +4,7 @@
 - PDF importieren, beschriften, exportieren; weitere Exportformate (`app/lib/export/`)
 - Planer und Kalender mit Zähler für heute fällige oder überfällige Aufgaben und Prüfungen sowie wartende Erinnerungen (`app/lib/state/planner_state.dart`, `app/lib/ui/command_bar.dart`)
 - Eigene Handschrift (Beta), Rechtschreibprüfung (`app/lib/ink/`, `spell/`)
-- Handy-Scanner per QR-Link für Android und iPhone. Fotos aufnehmen, perspektivisch zuschneiden und zusammen mit Bildern oder PDFs an die gekoppelte Seite senden (`app/assets/scanner.html`, `app/lib/api/scanner_receiver.dart`, `app/lib/api/scanner_import.dart`)
+- Handy-Scanner per QR-Link für Android und iPhone. Kamerafotos öffnen direkt den perspektivischen Zuschnitt mit Ecklupe. Bilder und PDFs lassen sich gemeinsam an die gekoppelte Seite senden (`app/assets/scanner.html`, `app/lib/api/scanner_receiver.dart`, `app/lib/api/scanner_import.dart`)
 - Lokaler OneNote-Import aus `.one` und `.onepkg` erhält verschachtelte Nummerierungen und passt Bilder an die Tabellenzelle an (`rust/onote_core/src/onenote.rs`, `app/lib/export/onenote_import.dart`, `app/lib/editor/table_block_view.dart`).
 - MCP liest nur Seiten ohne Passcodeschutz, auch nach lokalem Entsperren (`app/lib/api/learning_access.dart`, `app/lib/state/app_state.dart`).
 - „Bei jedem Öffnen“ entsperrt die Seite bis zum Seitenwechsel. Jedes Seitenfenster fragt separat. Geschützte Fenster in einer Vorschau bleiben gesperrt (`app/lib/canvas/portal_view.dart`, `app/lib/state/app_state.dart`).
@@ -13,7 +13,7 @@
 - Abschnitte und Gruppen in ein anderes Notizbuch verschieben, mit Strg+Z/Strg+Y (`ui/node_move_dialog.dart`, `Repository.moveNodesToNotebook`, `_moveUndo` in app_state.dart)
 - Notizbuch-Verwaltung: Größe je Notizbuch (Seiten / Bilder & Dateien), Speicherort und „Ordner öffnen“ (`ui/notebook_manager.dart`, `Repository.notebookStorage`)
 - Abschnitte gruppieren: Abschnitt 0,5 s über einem anderen halten oder „In Gruppe verschieben“ ▸ „Neue Gruppe“ (`AppState.groupSections`, `moveSectionToNewGroup`, ui/sidebar.dart)
-- Navigator mit quadratischen Seitenkacheln im eingeklappten Zustand, „Neue Seite“ direkt unter der Seitenliste und Papierkorb im Fuß (`app/lib/ui/sidebar.dart`)
+- Navigator mit quadratischen, voneinander abgesetzten Seitenkacheln im eingeklappten Zustand, „Neue Seite“ direkt unter der Seitenliste und Papierkorb im Fuß (`app/lib/ui/sidebar.dart`)
 - Rechtsklick auf leere Fläche: Abschnittsliste → neuer Abschnitt/Gruppe, Seitenliste → neue Seite (`_blankMenu` in ui/sidebar.dart)
 - Seite aus dem Navigator auf die offene Seite ziehen legt dort einen Seitenlink an (`DragTarget` in canvas/page_canvas.dart, `insertPageLink(at:)`)
 - Duplizieren im Rechtsklickmenü: Seite mit Unterseiten oder Abschnitt samt Seiten, direkt darunter; nicht bei eigenem Passcode (`AppState.duplicateNode`)
@@ -39,6 +39,7 @@
 - Handschrift-Format beschrieben in docs/handschrift-format.md (Test: app/test/ink_format_spec_test.dart)
 - Mathe-Kern von upstream: Auswerten mit mehreren Variablen (`v=u+a*t` fragt u, a, t ab), vorbefüllte Summe/Integral, Teil markieren + `(`/`[`/`{` umklammert, Screenreader liest Formeln, Fehler als Code + Satz in der Sprache des Lesers (math/substitute.dart, math/math_problem.dart, l10n/l10n.dart)
 - Adaptive Werkzeuge, Start-Tab und Formelleiste mit direktem Auswerten. Die Formelleiste erscheint beim Öffnen einer Formel auch im Schreibmodus. Im Splitscreen behält die linke Navigatorleiste ihren Zustand (`app/lib/ui/command_bar.dart`, `app/lib/ui/app_shell.dart`, `AppState.adoptNavigatorView`).
-- Kastenrahmen mit deckenden Seitengriffen und außen liegendem Eckgriff zum Skalieren. Bei Bildern dreht der schmale Ring um den Eckgriff (`app/lib/canvas/block_view.dart`).
-- Schreibmodus mit beschrifteter Werkzeugleiste und sichtbarer Stiftdicke. Waagerecht umbrechbar und senkrecht mit aufrechten Beschriftungen (`app/lib/ui/command_bar.dart`, `app/lib/ui/app_shell.dart`).
+- Kastenrahmen mit exakt zentrierten, deckenden Seitengriffen. Der äußere Eckgriff skaliert beim geraden Zug und dreht Bilder bei einer Bewegung um die Bildmitte (`app/lib/canvas/block_view.dart`).
+- Objekte lassen sich frei verschieben. Hilfslinien richten nahe Kanten beim Verschieben und passende Breiten oder Höhen beim Skalieren aus (`app/lib/canvas/align_guides.dart`, `app/lib/state/app_state.dart`).
+- Kompakte Schreibleiste mit Werkzeugen und Stiftdicke in zwei waagerechten Zeilen. Links bleiben die Beschriftungen aufrecht und die Farben stehen in Dreierspalten (`app/lib/ui/command_bar.dart`, `app/lib/ui/app_shell.dart`).
 - Oberflächengröße, „Midnight“, Systemstandard für die Sprache und ein gemeinsames Exportfenster (`app/lib/ui/settings_dialog.dart`, `app/lib/ui/page_export_menu.dart`).

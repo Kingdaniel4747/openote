@@ -35,8 +35,7 @@ void main() {
       ..penSize = 10
       ..penColor = 2
       ..spellCheckEnabled = false
-      ..penProximitySwitch = false
-      ..snapToGrid = false;
+      ..penProximitySwitch = false;
     app.reloadNodes();
     await app
         .selectPage(app.nodes.firstWhere((n) => n.kind == NodeKind.page).id);

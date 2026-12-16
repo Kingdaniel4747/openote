@@ -27,7 +27,6 @@ void main() {
       final notebook = await repo.createNotebook('Media');
       app = AppState(repo)
         ..notebookId = notebook.id
-        ..snapToGrid = false
         ..spellCheckEnabled = false;
       app.reloadNodes();
       await app

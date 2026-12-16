@@ -40,16 +40,11 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 
 **7. Ovale Griffe.** Die Griffe an den Seiten zum Skalieren sitzen genau mittig auf der Rahmenlinie und sind deckend gefüllt, nicht durchsichtig.
 
-**8. Drehen über den Eckgriff.** Der Drehknopf in der Verschiebeleiste fällt weg. Der Eckgriff unten rechts skaliert **und** dreht, nur bei Kästen, die heute drehen können (Bilder). Vorgeschlagene Bedienung, Daniel prüft sie beim Testen:
-- Ziehen **auf** dem Griff skaliert wie heute.
-- Ziehen in einem schmalen Ring **direkt außerhalb** des Griffs (ca. 14 px) dreht.
-- Beim Darüberfahren wechselt der Zeiger zu einem Drehpfeil, und ein kleiner Drehpfeil am Griff zeigt, dass es geht.
+**8. Skalieren und Drehen am selben Eckgriff.** Ziehen entlang der Diagonale skaliert. Beim Bild führt eine Bewegung um die Bildmitte zum Drehen, auch nach einem geraden Zug. Beim Loslassen endet die Geste. Einmal Strg+Z nimmt die gesamte Bewegung zurück.
 
-Es darf nicht hakeln. Die bestehenden Drehtests in `canvas_interaction_test.dart` laufen weiter, angepasst an den neuen Griff. Wichtig aus der letzten Runde: Ein Drehen in einem verschachtelten GestureDetector bekommt keine Updates. Der Dreh-Bereich muss deshalb ein eigenes Geschwister-Widget sein.
+**9. Kompakte Schreibleiste oben.** Werkzeuge stehen beschriftet in der oberen Zeile, Farben und Stiftdicke darunter.
 
-**9. Schreibmodus-Leiste breiter.** Alles muss sichtbar sein, auch die Stiftdicke ganz rechts. Aufbau wie im normalen Modus: Symbol oben, kurze Beschriftung klein darunter.
-
-**10. Schreibmodus-Leiste links.** Wenn die Leiste senkrecht links steht, ist die Schrift unlesbar und alles gequetscht. Sauber anordnen, so dass jede Beschriftung lesbar ist.
+**10. Schreibleiste links.** Prüfen, ob die schmale Leiste mit einer durchgängigen Fläche und drei Farbspalten passt und die Beschriftungen lesbar sind.
 
 **11. Kalender-Zähler.** Ursache: `_PlannerButton` in `ui/command_bar.dart` zählt *jede* offene Aufgabe, Prüfung und Erinnerung, egal wann. Neu wie im Original:
 - Gezählt wird nur, was **heute fällig oder überfällig** ist, plus wartende Erinnerungen.
@@ -67,10 +62,10 @@ Der große Kalender-Umbau kommt später.
   - kein Endpunkt gibt Notizbuchdaten heraus
 - Ohne gültigen Token bekommt man auch die Seite nicht.
 - Inhalt der Seite: Sie sieht aus wie die bisherige Scanner-App und ist eine einzelne, kleine HTML-Datei ohne externe Abhängigkeiten.
-  - **Foto aufnehmen** über `<input type="file" accept="image/*" capture="environment">`
+  - Beim Bestätigen eines Kamerafotos öffnet sich der Zuschnitt direkt. **Foto aufnehmen** läuft über `<input type="file" accept="image/*" capture="environment">`
   - **Bilder/PDFs wählen** mit Mehrfachauswahl
   - mehrere Seiten sammeln
-  - **Zuschneiden**: vier Ecken ziehen und perspektivisch entzerren, gezeichnet auf einem Canvas
+  - **Zuschneiden** mit vier Ecken und perspektivischer Entzerrung. Beim Ziehen zeigt die Lupe die aktive Ecke vergrößert.
   - **Senden**
 - Am 16.12.2026 getestet: Über http gehen auf Android (Chrome) und iPhone (Safari) Kamera-Foto und Galerie-Upload. Live-Kamera und Service Worker gehen nicht und werden auch nicht gebraucht.
 - Die Scans landen in Openote genauso wie heute aus der App (`api/scanner_import.dart`).
@@ -86,6 +81,10 @@ Der große Kalender-Umbau kommt später.
 - in `docs/entscheidungen.md` „Android nur Scanner“ durch eine neue Zeile ersetzen
 
 Vorher mit `git grep -i scanner` alles finden. Den Empfänger und den Import im Desktop behalten, die Webseite braucht sie.
+
+## Nachtest der Ausrichtung
+
+Kästen lassen sich frei verschieben. Zieh zwei Kästen nahe an eine gemeinsame Kante und gib ihnen über den Seitengriff dieselbe Breite oder Höhe. Die passende Hilfslinie erscheint beim Ziehen und der Kasten bleibt nach dem Loslassen an der eingerasteten Position. Das Schreibraster lässt sich weiterhin als Papierhintergrund wählen.
 
 ## Regeln für den bauenden Chat
 - Erst `AGENTS.md`, `STATUS.md` und diese Datei lesen, DESIGN.md bei UI.

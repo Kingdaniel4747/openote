@@ -78,31 +78,6 @@ double? autoWidthEdgeCap({
 const double _kChromePad = 8;
 const double _kCornerHandle = 14;
 const double _kEdgeHitHalfWidth = 7;
-const double _kRotateRingWidth = 14;
-const double _kRotatePad = _kCornerHandle + _kRotateRingWidth;
-const double _kRotateRadius = _kCornerHandle / 2 + _kRotateRingWidth;
-
-class _RotateRingClip extends CustomClipper<Path> {
-  const _RotateRingClip();
-
-  @override
-  Path getClip(Size size) {
-    final center = size.center(Offset.zero);
-    final corner = center - const Offset(_kCornerHandle / 2, _kCornerHandle / 2);
-    return Path.combine(
-      PathOperation.difference,
-      Path()..addOval(Offset.zero & size),
-      Path()
-        ..addRect(Rect.fromCenter(
-            center: center, width: _kCornerHandle, height: _kCornerHandle))
-        ..addRect(Offset.zero & Size(corner.dx, corner.dy)),
-    );
-  }
-
-  @override
-  bool shouldReclip(_RotateRingClip oldClipper) => false;
-}
-
 /// Height of the move bar — the strip above the content that is the ONLY place
 /// a drag moves the container. OneNote's model, and the reason for it is that
 /// a click-drag inside a text box means "select this text" to everyone who has
@@ -154,7 +129,8 @@ class _BlockViewState extends State<BlockView> {
   bool get _hover => _hoverBody;
   bool _dragUndoPushed = false;
   bool _resizeUndoPushed = false;
-  Offset? _rotationHover;
+  ({double width, double? height, Object? tableScale})? _unsnappedResize;
+  Offset? _cornerPointer;
   double? _rotationPointerAngle;
   double _rotationRawDegrees = 0;
   double? _rotationSnapDegrees;
@@ -165,18 +141,51 @@ class _BlockViewState extends State<BlockView> {
     return box.localToGlobal(box.size.center(Offset.zero));
   }
 
-  void _rotateStart(DragStartDetails details) {
-    app.pushUndo();
+  void _rotateStart(Offset pointer) {
+    if (!_resizeUndoPushed) app.pushUndo();
     _rotationRawDegrees = b.rotation;
     _rotationSnapDegrees = null;
     _rotationInitialAxis = b.rotation % 90 == 0 ? b.rotation % 360 : null;
-    final delta = details.globalPosition - _rotationCenter;
+    final delta = pointer - _rotationCenter;
     _rotationPointerAngle = math.atan2(delta.dy, delta.dx);
   }
 
-  void _rotateEnd() {
+  void _endCornerDrag() {
+    _cornerPointer = null;
     _rotationPointerAngle = null;
-    _handleGrabbed = false;
+    _finishResize();
+  }
+
+  void _updateCornerDrag(DragUpdateDetails details) {
+    if (b.type != BlockType.image) {
+      _resizeWithGuides(details.delta, width: true, height: _canResizeHeight);
+      return;
+    }
+    if (_rotationPointerAngle != null) {
+      _rotateUpdate(details);
+      return;
+    }
+    final start = _cornerPointer;
+    if (start == null) return;
+    final end = details.globalPosition;
+    final motion = end - start;
+    final axis = start - _rotationCenter;
+    final radial = axis.dx * motion.dx + axis.dy * motion.dy;
+    final tangential = axis.dx * motion.dy - axis.dy * motion.dx;
+    if (tangential.abs() > radial.abs()) {
+      // Ignore small sideways jitter. A deliberate turn can take over a scale
+      // midway through the same drag and shares its undo step.
+      if (motion.distanceSquared < 36) return;
+      _unsnappedResize = null;
+      app.clearAlignGuides();
+      _rotateStart(start);
+      _rotateUpdate(details);
+    } else {
+      final box = _mediaKey.currentContext!.findRenderObject() as RenderBox;
+      _resizeWithGuides(box.globalToLocal(end) - box.globalToLocal(start),
+          width: true, height: true);
+    }
+    _cornerPointer = end;
   }
 
   void _rotateUpdate(DragUpdateDetails details) {
@@ -362,8 +371,8 @@ class _BlockViewState extends State<BlockView> {
     final s = box.size;
     return local.dy < _kBarH ||
         local.dx < _kChromePad ||
-        local.dx > s.width - _cornerPad ||
-        local.dy > s.height - _cornerPad;
+        local.dx > s.width - _kCornerHandle ||
+        local.dy > s.height - _kCornerHandle;
   }
 
   void _pointerDown(PointerDownEvent e) {
@@ -473,29 +482,12 @@ class _BlockViewState extends State<BlockView> {
     app.setDragging(true);
   }
 
-  /// Ctrl, and NOT Alt, even though the ask said "ctrl or alt".
-  ///
-  /// Alt already means something here: Alt-drag on a text body is the escape
-  /// hatch that moves the box instead of selecting its text (see
-  /// [_bodyDragStart]). Giving Alt a second meaning during the same gesture
-  /// would make the two indistinguishable. Shift is taken too — additive
-  /// selection. Ctrl is free, and it is the half of the ask that survives.
-  ///
-  /// Meta is accepted alongside it because Ctrl-drag is not idiomatic on
-  /// macOS, where Ctrl-click is the secondary click.
-  static bool get _modeOverrideHeld =>
-      HardwareKeyboard.instance.isControlPressed ||
-      HardwareKeyboard.instance.isMetaPressed;
-
   void _drag(DragUpdateDetails d) {
     if (!_dragUndoPushed) {
       app.pushUndo();
       _dragUndoPushed = true;
     }
     if (!selected) app.select(b.id);
-    // Read per MOVE, not at drag start: the whole point is that pressing or
-    // releasing the key part way through a drag changes what happens next.
-    app.snapOverride = _modeOverrideHeld;
     // This detector lives below the page transform, so delta is already in
     // page space. Dividing it by zoom again made a PDF move twice as far as
     // the finger at 50% zoom.
@@ -506,22 +498,12 @@ class _BlockViewState extends State<BlockView> {
       delta = Offset(delta.dx * math.cos(angle) - delta.dy * math.sin(angle),
           delta.dx * math.sin(angle) + delta.dy * math.cos(angle));
     }
-    app.moveSelectedBy(delta.dx, delta.dy);
-    // Alignment guides (CANVAS-7). Computed after the move so the guide
-    // reflects where the block actually is, and the snap nudges it flush.
-    app.updateAlignGuides(scale);
+    app.dragSelectionBy(delta.dx, delta.dy, scale);
   }
 
   void _dragEnd(DragEndDetails d) {
     _dragUndoPushed = false;
-    // Settle in whatever mode is in force at the moment of release — "as soon
-    // as i release it it goes back to grid". A key let go before the mouse
-    // therefore snaps the block into the grid on drop, which is the reading
-    // that lets you change your mind without starting the drag again.
-    app.snapOverride = _modeOverrideHeld;
-    app.applyAlignSnap();
     app.settleSelected();
-    app.snapOverride = false;
     app.setDragging(false);
   }
 
@@ -583,8 +565,7 @@ class _BlockViewState extends State<BlockView> {
       app.pushUndo();
       _holdObjectMoved = true;
     }
-    app.moveSelectedBy(delta.dx, delta.dy);
-    app.updateAlignGuides(widget.controller.scale);
+    app.dragSelectionBy(delta.dx, delta.dy, widget.controller.scale);
   }
 
   void _objectHoldEnd(LongPressEndDetails d) {
@@ -592,7 +573,6 @@ class _BlockViewState extends State<BlockView> {
     _holdMovesObject = false;
     _holdMoveLastGlobal = null;
     if (_holdObjectMoved) {
-      app.applyAlignSnap();
       app.settleSelected();
     }
     _holdObjectMoved = false;
@@ -723,8 +703,7 @@ class _BlockViewState extends State<BlockView> {
   /// currently an imported PDF slide (see `export/pdf_import.dart`).
   bool get _locked => b.content['locked'] == true;
   bool get _isPdf => b.content['pdf'] is String;
-  double get _cornerPad =>
-      b.type == BlockType.image ? _kRotatePad : _kCornerHandle;
+
 
   /// A locked picture or slide behaves like background (D10). A locked text
   /// box only stays put; typing in it is still allowed.
@@ -744,7 +723,45 @@ class _BlockViewState extends State<BlockView> {
       b.type == BlockType.table ||
       b.h != null;
 
-  void _resize(DragUpdateDetails d) => _resizeBy(d, width: true, height: false);
+  void _resizeWithGuides(Offset delta, {required bool width, required bool height}) {
+    if (_unsnappedResize case final raw?) {
+      b.w = raw.width;
+      b.h = raw.height;
+      if (b.type == BlockType.table) {
+        if (raw.tableScale == null) {
+          b.content.remove('tableScale');
+        } else {
+          b.content['tableScale'] = raw.tableScale;
+        }
+      }
+      _unsnappedResize = null;
+    }
+    _resizeBy(delta, width: width, height: height);
+    final uniformTable = b.type == BlockType.table && width && height &&
+        b.h != null;
+    var correction = app.updateResizeGuides(b,
+        width: width, height: height,
+        uniform: _scalesProportionally || uniformTable,
+        scale: widget.controller.scale * InterfaceScale.actualOf(context));
+    if (correction == Offset.zero) return;
+    _unsnappedResize = (
+      width: b.w, height: b.h, tableScale: b.content['tableScale'],
+    );
+    if (uniformTable) {
+      final height = b.h!;
+      correction = correction.dx != 0
+          ? Offset(correction.dx, correction.dx * height / b.w)
+          : Offset(correction.dy * b.w / height, correction.dy);
+    }
+    _resizeBy(correction, width: width, height: height);
+  }
+
+  void _finishResize() {
+    _unsnappedResize = null;
+    _resizeUndoPushed = false;
+    _handleGrabbed = false;
+    app.clearAlignGuides();
+  }
 
   /// Resize by a drag delta (CANVAS-4).
   ///
@@ -757,7 +774,7 @@ class _BlockViewState extends State<BlockView> {
   /// about the block's own origin, which is what keeps the drawing where the
   /// user put it relative to the box.
   void _resizeBy(
-    DragUpdateDetails d, {
+    Offset delta, {
     required bool width,
     required bool height,
   }) {
@@ -767,12 +784,10 @@ class _BlockViewState extends State<BlockView> {
     }
     final oldW = b.w;
     final oldH = b.h ?? app.renderSizes[b.id]?.height;
-    // Gesture deltas below the canvas transform are already page units.
-    const scale = 1.0;
     if (b.type == BlockType.table && width && height && oldH != null) {
       final previous = (b.content['tableScale'] as num?)?.toDouble() ?? 1;
-      final delta = (d.delta.dx / oldW + d.delta.dy / oldH) / 2;
-      final next = (previous * (1 + delta)).clamp(.25, 8.0);
+      final relative = (delta.dx / oldW + delta.dy / oldH) / 2;
+      final next = (previous * (1 + relative)).clamp(.25, 8.0);
       final factor = next / previous;
       b.w *= factor;
       b.h = oldH * factor;
@@ -791,8 +806,8 @@ class _BlockViewState extends State<BlockView> {
           (naturalW != null && naturalW > 0 && naturalH != null && naturalH > 0
               ? oldW * naturalH / naturalW
               : oldW * 1.414);
-      final byWidth = (oldW + d.delta.dx / scale) / oldW;
-      final byHeight = (sourceH + d.delta.dy / scale) / sourceH;
+      final byWidth = (oldW + delta.dx) / oldW;
+      final byHeight = (sourceH + delta.dy) / sourceH;
       final requestedFactor = width && height
           ? (byWidth - 1).abs() >= (byHeight - 1).abs()
               ? byWidth
@@ -822,10 +837,10 @@ class _BlockViewState extends State<BlockView> {
     if (width) {
       // Manual resize locks the width (text boxes stop auto-growing).
       if (b.type == BlockType.text) b.content['autoWidth'] = false;
-      b.w = (b.w + d.delta.dx / scale).clamp(80.0, 4000.0);
+      b.w = (b.w + delta.dx).clamp(80.0, 4000.0);
     }
     if (height && oldH != null) {
-      b.h = (oldH + d.delta.dy / scale).clamp(40.0, 4000.0);
+      b.h = (oldH + delta.dy).clamp(40.0, 4000.0);
     }
 
     if (b.type == BlockType.ink) {
@@ -1093,10 +1108,7 @@ class _BlockViewState extends State<BlockView> {
               // already scaled, so local deltas lagged or overshot (D15).
               final delta = _pageDragDelta(d.globalPosition - last);
               _touchMoveLast = d.globalPosition;
-              app.moveSelectedBy(
-                delta.dx,
-                delta.dy,
-              );
+              app.dragSelectionBy(delta.dx, delta.dy, widget.controller.scale);
             },
       onPanEnd: editing || _locked || _fastHoldMovable
           ? null
@@ -1135,10 +1147,7 @@ class _BlockViewState extends State<BlockView> {
               // already scaled, so local deltas lagged or overshot (D15).
               final delta = _pageDragDelta(d.globalPosition - last);
               _touchMoveLast = d.globalPosition;
-              app.moveSelectedBy(
-                delta.dx,
-                delta.dy,
-              );
+              app.dragSelectionBy(delta.dx, delta.dy, widget.controller.scale);
             },
       onLongPressEnd: (details) {
         if (_fastHoldMovable) return;
@@ -1165,8 +1174,8 @@ class _BlockViewState extends State<BlockView> {
       child: Transform.rotate(
         angle: radians,
         // The content centre lies below the centre of the asymmetric chrome.
-        origin: Offset((_kChromePad - _cornerPad) / 2,
-            (_kBarH - _cornerPad) / 2),
+        origin: const Offset((_kChromePad - _kCornerHandle) / 2,
+            (_kBarH - _kCornerHandle) / 2),
         child: IgnorePointer(
           ignoring: inkToolActive,
           // Raw pointer stream: claims the pointer so the canvas ignores it, and
@@ -1186,11 +1195,11 @@ class _BlockViewState extends State<BlockView> {
               clipBehavior: Clip.none,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(
+                  padding: const EdgeInsets.fromLTRB(
                     _kChromePad,
                     _kBarH,
-                    _cornerPad,
-                    _cornerPad,
+                    _kCornerHandle,
+                    _kCornerHandle,
                   ),
                   child: _MeasureSize(
                     onChange: (size) {
@@ -1212,7 +1221,7 @@ class _BlockViewState extends State<BlockView> {
                 if (showChrome)
                   Positioned(
                     left: 0,
-                    right: _cornerPad - _kChromePad,
+                    right: _kCornerHandle - _kChromePad,
                     top: 0,
                     height: _kBarH,
                     child: _moveBar(context,
@@ -1227,9 +1236,9 @@ class _BlockViewState extends State<BlockView> {
                 // inside the box.
                 if (showResize) ...[
                   Positioned(
-                    right: _cornerPad - _kEdgeHitHalfWidth,
+                    right: _kCornerHandle - _kEdgeHitHalfWidth + frameWidth / 2,
                     top: _kBarH,
-                    bottom: _cornerPad,
+                    bottom: _kCornerHandle,
                     width: 2 * _kEdgeHitHalfWidth,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeLeftRight,
@@ -1241,14 +1250,13 @@ class _BlockViewState extends State<BlockView> {
                         // on the 10×28 handle alone — "I cannot resize it
                         // unless I'm directly over the grab bar".
                         behavior: HitTestBehavior.opaque,
+                        dragStartBehavior: DragStartBehavior.down,
                         supportedDevices: devices,
-                        onPanUpdate: _resize,
+                        onPanUpdate: (d) =>
+                            _resizeWithGuides(d.delta, width: true, height: false),
                         onPanDown: _grabHandle,
-                        onPanEnd: (_) {
-                          _resizeUndoPushed = false;
-                          _handleGrabbed = false;
-                        },
-                        onPanCancel: () => _handleGrabbed = false,
+                        onPanEnd: (_) => _finishResize(),
+                        onPanCancel: () => _finishResize(),
                         child: Center(
                           child: Container(
                             width: 10,
@@ -1269,23 +1277,21 @@ class _BlockViewState extends State<BlockView> {
                   if (_canResizeHeight) ...[
                     Positioned(
                       left: _kChromePad,
-                      right: _cornerPad,
-                      bottom: _cornerPad - _kEdgeHitHalfWidth,
+                      right: _kCornerHandle,
+                      bottom: _kCornerHandle - _kEdgeHitHalfWidth + frameWidth / 2,
                       height: 2 * _kEdgeHitHalfWidth,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.resizeUpDown,
                         child: GestureDetector(
                           behavior:
                               HitTestBehavior.opaque, // whole strip, as above
+                          dragStartBehavior: DragStartBehavior.down,
                           supportedDevices: devices,
                           onPanUpdate: (d) =>
-                              _resizeBy(d, width: false, height: true),
+                              _resizeWithGuides(d.delta, width: false, height: true),
                           onPanDown: _grabHandle,
-                          onPanEnd: (_) {
-                            _resizeUndoPushed = false;
-                            _handleGrabbed = false;
-                          },
-                          onPanCancel: () => _handleGrabbed = false,
+                          onPanEnd: (_) => _finishResize(),
+                          onPanCancel: () => _finishResize(),
                           child: Center(
                             child: Container(
                               width: 28,
@@ -1300,63 +1306,20 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   ],
-                  // Keep the annulus and resize handle as siblings so a pan
-                  // starting in the ring belongs to rotation alone.
-                  if (primary && b.type == BlockType.image)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      width: 2 * _kRotateRadius,
-                      height: 2 * _kRotateRadius,
-                      child: ClipPath(
-                        clipper: const _RotateRingClip(),
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.none,
-                          onEnter: (e) =>
-                              setState(() => _rotationHover = e.localPosition),
-                          onHover: (e) =>
-                              setState(() => _rotationHover = e.localPosition),
-                          onExit: (_) {
-                            if (mounted) setState(() => _rotationHover = null);
-                          },
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            supportedDevices: devices,
-                            onPanDown: _grabHandle,
-                            onPanStart: _rotateStart,
-                            onPanUpdate: _rotateUpdate,
-                            onPanEnd: (_) => _rotateEnd(),
-                            onPanCancel: _rotateEnd,
-                            child: Stack(children: [
-                              Positioned(
-                                right: 6,
-                                bottom: 6,
-                                child: Tooltip(
-                                  message: tr(context, 'Rotate'),
-                                  child: Icon(Icons.rotate_right,
-                                      size: OnoteIcon.sm, color: primaryColor),
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
                   Positioned(
-                    right: _cornerPad - _kCornerHandle,
-                    bottom: _cornerPad - _kCornerHandle,
+                    right: 0,
+                    bottom: 0,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeDownRight,
                       child: GestureDetector(
+                        key: const ValueKey('block-corner-grip'),
+                        dragStartBehavior: DragStartBehavior.down,
                         supportedDevices: devices,
-                        onPanUpdate: (d) =>
-                            _resizeBy(d, width: true, height: _canResizeHeight),
                         onPanDown: _grabHandle,
-                        onPanEnd: (_) {
-                          _resizeUndoPushed = false;
-                          _handleGrabbed = false;
-                        },
-                        onPanCancel: () => _handleGrabbed = false,
+                        onPanStart: (d) => _cornerPointer = d.globalPosition,
+                        onPanUpdate: _updateCornerDrag,
+                        onPanEnd: (_) => _endCornerDrag(),
+                        onPanCancel: _endCornerDrag,
                         child: Container(
                           width: _kCornerHandle,
                           height: _kCornerHandle,
@@ -1368,21 +1331,6 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   ),
-                  if (primary && b.type == BlockType.image && _rotationHover != null)
-                    Positioned(
-                      right: 2 * _kRotateRadius - _rotationHover!.dx - OnoteIcon.md,
-                      bottom: 2 * _kRotateRadius - _rotationHover!.dy - OnoteIcon.md,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: boxFill,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.rotate_right,
-                              size: OnoteIcon.md, color: primaryColor),
-                        ),
-                      ),
-                    ),
                 ],
               ],
             ),

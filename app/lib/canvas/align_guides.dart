@@ -124,3 +124,78 @@ SnapResult findAlignment(
     guides: unique,
   );
 }
+
+/// Snap the trailing edges of a resize to nearby edges or matching dimensions.
+SnapResult findResizeAlignment(
+  Rect moving,
+  Iterable<Rect> others, {
+  required bool width,
+  required bool height,
+  required bool uniform,
+  required double threshold,
+}) {
+  ({double delta, List<AlignGuide> guides})? match(bool vertical) {
+    ({double delta, List<AlignGuide> guides})? best;
+    final edge = vertical ? moving.right : moving.bottom;
+    final from = vertical ? moving.top : moving.left;
+    final to = vertical ? moving.bottom : moving.right;
+    for (final other in others) {
+      final otherEdge = vertical ? other.right : other.bottom;
+      final otherFrom = vertical ? other.top : other.left;
+      final otherTo = vertical ? other.bottom : other.right;
+      final lead = vertical ? moving.left : moving.top;
+      final otherLead = vertical ? other.left : other.top;
+      if (otherFrom - to > 32 * threshold ||
+          from - otherTo > 32 * threshold ||
+          otherLead - edge > 32 * threshold ||
+          lead - otherEdge > 32 * threshold) {
+        continue;
+      }
+      final sameSizeDelta = (otherEdge - otherLead) - (edge - lead);
+      final parallel = (lead - otherLead).abs() <= threshold ||
+          (from - otherFrom).abs() <= threshold;
+      final delta = parallel && sameSizeDelta.abs() <= threshold
+          ? sameSizeDelta
+          : otherEdge - edge;
+      if (delta.abs() > threshold ||
+          (best != null && delta.abs() >= best.delta.abs())) {
+        continue;
+      }
+      final position = edge + delta;
+      best = (
+        delta: delta,
+        guides: [
+          if ((position - otherEdge).abs() < .01)
+            AlignGuide(
+                vertical: vertical,
+                position: position,
+                from: from < otherFrom ? from : otherFrom,
+                to: to > otherTo ? to : otherTo)
+          else ...[
+            AlignGuide(
+                vertical: vertical, position: position, from: from, to: to),
+            AlignGuide(
+                vertical: vertical,
+                position: otherEdge,
+                from: otherFrom,
+                to: otherTo),
+          ],
+        ]
+      );
+    }
+    return best;
+  }
+
+  var x = width ? match(true) : null;
+  var y = height ? match(false) : null;
+  if (uniform && x != null && y != null) {
+    if (x.delta.abs() <= y.delta.abs()) {
+      y = null;
+    } else {
+      x = null;
+    }
+  }
+  return SnapResult(
+      offset: Offset(x?.delta ?? 0, y?.delta ?? 0),
+      guides: [...?x?.guides, ...?y?.guides]);
+}

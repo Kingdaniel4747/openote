@@ -181,7 +181,7 @@ class _AppShellState extends State<AppShell> {
   Offset _writingToolbarOffset = Offset.zero;
   _WritingToolbarDock _writingToolbarDock = _WritingToolbarDock.floating;
   final _writingToolbarGeometry = GlobalKey();
-  double? _writingToolbarHorizontalHeight;
+  Size? _writingToolbarHorizontalSize;
   bool _writingToolbarPlaced = false;
   Offset? _writingToolbarDragStart;
   Offset? _writingToolbarDragOrigin;
@@ -1179,7 +1179,7 @@ class _AppShellState extends State<AppShell> {
   bool _nudge(double dx, double dy, {required bool fine}) {
     if (_routeOnTop) return false;
     if (app.selectedIds.isEmpty) return false;
-    final step = fine ? 1.0 : (app.effectiveSnap ? app.gridSize : 8.0);
+    final step = fine ? 1.0 : 8.0;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastNudgeMs > 900) app.pushUndo();
     _lastNudgeMs = now;
@@ -1366,9 +1366,12 @@ class _AppShellState extends State<AppShell> {
               resizeToAvoidBottomInset: false,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  final horizontalWidth = (constraints.maxWidth -
+                  final horizontalMaxWidth = (constraints.maxWidth -
                           2 * OnoteSpace.x4)
-                      .clamp(0.0, OnoteSize.ribbonLabelWidth);
+                      .clamp(0.0, OnoteSize.writingToolbarMaxWidth);
+                  final horizontalWidth = math.min(
+                      _writingToolbarHorizontalSize?.width ?? horizontalMaxWidth,
+                      horizontalMaxWidth);
                   final horizontalMaxHeight = math.min(
                       3 * OnoteSize.ribbon, constraints.maxHeight / 2);
                   final dockedVertical =
@@ -1378,7 +1381,7 @@ class _AppShellState extends State<AppShell> {
                   final toolbarWidth =
                       vertical ? OnoteSize.writingRail : horizontalWidth;
                   final horizontalHeight = math.min(
-                      _writingToolbarHorizontalHeight ?? OnoteSize.ribbon,
+                      _writingToolbarHorizontalSize?.height ?? OnoteSize.ribbonCompact,
                       horizontalMaxHeight);
                   final toolbarHeight = vertical
                       ? math.min(760.0, constraints.maxHeight - 16)
@@ -1391,11 +1394,19 @@ class _AppShellState extends State<AppShell> {
                           _writingToolbarFloatingVertical) {
                         return;
                       }
-                      final height =
-                          _writingToolbarGeometry.currentContext?.size?.height;
-                      if (height != null &&
-                          height != _writingToolbarHorizontalHeight) {
-                        setState(() => _writingToolbarHorizontalHeight = height);
+                      final size = _writingToolbarGeometry.currentContext?.size;
+                      if (size != null && size != _writingToolbarHorizontalSize) {
+                        setState(() {
+                          final center = (constraints.maxWidth - horizontalWidth) / 2;
+                          if (!_writingToolbarDragging &&
+                              (_writingToolbarOffset.dx - center).abs() < .5) {
+                            _writingToolbarOffset = Offset(
+                              (constraints.maxWidth - size.width) / 2,
+                              _writingToolbarOffset.dy,
+                            );
+                          }
+                          _writingToolbarHorizontalSize = size;
+                        });
                       }
                     });
                   }
@@ -1541,22 +1552,24 @@ class _AppShellState extends State<AppShell> {
                         curve: Curves.easeOutCubic,
                         child: Material(
                           key: const ValueKey('writing-toolbar'),
-                          elevation: 10,
+                          elevation: 3,
+                          color: Theme.of(context).colorScheme.surface,
+                          surfaceTintColor: Colors.transparent,
                           clipBehavior: Clip.antiAlias,
                           borderRadius: BorderRadius.circular(12),
                           child: AnimatedContainer(
                             key: _writingToolbarGeometry,
                             duration: Duration.zero,
                             curve: Curves.easeOutCubic,
-                            width: toolbarWidth,
+                            width: vertical ? toolbarWidth : null,
                             height: vertical ? toolbarHeight : null,
                             constraints: BoxConstraints(
-                                maxHeight: vertical
-                                    ? toolbarHeight
-                                    : horizontalMaxHeight),
+                                maxWidth: vertical ? toolbarWidth : horizontalMaxWidth,
+                                maxHeight: vertical ? toolbarHeight : horizontalMaxHeight),
                             child: Flex(
                                 direction:
                                     vertical ? Axis.vertical : Axis.horizontal,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   GestureDetector(
                                     key: const ValueKey(
@@ -1576,11 +1589,16 @@ class _AppShellState extends State<AppShell> {
                                           size: 20),
                                     ),
                                   ),
-                                  Expanded(
-                                    child: CommandBar(
-                                      app: app,
-                                      drawOnly: true,
-                                      verticalDrawOnly: vertical,
+                                  Flexible(
+                                    fit: vertical ? FlexFit.tight : FlexFit.loose,
+                                    child: ScrollConfiguration(
+                                      behavior: ScrollConfiguration.of(context)
+                                          .copyWith(scrollbars: !vertical),
+                                      child: CommandBar(
+                                        app: app,
+                                        drawOnly: true,
+                                        verticalDrawOnly: vertical,
+                                      ),
                                     ),
                                   ),
                                   IconButton(
@@ -1611,7 +1629,7 @@ class _AppShellState extends State<AppShell> {
           );
         }
         _writingToolbarPlaced = false;
-        _writingToolbarHorizontalHeight = null;
+        _writingToolbarHorizontalSize = null;
         _writingToolbarDock = _WritingToolbarDock.floating;
         _writingToolbarDragStart = null;
         _writingToolbarDragOrigin = null;

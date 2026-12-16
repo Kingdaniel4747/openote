@@ -329,7 +329,7 @@ class _CommandBarState extends State<CommandBar> {
       ],
       if (_tab == 3 && !widget.titlebarOnly && !widget.drawOnly) ...[
         page.layout, page.paperSize, page.landscape, page.background,
-        app.hasPdfSlideContent, app.splitViewEnabled, app.snapToGrid,
+        app.hasPdfSlideContent, app.splitViewEnabled,
         for (final id in app.selectedIds)
           (id, app.blocks.where((block) => block.id == id).firstOrNull?.type),
       ],
@@ -347,6 +347,7 @@ class _CommandBarState extends State<CommandBar> {
         color: scheme.surface,
         child: RibbonLabels(
           visible: true,
+          compact: true,
           child: SingleChildScrollView(
             child: _drawRow(context, vertical: widget.verticalDrawOnly),
           ),
@@ -943,7 +944,7 @@ class _CommandBarState extends State<CommandBar> {
         ),
       );
       return SizedBox(
-        width: OnoteSize.inkSizeControl,
+        width: vertical ? OnoteSize.writingRail : OnoteSize.inkSizeControl,
         child: writingLabels
             ? Column(mainAxisSize: MainAxisSize.min, children: [
                 slider,
@@ -985,8 +986,8 @@ class _CommandBarState extends State<CommandBar> {
           .where((entry) => app.toolbarPresetVisible(colourTool, entry.$1)))
         Padding(
           padding: vertical
-              ? const EdgeInsets.symmetric(vertical: 2)
-              : const EdgeInsets.symmetric(horizontal: 2),
+              ? const EdgeInsets.all(OnoteSpace.x1)
+              : const EdgeInsets.symmetric(horizontal: OnoteSpace.x1),
           child: InkWell(
             key: ValueKey('ink-preset-$i'),
             borderRadius: BorderRadius.circular(99),
@@ -1065,8 +1066,8 @@ class _CommandBarState extends State<CommandBar> {
         if (onoteColorFromHex(hex) case final custom?)
           Padding(
             padding: vertical
-                ? const EdgeInsets.symmetric(vertical: 2)
-                : const EdgeInsets.symmetric(horizontal: 2),
+                ? const EdgeInsets.all(OnoteSpace.x1)
+                : const EdgeInsets.symmetric(horizontal: OnoteSpace.x1),
             child: Tooltip(
               message: 'Use colour / right-click to remove',
               child: GestureDetector(
@@ -1083,7 +1084,7 @@ class _CommandBarState extends State<CommandBar> {
           ),
     ];
 
-    final children = <Widget>[
+    final tools = <Widget>[
       toolButton(Tool.select, Icons.near_me_outlined, 'Select / move  (V)',
           shortLabel: 'Select'),
       toolButton(Tool.pen, Icons.brush_outlined, 'Pen  (P)'),
@@ -1114,20 +1115,29 @@ class _CommandBarState extends State<CommandBar> {
         app.rulerVisible,
         () => app.setRulerVisible(!app.rulerVisible),
       ),
-      _Div(vertical: vertical),
+    ];
+    final options = <Widget>[
       if (inkActive) ...[
         if (vertical)
+          for (var i = 0; i < swatches.length; i += 3)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: swatches.skip(i).take(3).toList(),
+            )
+        else if (writingLabels)
           Wrap(alignment: WrapAlignment.center, children: swatches)
         else
           ...swatches,
-        gap(20),
+        gap(writingLabels ? OnoteSpace.x2 : OnoteSpace.x7),
         Container(
           padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: .055),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: scheme.outline.withValues(alpha: .22)),
-          ),
+          decoration: vertical
+              ? null
+              : BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .055),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: scheme.outline.withValues(alpha: .22)),
+                ),
           child: Flex(
             direction: vertical ? Axis.vertical : Axis.horizontal,
             mainAxisSize: MainAxisSize.min,
@@ -1245,17 +1255,32 @@ class _CommandBarState extends State<CommandBar> {
           ),
         sizeSlider(key: const ValueKey('eraser-size'), eraser: true),
       ],
-      gap(12),
-      gap(),
     ];
     if (vertical) {
-      return Column(mainAxisSize: MainAxisSize.min, children: children);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        ...tools,
+        if (options.isNotEmpty) ...[const _Div(vertical: true), ...options],
+      ]);
     }
     if (writingLabels) {
-      return Wrap(crossAxisAlignment: WrapCrossAlignment.center,
-          children: children);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: OnoteSpace.x1),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Wrap(alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center, children: tools),
+          if (options.isNotEmpty)
+            Wrap(alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center, children: options),
+        ]),
+      );
     }
-    return FixedToolbar(children: children);
+    return FixedToolbar(children: [
+      ...tools,
+      const _Div(),
+      ...options,
+      gap(12),
+      gap(),
+    ]);
   }
 }
 

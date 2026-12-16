@@ -294,16 +294,6 @@ class PageFace extends StatelessWidget {
         ),
       const _Sep(),
       CommandButton(
-        icon: app.snapToGrid ? Icons.grid_goldenratio : Icons.grid_off,
-        label: 'Snap to grid',
-        tooltip: app.snapToGrid
-            ? 'Snap to grid: ON (grid shows while dragging)'
-            : 'Snap to grid: OFF — free placement',
-        selected: app.snapToGrid,
-        onPressed: app.toggleSnap,
-      ),
-      const _Sep(),
-      CommandButton(
         icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         label: dark ? 'Light' : 'Dark',
         tooltip: dark ? 'Switch to light mode' : 'Switch to dark mode',

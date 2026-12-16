@@ -199,8 +199,7 @@ void main() {
         ..penColor = 2
         ..eraserMode = EraserMode.stroke
         ..spellCheckEnabled = false
-        ..penProximitySwitch = false
-        ..snapToGrid = false;
+        ..penProximitySwitch = false;
       app.reloadNodes();
       await app
           .selectPage(app.nodes.firstWhere((n) => n.kind == NodeKind.page).id);

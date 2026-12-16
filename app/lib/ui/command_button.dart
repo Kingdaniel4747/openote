@@ -31,18 +31,28 @@ import '../theme/tokens.dart';
 /// same here as it does on an `IconButton` — one greyed vocabulary across the
 /// bar, per §7a.2.
 class RibbonLabels extends InheritedWidget {
-  const RibbonLabels({super.key, required this.visible, required super.child});
+  const RibbonLabels({
+    super.key,
+    required this.visible,
+    this.compact = false,
+    required super.child,
+  });
   final bool visible;
+  final bool compact;
 
-  static double heightOf(BuildContext context) => of(context) == true
-      ? OnoteSize.ribbon
-      : OnoteSize.ribbonCompact;
+  static double heightOf(BuildContext context) {
+    final labels = context.dependOnInheritedWidgetOfExactType<RibbonLabels>();
+    return labels != null && labels.visible && !labels.compact
+        ? OnoteSize.ribbon
+        : OnoteSize.ribbonCompact;
+  }
 
   static bool? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<RibbonLabels>()?.visible;
 
   @override
-  bool updateShouldNotify(RibbonLabels oldWidget) => oldWidget.visible != visible;
+  bool updateShouldNotify(RibbonLabels oldWidget) =>
+      oldWidget.visible != visible || oldWidget.compact != compact;
 }
 
 class CommandButton extends StatelessWidget {
@@ -92,7 +102,7 @@ class CommandButton extends StatelessWidget {
           child: TextButton(
             onPressed: onPressed,
             style: TextButton.styleFrom(
-              minimumSize: Size(0, labels ? OnoteSize.ribbon : OnoteSize.ribbonCompact),
+              minimumSize: Size(0, RibbonLabels.heightOf(context)),
               padding: const EdgeInsets.symmetric(horizontal: OnoteSpace.x3),
               enabledMouseCursor: SystemMouseCursors.click,
               foregroundColor: selected ? primary : s.textPrimary,

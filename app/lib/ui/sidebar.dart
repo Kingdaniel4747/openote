@@ -126,7 +126,10 @@ class _PageListState extends State<_PageList> {
         }
       },
       ids: [for (final page in visible) page.id],
-      widths: [for (final page in visible) height(page)],
+      widths: [
+        for (final page in visible)
+          height(page) + (widget.compact ? OnoteSpace.x2 : 0),
+      ],
       disabledId: _renamingId,
       dragGroups: branches,
       allowExternalDrops: true,

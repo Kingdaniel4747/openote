@@ -176,8 +176,7 @@ void main() {
       await t.pumpWidget(MaterialApp(home: AppShell(app: app)));
       await t.pump();
       app.setWritingMode(true);
-      await t.pump();
-      await t.pump();
+      await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(t.getSize(find.byType(PageCanvas)).width, greaterThan(1000));
       expect(t.getSize(find.byType(PageCanvas)).height, greaterThan(700));
@@ -186,22 +185,31 @@ void main() {
           t.getRect(find.byKey(const ValueKey('writing-toolbar')));
       expect(initialToolbar.center.dx, closeTo(700, 1));
       expect(initialToolbar.top, closeTo(8, 1));
+      expect(initialToolbar.width, lessThan(650));
       expect(find.text('Pen'), findsOneWidget);
       await t.tap(find.byTooltip('Pen  (P)'));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(find.text('Pen width').hitTestable(), findsOneWidget);
       expect(find.byKey(const ValueKey('ink-size')).hitTestable(),
           findsOneWidget);
 
       await t.drag(
         find.byKey(const ValueKey('writing-toolbar-drag-handle')),
-        const Offset(-400, 86),
+        const Offset(-650, 86),
       );
       await t.pumpAndSettle();
       final dockedToolbar =
           t.getRect(find.byKey(const ValueKey('writing-toolbar')));
       expect(dockedToolbar.left, closeTo(8, 1));
       expect(dockedToolbar.height, greaterThan(dockedToolbar.width));
+      expect(dockedToolbar.width, lessThan(110));
+      final swatches = [
+        for (var i = 0; i < 6; i++)
+          t.getCenter(find.byKey(ValueKey('ink-preset-$i'))),
+      ];
+      expect(swatches[0].dy, swatches[2].dy);
+      expect(swatches[0].dx, swatches[3].dx);
+      expect(swatches[3].dy, greaterThan(swatches[0].dy));
       final penLabel = find.text('Pen');
       expect(penLabel.hitTestable(), findsOneWidget);
       expect(t.getSize(penLabel).width, greaterThan(t.getSize(penLabel).height));
@@ -493,10 +501,6 @@ void main() {
     testWidgets('a lasso-selected block follows one finger, not the canvas',
         (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
-      // Ink remains freehand even when object snapping is enabled. The object
-      // grid must not flash behind a lasso move, and release must not quantise
-      // handwriting to a cell.
-      app.snapToGrid = true;
       app.setTool(Tool.lasso);
       await t.pumpWidget(MaterialApp(
           home: Scaffold(
@@ -534,11 +538,7 @@ void main() {
       await finger.moveBy(const Offset(80, 30));
       await t.pump();
       expect(app.draggingBlock, isTrue);
-      expect(
-          find.byWidgetPredicate((widget) =>
-              widget is CustomPaint &&
-              widget.painter.runtimeType.toString() == '_DragGridPainter'),
-          findsNothing);
+      expect(app.alignGuides, isEmpty);
       await finger.up();
       await t.pump();
       expect(selected.x, closeTo(inkBefore.dx + pageDelta.dx, .1));
@@ -670,7 +670,6 @@ void main() {
     });
     testWidgets('holding a table moves it and uses object snapping', (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
-      app.snapToGrid = true;
       app.setTool(Tool.select);
       final table = app.addBlock(
           Block(type: BlockType.table, x: 180, y: 220, w: 320, content: {
@@ -701,8 +700,8 @@ void main() {
       await t.pump();
       expect(app.draggingBlock, isFalse);
       expect(find.byType(SelectionToolbar), findsOneWidget);
-      expect(table.x % app.gridSize, closeTo(0, .01));
-      expect(table.y % app.gridSize, closeTo(0, .01));
+      expect(table.x, closeTo(180 + 70 / app.canvas.scale, .01));
+      expect(table.y, closeTo(220 + 45 / app.canvas.scale, .01));
 
       final beforeMouse = table.x;
       final mouse = await t.startGesture(t.getCenter(cell),

@@ -1333,25 +1333,6 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  bool snapToGrid = true; // on by default; the grid only shows while dragging
-
-  /// Held down mid-drag to invert [snapToGrid] for THIS drag only.
-  ///
-  /// "if im in grid mode, holding down ctrl while moving puts that one in free
-  /// form and leaves the rest in their grid pattern, but as soon as i release
-  /// it it goes back to grid, and vice versa."
-  ///
-  /// Set by the canvas from the live keyboard on every pointer move, so a
-  /// modifier pressed or released PART WAY through a drag takes effect
-  /// immediately rather than at the moment the drag began. It is deliberately
-  /// a plain flag rather than a keyboard read in here: the state layer has no
-  /// business knowing about hardware, and a settable flag is what makes the
-  /// behaviour testable without simulating key events.
-  bool snapOverride = false;
-
-  /// Whether placement snaps right now — the mode plus any live override.
-  /// Every drag-time decision reads THIS, never [snapToGrid] directly.
-  bool get effectiveSnap => snapOverride ? !snapToGrid : snapToGrid;
   int penColor = 0;
   int highlighterColor = 0;
 
@@ -2129,61 +2110,75 @@ class AppState extends ChangeNotifier
 
   /// Guides to draw while dragging (CANVAS-7), and the snap they imply.
   List<AlignGuide> alignGuides = const [];
-  Offset _pendingSnap = Offset.zero;
+  Offset _visibleSnapOffset = Offset.zero;
 
   /// Recompute guides for the current selection against its neighbours.
   ///
   /// [scale] converts the fixed screen-pixel tolerance into page units, so the
   /// guide feels equally sticky at every zoom — a fixed page-unit threshold is
   /// unreachable zoomed out and glue-like zoomed in.
-  void updateAlignGuides(double scale) {
-    if (selectedIds.isEmpty || snapToGrid) {
-      // Snap-to-grid already decides placement; two competing snaps fight.
-      if (alignGuides.isNotEmpty) {
-        alignGuides = const [];
-        _pendingSnap = Offset.zero;
+  void dragSelectionBy(double dx, double dy, double scale) {
+    // Each event starts from the freely dragged position, even when the last
+    // rendered position was snapped. This makes letting go of a guide smooth.
+    final rawDelta = Offset(dx, dy) - _visibleSnapOffset;
+    final moving = _unionRect(selectedIds)?.shift(rawDelta);
+    final result = moving == null
+        ? const SnapResult(offset: Offset.zero, guides: [])
+        : findAlignment(moving, _alignmentNeighbours(selectedIds), threshold: 7 / scale);
+    alignGuides = result.guides;
+    _visibleSnapOffset = result.offset;
+    final visibleDelta = rawDelta + result.offset;
+    moveSelectedBy(visibleDelta.dx, visibleDelta.dy);
+  }
+
+  Offset updateResizeGuides(Block block,
+      {required bool width, required bool height, required bool uniform,
+      required double scale}) {
+    // Right/bottom handles follow the page axes only for unrotated blocks.
+    if (block.type == BlockType.image && block.rotation % 360 != 0) {
+      clearAlignGuides();
+      return Offset.zero;
+    }
+    final result = findResizeAlignment(blockVisualBounds(block),
+        _alignmentNeighbours({block.id}),
+        width: width, height: height, uniform: uniform, threshold: 7 / scale);
+    alignGuides = result.guides;
+    notifyListeners();
+    return result.offset;
+  }
+
+  Iterable<Rect> _alignmentNeighbours(Set<String> exclude) sync* {
+    for (final block in blocks) {
+      if (!exclude.contains(block.id) &&
+          block.type != BlockType.ink &&
+          block.content['background'] != true) {
+        yield blockVisualBounds(block);
       }
-      return;
     }
-    final moving = _unionRect(selectedIds);
-    if (moving == null) return;
-    final others = [
-      for (final b in blocks)
-        if (!selectedIds.contains(b.id)) _rectOf(b),
-    ];
-    final r = findAlignment(moving, others, threshold: 7.0 / scale);
-    alignGuides = r.guides;
-    _pendingSnap = r.offset;
   }
 
-  /// Apply the snap the guides promised, on drag end.
-  ///
-  /// Deliberately at the END rather than live: nudging mid-drag makes the
-  /// block jitter against the pointer, which reads as the app fighting you.
-  void applyAlignSnap() {
-    if (_pendingSnap != Offset.zero) {
-      moveSelectedBy(_pendingSnap.dx, _pendingSnap.dy);
-      _pendingSnap = Offset.zero;
-    }
+  void clearAlignGuides() {
+    _visibleSnapOffset = Offset.zero;
+    if (alignGuides.isEmpty) return;
     alignGuides = const [];
+    notifyListeners();
   }
-
-  Rect _rectOf(Block b) =>
-      Rect.fromLTWH(b.x, b.y, b.w, b.h ?? renderSizes[b.id]?.height ?? 60);
 
   Rect? _unionRect(Set<String> ids) {
     Rect? out;
-    for (final b in blocks.where((b) => ids.contains(b.id))) {
-      final r = _rectOf(b);
+    for (final b in blocks.where((b) =>
+        ids.contains(b.id) && b.type != BlockType.ink)) {
+      final r = blockVisualBounds(b);
       out = out == null ? r : out.expandToInclude(r);
     }
     return out;
   }
 
-  // True while a block is being dragged — the canvas shows a faint grid then.
+  // True while a block is being dragged.
   bool draggingBlock = false;
   void setDragging(bool v) {
     if (draggingBlock == v) return;
+    if (!v) clearAlignGuides();
     draggingBlock = v;
     notifyListeners();
   }
@@ -5866,11 +5861,8 @@ class AppState extends ChangeNotifier
 
   // ── Selection & block ops ──────────────────────────────────────────────
 
-  // Snap step comes from the page's own grid (Data Model Spec §3), so a page's
-  // stored gridSize actually drives placement instead of being dead state.
+  // Grid spacing for the selected paper background.
   double get gridSize => pageProps.gridSize;
-  double snap(double v) =>
-      effectiveSnap ? (v / gridSize).round() * gridSize : v;
 
   /// The equation editor that has the keyboard, so the toolbar's **Maths** tab
   /// can drive it (v0.18 §5.2, revised).
@@ -6235,13 +6227,9 @@ class AppState extends ChangeNotifier
 
   Block addBlock(Block b, {bool recordUndo = true}) {
     if (recordUndo) pushUndo();
-    b
-      ..x = snap(b.x)
-      ..y = snap(b.y)
-      ..placement = snapToGrid ? 'snapped' : 'free'
-      ..z = (blocks.isEmpty
-          ? 0
-          : blocks.map((e) => e.z).reduce((a, c) => a > c ? a : c) + 1);
+    b.z = blocks.isEmpty
+        ? 0
+        : blocks.map((e) => e.z).reduce((a, c) => a > c ? a : c) + 1;
     clampBlockToPage(b);
     blocks.add(b);
     markDirty();
@@ -6552,22 +6540,11 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Snap + clamp all selected at drag end. Ongoing left-margin alignment:
-  /// if a block lands near the invisible writing margin, tuck it to the
-  /// margin so everything stays neat (matches the smart initial placement).
+  /// Apply the visible alignment and keep the selection on the page.
   void settleSelected() {
+    clearAlignGuides();
     for (final b in blocks.where((b) => selectedIds.contains(b.id))) {
-      if (b.type != BlockType.ink) {
-        if ((b.x - pageLeftMargin).abs() < 26) {
-          b.x = pageLeftMargin;
-        } else if (effectiveSnap) {
-          b.x = snap(b.x);
-        }
-        if (effectiveSnap) b.y = snap(b.y);
-        // The block records the mode it was actually DROPPED in, so one box
-        // pulled out of the grid stays out and everything else stays in.
-        b.placement = effectiveSnap ? 'snapped' : 'free';
-      }
+      if (b.type != BlockType.ink) b.placement = 'free';
       clampBlockToPage(b);
     }
     markDirty();
@@ -6597,11 +6574,6 @@ class AppState extends ChangeNotifier
     tool = t;
     if (_hasInkSize(t)) penSize = inkSizeFor(t);
     if (t != Tool.select) select(null);
-    notifyListeners();
-  }
-
-  void toggleSnap() {
-    snapToGrid = !snapToGrid;
     notifyListeners();
   }
 

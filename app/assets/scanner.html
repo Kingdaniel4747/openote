@@ -85,7 +85,19 @@
     }
     dialog::backdrop { background: rgb(16 13 32 / .65) }
     h2 { margin: 0; font-size: 1.25rem }
-    .crop-area { padding: 1.375rem; margin-block: .25rem }
+    .crop-area { position: relative; padding: 1.375rem; margin-block: .25rem }
+    #crop-loupe {
+      position: absolute;
+      inset: .25rem .25rem auto auto;
+      width: 6rem;
+      height: 6rem;
+      border: 2px solid white;
+      border-radius: .75rem;
+      background: var(--canvas);
+      box-shadow: 0 2px 6px #0006;
+      pointer-events: none;
+    }
+    #crop-loupe.left { inset-inline: .25rem auto }
     .crop-frame { position: relative; width: fit-content; margin: auto }
     #crop-image { display: block; max-width: 100%; max-height: 55vh }
     .corner {
@@ -142,6 +154,7 @@
       <div class="crop-frame">
         <canvas id="crop-image" aria-describedby="crop-help"></canvas>
       </div>
+      <canvas id="crop-loupe" width="192" height="192" aria-hidden="true" hidden></canvas>
     </div>
     <p id="crop-status" role="status"></p>
     <div class="crop-actions">
@@ -236,6 +249,8 @@
     const cropDialog = byId('crop');
     const cropCanvas = byId('crop-image');
     const cropInk = cropCanvas.getContext('2d');
+    const loupe = byId('crop-loupe');
+    const loupeInk = loupe.getContext('2d');
     const cropStatus = byId('crop-status');
     const cropApply = byId('crop-apply');
     let editing;
@@ -263,6 +278,7 @@
         const bounds = cropCanvas.getBoundingClientRect();
         moveCorner(index, (event.clientX - bounds.left) / bounds.width,
           (event.clientY - bounds.top) / bounds.height);
+        drawLoupe(index, bounds);
       };
       handle.addEventListener('pointerdown', event => {
         if (!event.isPrimary || event.button !== 0 || !points || cropping) return;
@@ -272,6 +288,7 @@
       handle.addEventListener('pointermove', event => {
         if (handle.hasPointerCapture(event.pointerId) && points && !cropping) move(event);
       });
+      handle.addEventListener('lostpointercapture', () => { loupe.hidden = true; });
       handle.addEventListener('keydown', event => {
         const delta = {
           ArrowLeft: [-1, 0], ArrowRight: [1, 0],
@@ -285,6 +302,29 @@
       });
       return handle;
     });
+
+    function drawLoupe(index, bounds) {
+      const {x, y} = points[index];
+      const half = loupe.width / 2;
+      const scale = 3 * loupe.width / 96;
+      const width = bounds.width * scale;
+      const height = bounds.height * scale;
+      loupeInk.clearRect(0, 0, loupe.width, loupe.height);
+      loupeInk.drawImage(cropImage, half - x * width, half - y * height, width, height);
+      loupeInk.beginPath();
+      loupeInk.moveTo(half - 12, half);
+      loupeInk.lineTo(half + 12, half);
+      loupeInk.moveTo(half, half - 12);
+      loupeInk.lineTo(half, half + 12);
+      loupeInk.strokeStyle = '#181525';
+      loupeInk.lineWidth = 6;
+      loupeInk.stroke();
+      loupeInk.strokeStyle = '#fff';
+      loupeInk.lineWidth = 2;
+      loupeInk.stroke();
+      loupe.classList.toggle('left', index === 1);
+      loupe.hidden = false;
+    }
 
     function moveCorner(index, x, y) {
       const clamp = value => Math.max(0, Math.min(1, value));
@@ -435,6 +475,7 @@
       if (cropping) event.preventDefault();
     });
     cropDialog.addEventListener('close', () => {
+      loupe.hidden = true;
       editing = null;
       cropImage = null;
       points = null;
@@ -555,23 +596,27 @@
       byId(button).addEventListener('click', () => byId(input).click());
       byId(input).addEventListener('change', event => {
         let rejected = false;
+        let captured;
         for (const file of event.target.files) {
           const mime = fileType(file);
           if (!mime || !file.size) {
             rejected = true;
             continue;
           }
-          queue.push({
+          const entry = {
             id: Array.from(crypto.getRandomValues(new Uint8Array(12)),
               byte => byte.toString(16).padStart(2, '0')).join(''),
             file, mime, url: mime.startsWith('image/') ? URL.createObjectURL(file) : null,
-          });
+          };
+          queue.push(entry);
+          if (input === 'camera' && entry.url) captured = entry;
         }
         event.target.value = '';
         renderQueue();
         status.textContent = rejected
           ? t('Choose a non-empty image or PDF.', 'Wähle ein Bild oder PDF mit Inhalt.')
           : '';
+        if (captured) openCrop(captured);
       });
     }
   </script>

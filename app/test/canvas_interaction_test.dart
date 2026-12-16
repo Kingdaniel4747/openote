@@ -182,6 +182,41 @@ void main() {
       expect(link.x, closeTo(at.dx, 60));
     });
 
+    testWidgets('side grips are centered on the stroke and width snaps live',
+        (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final image = app.addBlock(
+          Block(type: BlockType.image, x: 200, y: 200, w: 180, h: 120));
+      app.addBlock(
+          Block(type: BlockType.image, x: 200, y: 390, w: 225, h: 150));
+      app.select(image.id);
+      await pump(t);
+      Finder grip(MouseCursor cursor, Size size) => find.descendant(
+          of: find.byWidgetPredicate((w) => w is MouseRegion && w.cursor == cursor),
+          matching: find.byWidgetPredicate((w) =>
+              w is Container && w.constraints?.smallest == size));
+      final right = grip(SystemMouseCursors.resizeLeftRight, const Size(10, 28));
+      final bottom = grip(SystemMouseCursors.resizeUpDown, const Size(28, 10));
+      final selectedBlock = find.ancestor(of: right, matching: find.byType(BlockView));
+      final frame = t.getRect(find.descendant(
+          of: selectedBlock,
+          matching: find.byWidgetPredicate(
+              (w) => w is SizedBox && w.key is GlobalKey)).first);
+      expect(t.getCenter(right).dx, closeTo(frame.right - app.canvas.scale, .01));
+      expect(t.getCenter(bottom).dy, closeTo(frame.bottom - app.canvas.scale, .01));
+      final gesture = await t.startGesture(t.getCenter(right));
+      await gesture.moveBy(Offset(38 * app.canvas.scale, 0));
+      await gesture.moveBy(Offset(3 * app.canvas.scale, 0));
+      await t.pump();
+      expect(image.w, closeTo(225, .01));
+      expect(app.alignGuides, isNotEmpty);
+      await gesture.up();
+      await t.pump();
+      expect(image.w, closeTo(225, .01));
+      expect(app.alignGuides, isEmpty);
+      app.cancelPendingSave();
+    });
+
     testWidgets('bottom-right rotation handle rotates media and supports undo',
         (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
@@ -189,11 +224,19 @@ void main() {
           Block(type: BlockType.image, x: 200, y: 200, w: 180, h: 120));
       app.select(image.id);
       await pump(t);
-      final handle = find.byTooltip('Rotate');
+      final handle = find.byKey(const ValueKey('block-corner-grip'));
       expect(handle, findsOneWidget);
-      final gesture = await t.startGesture(t.getCenter(handle));
-      await gesture.moveBy(const Offset(0, 25));
-      await gesture.moveBy(const Offset(0, 60));
+      final start = t.getCenter(handle);
+      final center = t.getCenter(find.byType(ImageBlockView));
+      final radial = start - center;
+      final tangent = Offset(-radial.dy, radial.dx) / radial.distance;
+      final gesture = await t.startGesture(start);
+      await gesture.moveBy(radial / radial.distance * 32);
+      expect(image.w, greaterThan(180));
+      expect(image.rotation, 0);
+      await t.pump();
+      await gesture.moveBy(tangent * 30);
+      await gesture.moveBy(tangent * 35);
       await t.pump();
       await gesture.up();
       expect(image.rotation, isNot(0));
@@ -216,19 +259,16 @@ void main() {
           matching: find
               .byWidgetPredicate((w) => w is SizedBox && w.key is GlobalKey));
       final center = t.getCenter(frame);
-      final handle = t.widget<GestureDetector>(find
-          .ancestor(
-              of: find.byTooltip('Rotate'),
-              matching: find.byType(GestureDetector))
-          .first);
+      final handle = t.widget<GestureDetector>(
+          find.byKey(const ValueKey('block-corner-grip')));
       // Exercise exact sub-degree updates independently of drag slop.
       handle.onPanStart!(
-          DragStartDetails(globalPosition: center + const Offset(100, 0)));
+          DragStartDetails(globalPosition: center + const Offset(600, 0)));
       void turn(double degrees) {
         final angle = degrees * math.pi / 180;
         handle.onPanUpdate!(DragUpdateDetails(
             globalPosition:
-                center + Offset(math.cos(angle), math.sin(angle)) * 100));
+                center + Offset(math.cos(angle), math.sin(angle)) * 600));
       }
 
       turn(.8);
@@ -289,13 +329,15 @@ void main() {
               matching: find.byWidgetPredicate(
                   (w) => w is SizedBox && w.key is GlobalKey));
           final center = t.getCenter(mediaFrame);
-          final start = t.getCenter(find.byTooltip('Rotate'));
+          final start = t.getCenter(find.byKey(const ValueKey('block-corner-grip')));
           final gesture = await t.startGesture(start);
           // Cross pan slop before measuring the gesture's starting direction.
-          await gesture.moveTo(start + const Offset(0, 25));
+          final radial = start - center;
+          final tangent = Offset(-radial.dy, radial.dx) / radial.distance;
+          await gesture.moveTo(start + tangent * 25);
           // The first accepted drag update can be adjusted by pan slop.
           // A subsequent event supplies an exact pointer position.
-          final pointer = start + const Offset(0, 30);
+          final pointer = start + tangent * 30;
           await gesture.moveTo(pointer);
           await t.pump();
           final vector = pointer - center;
@@ -342,14 +384,16 @@ void main() {
       app.select(image.id);
       await pump(t);
       final handleTransforms = t.widgetList<Transform>(find.ancestor(
-          of: find.byTooltip('Rotate'), matching: find.byType(Transform)));
+          of: find.byKey(const ValueKey('block-corner-grip')), matching: find.byType(Transform)));
       expect(handleTransforms.any((w) => w.transform.storage[1].abs() > .9),
           isTrue);
       final content = find.byType(ImageBlockView);
       final corner = t.getTopLeft(content);
       final resize = find.byWidgetPredicate((w) =>
           w is MouseRegion && w.cursor == SystemMouseCursors.resizeDownRight);
-      await t.drag(resize, const Offset(-30, 40));
+      final radial = t.getCenter(resize) - t.getCenter(content);
+      await t.drag(resize, radial / radial.distance * 52);
+      expect(image.rotation, 90);
       await t.pump();
       expect((t.getTopLeft(content) - corner).distance, lessThan(.01));
       expect(image.w, greaterThan(180));

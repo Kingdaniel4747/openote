@@ -1024,12 +1024,6 @@ class _PageCanvasState extends State<PageCanvas> {
     app.setDragging(true);
   }
 
-  bool get _selectionIsOnlyInk {
-    final selected = app.blocks.where((b) => app.selectedIds.contains(b.id));
-    return selected.isNotEmpty &&
-        selected.every((b) => b.type == BlockType.ink);
-  }
-
   // The object toolbar belongs to the selected container, not to a particular
   // editor. It remains available for text, equations and code while their
   // content is active, exactly as it already is for media and tables.
@@ -1055,9 +1049,10 @@ class _PageCanvasState extends State<PageCanvas> {
       app.pushUndo();
       _moveUndoPushed = true;
     }
-    app.moveSelectedBy(
+    app.dragSelectionBy(
       delta.dx / controller.scale,
       delta.dy / controller.scale,
+      controller.scale,
     );
   }
 
@@ -1627,9 +1622,10 @@ class _PageCanvasState extends State<PageCanvas> {
           app.pushUndo();
           _moveUndoPushed = true;
         }
-        app.moveSelectedBy(
+        app.dragSelectionBy(
           delta.dx / controller.scale,
           delta.dy / controller.scale,
+          controller.scale,
         );
       case _DragMode.none:
         break;
@@ -2082,27 +2078,6 @@ class _PageCanvasState extends State<PageCanvas> {
                         ),
                       ),
                     ),
-                    // Alignment grid — only visible while dragging a block
-                    // effectiveSnap, not snapToGrid: holding Ctrl mid-drag pulls
-                    // the block out of the grid, and the grid must stop being
-                    // drawn at the same moment or the overlay is telling the user
-                    // something that is no longer true.
-                    if (app.draggingBlock &&
-                        app.effectiveSnap &&
-                        !_selectionIsOnlyInk)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _DragGridPainter(
-                              controller: controller,
-                              gridSize: app.gridSize,
-                              dark: dark,
-                            ),
-                          ),
-                        ),
-                      ),
-                    // Alignment guides (CANVAS-7), above the grid so they read as
-                    // the stronger signal while dragging.
                     if (app.alignGuides.isNotEmpty)
                       Positioned.fill(
                         child: IgnorePointer(
@@ -2941,43 +2916,6 @@ class _PagePainter extends CustomPainter {
       old.sheets != sheets ||
       old.pdfHeaderHeight != pdfHeaderHeight ||
       old.pageSize != pageSize;
-}
-
-/// Faint alignment grid shown only while a block is being dragged.
-class _DragGridPainter extends CustomPainter {
-  _DragGridPainter({
-    required this.controller,
-    required this.gridSize,
-    required this.dark,
-  });
-  final CanvasController controller;
-  final double gridSize;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final step = gridSize * controller.scale;
-    if (step < 6) return;
-    final paint = Paint()
-      ..color = (dark ? OnoteColors.night200 : OnoteColors.paper200).withValues(
-        alpha: .7,
-      )
-      ..strokeWidth = 1;
-    final ox = controller.offset.dx % step;
-    final oy = controller.offset.dy % step;
-    for (var x = ox; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (var y = oy; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DragGridPainter old) =>
-      old.controller.scale != controller.scale ||
-      old.controller.offset != controller.offset ||
-      old.dark != dark;
 }
 
 /// Marquee rectangle + dashed outlines for selected ink blocks.

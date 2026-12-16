@@ -647,7 +647,6 @@ void main() {
       activeTester = t;
       if (!sqlite) return markTestSkipped('sqlite unavailable');
       app.pageProps.layout = paged ? 'paged' : 'canvas';
-      app.snapToGrid = true;
       app.saveHandwritingProfile(completedProfile());
       app.addBlock(Block(
           type: BlockType.text,
