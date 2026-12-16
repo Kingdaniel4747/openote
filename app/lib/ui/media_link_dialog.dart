@@ -5,6 +5,7 @@
 /// they can only be the same ten things if there is one definition of each.
 library;
 
+import 'text_context_menu.dart';
 import 'transfer_progress.dart';
 
 import 'package:flutter/foundation.dart';
@@ -96,6 +97,7 @@ class _MediaLinkDialogState extends State<MediaLinkDialog> {
             ),
             const SizedBox(height: 14),
             TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _url,
               autofocus: true,
               decoration: InputDecoration(
@@ -110,6 +112,7 @@ class _MediaLinkDialogState extends State<MediaLinkDialog> {
             ),
             const SizedBox(height: 10),
             TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _name,
               decoration: const InputDecoration(
                 labelText: 'Label (optional)',

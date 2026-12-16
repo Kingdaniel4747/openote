@@ -22,6 +22,7 @@
 ///    floating panel (v0.20 §A.5).
 library;
 
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -142,6 +143,7 @@ class _SourcePanelState extends State<_SourcePanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
+                  contextMenuBuilder: onoteDefaultTextContextMenu,
                   controller: _source,
                   autofocus: true,
                   maxLines: null,

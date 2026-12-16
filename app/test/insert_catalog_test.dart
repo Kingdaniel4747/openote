@@ -64,15 +64,12 @@ void main() {
       expect(kInsertItems.length, 10);
     });
 
-    test('the ribbon is one row, in the order it has always been', () {
-      // The owner, after a release that split it into three groups and took
-      // the words off four of them: "i dont love the new menu stuff though, i
-      // think we go back to what we had before."
+    test('the ribbon groups equation, table, code and board in that order', () {
       expect(kInsertRibbon.map((i) => i.id).toList(), [
         'text',
         'equation',
-        'code',
         'table',
+        'code',
         'board',
         'image',
         'pdf',
@@ -246,8 +243,8 @@ void main() {
     });
 
     testWidgets(
-        'compacts instead of scrolling once the ribbon runs past a '
-        '700px window', (tester) async {
+        'hides labels when the commands fit as symbols at 700 px',
+        (tester) async {
       // A narrow window still folds commands that do not fit, even after
       // removing unused insert actions from the catalogue.
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
@@ -266,18 +263,12 @@ void main() {
 
       expect(find.byType(Scrollable), findsNothing,
           reason: 'the old rescue is gone — nothing here scrolls any more');
-      expect(find.byTooltip('More commands'), findsOneWidget,
-          reason: 'commands that do not fit must remain reachable');
-
-      // Whatever folded is REACHABLE, not simply gone.
-      await tester.tap(find.byTooltip('More commands'));
-      await tester.pumpAndSettle();
-      final visible = kInsertRibbon
-          .where((i) => find.text(i.label).evaluate().isNotEmpty)
-          .length;
-      expect(visible, kInsertRibbon.length,
-          reason: 'every item is on screen SOMEWHERE — inline or in the '
-              'fold — once the menu is open');
+      expect(find.byTooltip('More commands').hitTestable(), findsNothing);
+      for (final item in kInsertRibbon) {
+        expect(find.text(item.label), findsNothing, reason: item.id);
+        expect(find.byTooltip(item.label).hitTestable(), findsOneWidget,
+            reason: item.id);
+      }
       app.cancelPendingSave();
     });
   });

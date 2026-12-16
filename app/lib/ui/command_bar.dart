@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../editor/list_editing.dart';
 import '../canvas/media_drop.dart';
 
 import '../markdown/md_syntax.dart';
+import '../model/tags.dart';
 import '../markdown/md_render.dart' show inlineHighlightColour;
 import '../state/app_state.dart';
 import '../platform/screen_capture.dart';
@@ -20,6 +22,7 @@ import 'fixed_toolbar.dart';
 import 'font_picker.dart';
 import 'insert_catalog.dart';
 import 'object_face.dart';
+import 'page_word_count.dart';
 import 'object_row.dart';
 import 'onote_switch.dart';
 import 'settings_dialog.dart';
@@ -93,7 +96,12 @@ class _PlannerButton extends StatelessWidget {
   final AppState app;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app.planner,
+    builder: _buildButton,
+  );
+
+  Widget _buildButton(BuildContext context, Widget? child) {
     final count = app.planner
         .agenda()
         .where((item) => !item.done && item.kind.name != 'event')
@@ -168,7 +176,7 @@ class _CommandBarState extends State<CommandBar> {
 
   /// Home is write and format, Insert is add, Draw is ink, and View owns page
   /// appearance and zoom. Actual stylus drawing opens Draw; hover does not.
-  static const _tabs = ['Home', 'Insert', 'Draw', 'View'];
+  static const _tabs = ['Home', 'Insert', 'Draw', 'Page'];
 
   AppState get app => widget.app;
 
@@ -289,8 +297,52 @@ class _CommandBarState extends State<CommandBar> {
         const WindowsCaptionButtons(),
       ];
 
+  List<Object?>? _lastInputs;
+  Widget? _cachedBar;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cachedBar = null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final page = app.pageProps;
+    final drawing = widget.drawOnly || _tab == 2;
+    final formatting = !widget.drawOnly && !widget.titlebarOnly && _tab == 0;
+    final inputs = [
+      app, widget.titlebarOnly, widget.drawOnly, widget.verticalDrawOnly, _tab,
+      app.openPanel, app.updateAvailable, app.findOpen,
+      app.pageId, objectFaceOf(app), app.canUndo, app.canRedo,
+      if (formatting) ...[
+        app.canFormatText, app.activeBlockFontSize, app.paragraphStyleAtCaret,
+        app.activeEditor?.block.content['font'],
+        app.lastColor, app.lastHighlight, ...app.marksAtCaret(),
+      ],
+      if (drawing) ...[
+        app.tool, app.penSize, app.eraserSize, app.eraserMode, app.rulerVisible,
+        app.shapeRecognition, app.hasInkSelection, app.inkEyedropperActive,
+        for (final brush in [Tool.pen, Tool.ballpoint, Tool.highlighter]) ...[
+          app.inkColorFor(brush), app.customInkColorFor(brush),
+          app.toolbarInkColorsFor(brush).join(','),
+        ],
+        app.hiddenPenPresets.join(','), app.hiddenHighlighterPresets.join(','),
+      ],
+      if (_tab == 3 && !widget.titlebarOnly && !widget.drawOnly) ...[
+        page.layout, page.paperSize, page.landscape, page.background,
+        app.hasPdfSlideContent, app.splitViewEnabled, app.snapToGrid,
+        for (final id in app.selectedIds)
+          (id, app.blocks.where((block) => block.id == id).firstOrNull?.type),
+      ],
+    ];
+    final cached = _cachedBar;
+    if (cached != null && listEquals(_lastInputs, inputs)) return cached;
+    _lastInputs = inputs;
+    return _cachedBar = _buildBar(context);
+  }
+
+  Widget _buildBar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (widget.drawOnly) {
       return Material(
@@ -402,6 +454,16 @@ class _CommandBarState extends State<CommandBar> {
                     const _SubjectBadge(
                         icon: Icons.functions, label: 'Equation'),
                   const Spacer(),
+                  if (constraints.maxWidth >= 800 && app.pageId != null)
+                    PageWordCount(app: app),
+                  if (constraints.maxWidth >= 800 && app.pageId != null)
+                    IconButton(
+                      icon: const Icon(Icons.toc, size: OnoteIcon.md),
+                      tooltip: tr(context, 'Page overview'),
+                      isSelected: AppState.pageOverviewViews.contains(app.openPanel),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: app.togglePageOverview,
+                    ),
                   if (WindowsWindowFrame.of(context)?.customChrome != true)
                     ..._utilityControls(context, scheme),
                 ],
@@ -411,8 +473,12 @@ class _CommandBarState extends State<CommandBar> {
           // ── Command row ──
           // Horizontally scrollable so a narrow window scrolls the controls
           // instead of throwing a RenderFlex overflow (style guide §7).
-          Container(
-            height: 44,
+          LayoutBuilder(builder: (context, constraints) {
+            final labels = constraints.maxWidth >= OnoteSize.ribbonLabelWidth;
+            return RibbonLabels(
+              visible: labels,
+              child: Container(
+            height: labels ? OnoteSize.ribbon : OnoteSize.ribbonCompact,
             // Flush left for the same reason as the tab row above it, so the
             // two rows share an edge instead of being inset by different
             // amounts. `IconButton` brings its own 8px, which is the margin.
@@ -446,235 +512,100 @@ class _CommandBarState extends State<CommandBar> {
                     : _tab == 2
                         ? _drawRow(context)
                         : _tab == 3
-                            ? PageFace(app: app)
+                            ? PageFace(
+                                app: app,
+                                showOverview: constraints.maxWidth < 800,
+                              )
                             : _homeRow(context),
               ),
             ),
           ),
+            );
+          }),
         ],
       ),
     );
   }
 
+  /// Home after the original's ribbon: style, font and size as fields, the
+  /// marks as plain glyphs, colours as split buttons, the kinds of line, and
+  /// Tag at the end. Every command keeps its place and greys out with no
+  /// text box, so the row never changes shape under the pointer.
   Widget _homeRow(BuildContext context) {
-    // Enable from state, not child build order (fixes the greyed-out bug).
     final canFormat = app.canFormatText;
-    // What is switched ON at the caret. With the markers collapsed to nothing
-    // in the editor, these buttons are the ONLY thing that can tell a student
-    // whether the word they are in is already bold — "just have it appear in
-    // the toolbar as on" was the whole request.
+    final why = tr(context, 'Click into a text box first');
     final active = app.marksAtCaret();
-    Widget fmt(IconData icon, String tip, VoidCallback fn, [MdInline? mark]) =>
-        IconButton(
-          icon: Icon(icon, size: 18),
-          tooltip: tr(context, tip),
-          visualDensity: VisualDensity.compact,
-          isSelected: mark != null && active.contains(mark),
+    Widget glyph(IconData icon, String name, VoidCallback fn,
+            [MdInline? mark]) =>
+        _HomeGlyph(
+          icon: icon,
+          tooltip: canFormat ? tr(context, name) : why,
+          selected: mark != null && active.contains(mark),
           onPressed: canFormat ? fn : null,
         );
-    final lcv = int.tryParse(app.lastColor, radix: 16) ?? 0;
-    final curColor = app.lastColor.length == 8
-        ? Color(((lcv & 0xFF) << 24) | (lcv >> 8))
-        : Color(0xFF000000 | lcv);
-    return FixedToolbar(
-      children: [
-        // **The row never changes shape.** An earlier revision collapsed the
-        // formatting commands to three group heads when nothing was focused, on
-        // the reasoning that a wall of greyed glyphs reads as broken. That traded
-        // one problem for a worse one: clicking into a text box made ~15 buttons
-        // appear and shoved everything to their right across the toolbar, so the
-        // control you were reaching for moved out from under the pointer at the
-        // exact moment you started using the app. Layout that moves while you aim
-        // at it is a harder failure than layout that looks quiet.
-        //
-        // So: "disabled ≠ hidden" (§7a.2) applies without exception here. Every
-        // command holds its position always; the ones that need a caret are
-        // greyed, and the hint at the end of the row — which only ever appears
-        // AFTER the last control, so it displaces nothing — says why.
-        fmt(
-          Icons.format_bold,
-          'Bold  (Ctrl+B)',
-          () => app.wrapSelection('**'),
-          MdInline.bold,
-        ),
-        fmt(
-          Icons.format_italic,
-          'Italic  (Ctrl+I)',
-          () => app.wrapSelection('*'),
-          MdInline.italic,
-        ),
-        fmt(
-          Icons.format_underlined,
-          'Underline  (Ctrl+U)',
-          () => app.wrapSelection('++'),
-          MdInline.underline,
-        ),
-        fmt(
-          Icons.strikethrough_s,
-          'Strikethrough',
-          () => app.wrapSelection('~~'),
-          MdInline.strike,
-        ),
-        fmt(
-          Icons.code,
-          'Inline code',
-          () => app.wrapSelection('`'),
-          MdInline.code,
-        ),
-        // Highlight — split button like the text colour (D8): the main area
-        // highlights in the last colour or takes the highlight off; the
-        // arrow opens the picker.
-        Tooltip(
-          message: tr(context, 'Highlight'),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: canFormat ? app.toggleHighlight : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.border_color,
-                    size: 18,
-                    color: !canFormat
-                        ? context.surfaces.textSecondary
-                        : active.contains(MdInline.highlight) ||
-                                active.contains(MdInline.highlightColour)
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                  ),
-                  Container(
-                    width: 18,
-                    height: 3,
-                    margin: const EdgeInsets.only(top: 1),
-                    color: canFormat
-                        ? inlineHighlightColour(app.lastHighlight, false)
-                        : context.surfaces.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: canFormat
-              ? () async {
-                  final hex = await showOnoteColorPicker(
-                    context,
-                    app,
-                    initial: app.lastHighlight,
-                  );
-                  if (hex != null) app.applyHighlightColor(hex);
-                }
-              : null,
-          child: Icon(
-            Icons.arrow_drop_down,
-            size: 18,
-            color: canFormat ? null : context.surfaces.textSecondary,
-          ),
-        ),
-        const _Div(),
-        fmt(Icons.title, 'Heading 1', () => app.toggleLinePrefix('# ')),
-        _TextBtn('H2', canFormat, () => app.toggleLinePrefix('## ')),
-        _TextBtn('H3', canFormat, () => app.toggleLinePrefix('### ')),
-        const _Div(),
-        fmt(
-          Icons.format_list_bulleted,
-          'Bullet list',
-          () => app.toggleList(ListKind.bullet),
-        ),
-        fmt(
-          Icons.format_list_numbered,
-          'Numbered list',
-          () => app.toggleList(ListKind.numbered),
-        ),
-        fmt(
-          Icons.check_box_outlined,
-          'Checkbox',
-          () => app.toggleList(ListKind.checkbox),
-        ),
-        fmt(Icons.format_quote, 'Quote', () => app.toggleLinePrefix('> ')),
-        const _Div(),
-        const _Div(),
-        // Text colour — split button (§7a.2): main area applies the current
-        // colour; the arrow opens the full picker (palette/wheel/RGBA).
-        Tooltip(
-          message: 'Apply text colour',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: canFormat ? () => app.applyTextColor(app.lastColor) : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.format_color_text,
-                    size: 18,
-                    color: canFormat ? null : context.surfaces.textSecondary,
-                  ),
-                  Container(
-                    width: 18,
-                    height: 3,
-                    margin: const EdgeInsets.only(top: 1),
-                    color:
-                        canFormat ? curColor : context.surfaces.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        InkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: canFormat
-              ? () async {
-                  final hex = await showOnoteColorPicker(
-                    context,
-                    app,
-                    initial: app.lastColor,
-                  );
-                  if (hex != null) app.applyTextColor(hex);
-                }
-              : null,
-          child: Icon(
-            Icons.arrow_drop_down,
-            size: 18,
-            color: canFormat ? null : context.surfaces.textSecondary,
-          ),
-        ),
-        // Font — opens the searchable system-font picker.
-        IconButton(
-          icon: const Icon(Icons.font_download_outlined, size: 18),
-          tooltip: tr(context, 'Text font…'),
-          visualDensity: VisualDensity.compact,
-          onPressed: canFormat
-              ? () async {
-                  final f = await showFontPicker(
-                    context,
-                    current: app.activeEditor?.block.content['font'] as String?,
-                  );
-                  if (f != null) app.setActiveBlockFont(f);
-                }
-              : null,
-        ),
-        // Font size (TEXT-1). Points, because that's how people think about type
-        // and how OneNote/Word present it; stored as 120-dpi px.
-        _FontSizeField(app: app, enabled: canFormat),
-        if (!canFormat) ...[
-          const SizedBox(width: 10),
-          AppText(
-            'Click into a text box to format',
-            style: TextStyle(
-              fontSize: 11,
-              color: context.surfaces.textSecondary,
-            ),
-          ),
-        ],
-      ],
-    );
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final currentColor =
+        onoteColorFromHex(app.lastColor) ?? context.surfaces.textPrimary;
+    final currentHighlight = inlineHighlightColour(app.lastHighlight, dark);
+    Future<void> pickColour() async {
+      final value = await showOnoteColorPicker(context, app,
+          initial: app.lastColor, title: tr(context, 'Text colour'));
+      if (value != null) app.applyTextColor(value);
+    }
+
+    Future<void> pickHighlight() async {
+      final value = await showOnoteColorPicker(context, app,
+          initial: app.lastHighlight, title: tr(context, 'Highlight'));
+      if (value != null) app.applyHighlightColor(value);
+    }
+
+    return FixedToolbar(children: [
+      _StyleField(app: app, enabled: canFormat),
+      _FontField(app: app, enabled: canFormat),
+      _FontSizeField(app: app, enabled: canFormat),
+      const _Div(),
+      glyph(Icons.format_bold, 'Bold  (Ctrl+B)', () => app.wrapSelection('**'),
+          MdInline.bold),
+      glyph(Icons.format_italic, 'Italic  (Ctrl+I)',
+          () => app.wrapSelection('*'), MdInline.italic),
+      glyph(Icons.format_underlined, 'Underline  (Ctrl+U)',
+          () => app.wrapSelection('++'), MdInline.underline),
+      glyph(Icons.strikethrough_s, 'Strikethrough',
+          () => app.wrapSelection('~~'), MdInline.strike),
+      glyph(Icons.subscript, 'Subscript', () => app.wrapSelection('~'),
+          MdInline.subscript),
+      glyph(Icons.superscript, 'Superscript', () => app.wrapSelection('^'),
+          MdInline.superscript),
+      const _Div(),
+      _ColourSplit(
+        icon: Icons.format_color_text,
+        tooltip: canFormat ? tr(context, 'Text colour') : why,
+        colour: currentColor,
+        onApply: canFormat ? () => app.applyTextColor(app.lastColor) : null,
+        onPick: canFormat ? pickColour : null,
+      ),
+      _ColourSplit(
+        icon: Icons.border_color,
+        tooltip: canFormat ? tr(context, 'Highlight') : why,
+        colour: currentHighlight,
+        lit: active.contains(MdInline.highlight) ||
+            active.contains(MdInline.highlightColour),
+        onApply: canFormat ? app.toggleHighlight : null,
+        onPick: canFormat ? pickHighlight : null,
+      ),
+      glyph(Icons.cleaning_services_outlined, 'Clear formatting',
+          app.clearInlineFormatting),
+      const _Div(),
+      glyph(Icons.format_list_bulleted, 'Bullet list',
+          () => app.toggleList(ListKind.bullet)),
+      glyph(Icons.format_list_numbered, 'Numbered list',
+          () => app.toggleList(ListKind.numbered)),
+      glyph(Icons.check_box_outlined, 'Checkbox',
+          () => app.toggleList(ListKind.checkbox)),
+      glyph(Icons.horizontal_rule, 'Horizontal line', app.insertRuleBelow),
+      const _Div(),
+      _TagButton(app: app, enabled: canFormat, why: why),
+    ]);
   }
 
   // ── INSERT ────────────────────────────────────────────────────────────
@@ -683,7 +614,8 @@ class _CommandBarState extends State<CommandBar> {
       {bool compact = false}) {
     final on = _tab == i;
     return InkWell(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: OnoteRadius.mdAll,
+      mouseCursor: WidgetStateMouseCursor.clickable,
       // **The one thing that writes `_tab`.** Nothing else in the app may,
       // which is the whole of the answer to "don't force any navigation".
       onTap: () => setState(() => _tab = i),
@@ -788,8 +720,22 @@ class _CommandBarState extends State<CommandBar> {
       ))
         _insertToolbarControl(context, item),
     ];
-    return FixedToolbar(
-        children: [for (final control in controls) control.inline]);
+    const creation = {'equation', 'table', 'code', 'board'};
+    return FixedToolbar(children: [
+      for (final control in controls)
+        if (control.id == 'screen-clip' || control.id == 'scan-from-phone' ||
+            control.id == 'pagelink' || control.id == 'text')
+          control.inline,
+      const _Div(),
+      for (final control in controls)
+        if (creation.contains(control.id)) control.inline,
+      const _Div(),
+      for (final control in controls)
+        if (control.id != 'screen-clip' && control.id != 'scan-from-phone' &&
+            control.id != 'pagelink' && control.id != 'text' &&
+            !creation.contains(control.id))
+          control.inline,
+    ]);
   }
 
   ToolbarControl _insertToolbarControl(BuildContext context, InsertItem item) =>
@@ -919,16 +865,11 @@ class _CommandBarState extends State<CommandBar> {
 
   Widget _drawRow(BuildContext context, {bool vertical = false}) {
     final scheme = Theme.of(context).colorScheme;
-    Widget toolButton(Tool t, IconData icon, String tip) => IconButton(
-          icon: Icon(icon, size: 18),
-          tooltip: tr(context, tip),
-          isSelected: app.tool == t,
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            backgroundColor:
-                app.tool == t ? scheme.primary.withValues(alpha: .14) : null,
-            foregroundColor: app.tool == t ? scheme.primary : null,
-          ),
+    Widget toolButton(Tool t, IconData icon, String tip) => CommandButton(
+          icon: icon,
+          label: tip.split(RegExp(r'  \(| — ')).first,
+          tooltip: tip,
+          selected: app.tool == t,
           onPressed: () => app.setTool(t),
         );
     // The swatches also appear with ink selected, so a lassoed diagram can be
@@ -1306,17 +1247,6 @@ class _CommandBarState extends State<CommandBar> {
 /// positional shorthand; the colours and metrics come from the shared control,
 /// which is what stops the two heading buttons rendering in the accent while
 /// the bold/italic icons beside them render in ink.
-class _TextBtn extends StatelessWidget {
-  const _TextBtn(this.label, this.enabled, this.onTap);
-  final String label;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) =>
-      CommandTextButton(label: label, onPressed: enabled ? onTap : null);
-}
-
 class _Div extends StatelessWidget {
   const _Div({this.vertical = false});
   final bool vertical;
@@ -1331,6 +1261,203 @@ class _Div extends StatelessWidget {
       );
 }
 
+/// An icon-only Home command, as the original draws it: no name under the
+/// glyph, the accent and a light fill only when it is on.
+class _HomeGlyph extends StatelessWidget {
+  const _HomeGlyph({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.surfaces;
+    final primary = Theme.of(context).colorScheme.primary;
+    final side = RibbonLabels.of(context) == true ? 36.0 : 30.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 1),
+      child: IconButton(
+        icon: Icon(icon),
+        iconSize: side == 36 ? 22 : 18,
+        tooltip: tooltip,
+        isSelected: selected,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          foregroundColor: selected ? primary : s.textPrimary,
+          disabledForegroundColor: s.textDisabled,
+          backgroundColor:
+              selected ? primary.withValues(alpha: OnoteAlpha.selected) : null,
+          fixedSize: Size(side, side),
+          minimumSize: Size(side, side),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A bordered field that shows a value and a ▾: Style, Font and Size.
+class _ValueField extends StatelessWidget {
+  const _ValueField({
+    required this.width,
+    required this.value,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final double width;
+  final String value;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.surfaces;
+    final fg = onPressed != null ? s.textPrimary : s.textDisabled;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          hoverColor: s.textPrimary.withValues(alpha: .06),
+          borderRadius: BorderRadius.circular(6),
+          onTap: onPressed,
+          child: Container(
+            width: width,
+            height: 30,
+            padding: const EdgeInsets.only(left: 8, right: 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: s.border),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: AppText(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: fg)),
+              ),
+              Icon(Icons.arrow_drop_down, size: 16, color: fg),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [menu]'s anchor from a [_ValueField].
+VoidCallback? _toggle(MenuController menu, bool enabled) => enabled
+    ? () => menu.isOpen ? menu.close() : menu.open()
+    : null;
+
+/// **Style**: normal text, three headings and a quote in one menu, each drawn
+/// as it looks with its Markdown shortcut beside it.
+class _StyleField extends StatelessWidget {
+  const _StyleField({required this.app, required this.enabled});
+  final AppState app;
+  final bool enabled;
+
+  static const styles = [
+    ('', 'Normal text'),
+    ('# ', 'Heading 1'),
+    ('## ', 'Heading 2'),
+    ('### ', 'Heading 3'),
+    ('> ', 'Quote'),
+  ];
+
+  static TextStyle _look(String prefix, BuildContext context) =>
+      switch (prefix) {
+        '# ' => const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        '## ' => const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        '### ' => const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        '> ' => TextStyle(
+            fontSize: 13,
+            fontStyle: FontStyle.italic,
+            color: context.surfaces.textSecondary),
+        _ => const TextStyle(fontSize: 13),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final current = enabled ? app.paragraphStyleAtCaret : '';
+    final name = styles
+        .firstWhere((s) => s.$1 == current, orElse: () => styles.first)
+        .$2;
+    return MenuAnchor(
+      builder: (context, menu, _) => _ValueField(
+        width: 128,
+        value: tr(context, name),
+        tooltip: tr(context,
+            enabled ? 'Paragraph style' : 'Click into a text box first'),
+        onPressed: _toggle(menu, enabled),
+      ),
+      menuChildren: [
+        for (final (prefix, label) in styles)
+          MenuItemButton(
+            onPressed: () => app.setParagraphStyle(prefix),
+            trailingIcon: prefix.isEmpty
+                ? null
+                : Text(prefix.trim(),
+                    style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 11,
+                        color: context.surfaces.textSecondary)),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 140),
+              padding: prefix == '> '
+                  ? const EdgeInsets.only(left: 8)
+                  : EdgeInsets.zero,
+              decoration: prefix == '> '
+                  ? BoxDecoration(
+                      border: Border(
+                          left: BorderSide(
+                              color: context.surfaces.border, width: 3)))
+                  : null,
+              child: AppText(label, style: _look(prefix, context)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// **Font**: the box's font by name.
+class _FontField extends StatelessWidget {
+  const _FontField({required this.app, required this.enabled});
+  final AppState app;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final font = enabled
+        ? app.activeEditor?.block.content['font'] as String?
+        : null;
+    return _ValueField(
+      width: 124,
+      value: font ?? OnoteType.family,
+      tooltip:
+          tr(context, enabled ? 'Text font…' : 'Click into a text box first'),
+      onPressed: enabled
+          ? () async {
+              final f = await showFontPicker(context, current: font);
+              if (f != null) app.setActiveBlockFont(f);
+            }
+          : null,
+    );
+  }
+}
+
 /// Font-size control for the text block being edited (TEXT-1).
 ///
 /// A dropdown of the sizes people actually use, plus the current value shown
@@ -1342,19 +1469,7 @@ class _FontSizeField extends StatelessWidget {
   final bool enabled;
 
   static const _sizes = <double>[
-    8,
-    9,
-    10,
-    11,
-    12,
-    14,
-    16,
-    18,
-    20,
-    24,
-    28,
-    36,
-    48,
+    8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, //
   ];
 
   @override
@@ -1362,62 +1477,166 @@ class _FontSizeField extends StatelessWidget {
     // Stored px → pt for display; null means "the theme default".
     final px = app.activeBlockFontSize;
     final pt = px == null ? null : px * 72.0 / 120.0;
-    final label = pt == null
+    final label = !enabled || pt == null
         ? '–'
-        : (pt % 1 == 0 ? pt.toStringAsFixed(0) : pt.toStringAsFixed(1));
-    return Tooltip(
-      message: enabled
-          ? 'Text size (points)'
-          : 'Click into a text box to change its size',
-      child: MenuAnchor(
-        builder: (context, controller, _) => InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: enabled
-              ? () => controller.isOpen ? controller.close() : controller.open()
-              : null,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: enabled
-                    ? Theme.of(context).colorScheme.outline
-                    : Colors.transparent,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppText(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: enabled ? null : context.surfaces.textSecondary,
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_drop_down,
-                  size: 16,
-                  color: enabled ? null : context.surfaces.textSecondary,
-                ),
-              ],
-            ),
-          ),
-        ),
-        menuChildren: [
-          MenuItemButton(
-            onPressed: () => app.setActiveBlockFontSize(null),
-            child: const AppText('Default'),
-          ),
-          for (final s in _sizes)
-            MenuItemButton(
-              onPressed: () => app.setActiveBlockFontSize(s),
-              child: AppText('${s.toStringAsFixed(0)} pt'),
-            ),
-        ],
+        : '${pt % 1 == 0 ? pt.toStringAsFixed(0) : pt.toStringAsFixed(1)} pt';
+    return MenuAnchor(
+      builder: (context, menu, _) => _ValueField(
+        width: 72,
+        value: label,
+        tooltip: tr(context,
+            enabled ? 'Text size (points)' : 'Click into a text box first'),
+        onPressed: _toggle(menu, enabled),
       ),
+      menuChildren: [
+        MenuItemButton(
+          onPressed: () => app.setActiveBlockFontSize(null),
+          child: const AppText('Default'),
+        ),
+        for (final s in _sizes)
+          MenuItemButton(
+            onPressed: () => app.setActiveBlockFontSize(s),
+            child: AppText('${s.toStringAsFixed(0)} pt'),
+          ),
+      ],
+    );
+  }
+}
+
+/// A colour split button: the glyph with a bar under it in the colour it
+/// applies, and an arrow that opens the picker.
+class _ColourSplit extends StatelessWidget {
+  const _ColourSplit({
+    required this.icon,
+    required this.tooltip,
+    required this.colour,
+    required this.onApply,
+    required this.onPick,
+    this.lit = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color colour;
+  final VoidCallback? onApply;
+  final VoidCallback? onPick;
+  final bool lit;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.surfaces;
+    final named = RibbonLabels.of(context) == true;
+    final side = named ? 36.0 : 30.0;
+    final enabled = onApply != null;
+    final fg = !enabled
+        ? s.textDisabled
+        : lit
+            ? Theme.of(context).colorScheme.primary
+            : s.textPrimary;
+    final hover = s.textPrimary.withValues(alpha: .06);
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: named ? 50 : 42,
+        height: side,
+        child: Row(children: [
+          InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            hoverColor: hover,
+            borderRadius:
+                const BorderRadius.horizontal(left: Radius.circular(6)),
+            onTap: onApply,
+            child: SizedBox(
+              width: named ? 34 : 28,
+              height: side,
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: named ? 21 : 17, color: fg),
+                    Container(
+                        width: named ? 19 : 16,
+                        height: 3,
+                        margin: const EdgeInsets.only(top: 1),
+                        decoration: BoxDecoration(
+                            color: enabled ? colour : s.textDisabled,
+                            borderRadius: BorderRadius.circular(1))),
+                  ]),
+            ),
+          ),
+          InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            hoverColor: hover,
+            borderRadius:
+                const BorderRadius.horizontal(right: Radius.circular(6)),
+            onTap: onPick,
+            child: SizedBox(
+              width: 14,
+              height: side,
+              child: Icon(Icons.arrow_drop_down, size: 14, color: fg),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Tag on Home: a menu of tags for the caret's line, showing which the line
+/// already carries in the button itself.
+class _TagButton extends StatelessWidget {
+  const _TagButton(
+      {required this.app, required this.enabled, required this.why});
+  final AppState app;
+  final bool enabled;
+  final String why;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = enabled ? app.tagsAtCaret() : const <TagKind>{};
+    final named = RibbonLabels.of(context) == true;
+    final glyph = named ? 22.0 : 18.0;
+    final side = named ? 36.0 : 30.0;
+    final icon = active.isEmpty ? Icons.label_outline : active.first.icon;
+    return MenuAnchor(
+      builder: (context, menu, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 1),
+        child: IconButton(
+          tooltip: !enabled
+              ? why
+              : active.isEmpty
+                  ? tr(context, 'Tag this line')
+                  : active.map((k) => tr(context, k.label)).join(', '),
+          onPressed: _toggle(menu, enabled),
+          style: IconButton.styleFrom(
+            foregroundColor: context.surfaces.textPrimary,
+            disabledForegroundColor: context.surfaces.textDisabled,
+            fixedSize: Size(side + 12, side),
+            minimumSize: Size(side + 12, side),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+          icon: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon,
+                size: glyph,
+                color: active.isEmpty ? null : active.first.color),
+            const Icon(Icons.arrow_drop_down, size: 13),
+          ]),
+        ),
+      ),
+      menuChildren: [
+        for (final k in TagKind.pickable)
+          MenuItemButton(
+            leadingIcon: Icon(k.icon, size: 16, color: k.color),
+            trailingIcon: active.contains(k)
+                ? Icon(Icons.check, size: 16, color: scheme.primary)
+                : null,
+            onPressed: () => app.toggleTagOnSelection(k),
+            child: AppText(k.label),
+          ),
+      ],
     );
   }
 }
@@ -1456,7 +1675,7 @@ class _InsertButton extends StatelessWidget {
 
     return Tooltip(
       message: _tip,
-      child: item.showLabel
+      child: item.showLabel || RibbonLabels.of(context) != null
           ? CommandButton(icon: item.icon, label: item.label, onPressed: press)
           : IconButton(
               icon: Icon(item.icon, size: OnoteIcon.sm),
@@ -1490,10 +1709,11 @@ class _InsertButton extends StatelessWidget {
                   controller.isOpen ? controller.close() : controller.open(),
               // A bare 16px icon leaves most of the row's height as dead
               // space around it; sized to the row so the arrow is hittable.
-              child: const SizedBox(
-                width: 22,
-                height: 34,
-                child: Icon(Icons.arrow_drop_down, size: 16),
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              child: SizedBox(
+                width: OnoteSpace.x6,
+                height: RibbonLabels.heightOf(context),
+                child: const Icon(Icons.arrow_drop_down, size: OnoteIcon.sm),
               ),
             ),
           ],

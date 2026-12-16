@@ -21,3 +21,7 @@
 - Stift: Stillhalten nach einer Linie/Form macht sie perfekt, Stillhalten ohne Strich tut nichts, Radieren nur per Seitenknopf; Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).
 - Mathe-Dateien 1:1 von upstream übernommen; deren Übersetzungsaufrufe (`L.of`) laufen über einen kleinen Adapter auf unser `tr()` (l10n/l10n.dart) statt upstreams generierter Übersetzung (E1–E5, 15.12.2026).
 - Graph zoomt weiter nur mit Umschalt+Mausrad; Strg+Rad und Rad gehören der Seite (unsere Regel, gegen upstream behalten, 15.12.2026).
+- Upstream-Oberfläche mit kompakten Symbolknöpfen übernommen. Export bleibt im Seitenmenü, Tabellen bleiben eigene Kästen und Sync, Harper sowie Willkommenstour wurden ausgelassen (16.12.2026).
+- Verschiebeleiste im Aussehen von upstream, aber 30 px hoch statt 16 px und unsere Größengriffe behalten; Drehknopf sitzt in der Leiste statt in der Ecke (Daniel, 16.12.2026).
+- Start-Tab von upstream nur nachgebaut, nicht kopiert: gleiche Funktionen und Optik, aber mit unseren Funktionen und `FixedToolbar` (Daniel, 16.12.2026). Fälligkeitsdatum für Tags nicht übernommen.
+- Formelleiste bleibt Zusatzzeile unter der Werkzeugleiste (nicht wie upstream in der Leiste); im Schreibmodus schwebt sie unten über der Seite, damit nichts springt (Daniel, 16.12.2026).

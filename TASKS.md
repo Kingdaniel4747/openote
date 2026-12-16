@@ -10,13 +10,29 @@ Vor dem nächsten manuellen Hauptrelease die folgenden Punkte durch die dann akt
 sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 <!-- release-notes:start -->
-- Neue englische Website-Seite „Features & guide“ mit vollständigerer Übersicht
-  und Anleitungen für MCP-Lernzugriff, Screen-Clips, Stift/Touch, drei Seitenmodi,
-  PDF-Bearbeitung, Split-Screen, adaptive Tinte und lokale Windows-Schreibprüfung.
-- README mit visuellem Einstieg, Download-Schaltflächen, Navigation und echten
-  App-Ansichten in Hell/Dunkel sowie Notizbuch- und Scanner-Bildern neu aufgebaut.
-- Projektwebsite ausschließlich auf Englisch umgestellt und mit echten Bildern,
-  neuem Layout, Bedienhilfe und genauerem Android-Scanner-Ablauf überarbeitet.
+- Neue Oberfläche: kompakte Werkzeugleisten, die bei wenig Platz in „Mehr“
+  zusammenklappen. Der Start-Tab hat Felder für Format, Schrift und Größe,
+  Farb-Split-Knöpfe und ein Tag-Menü. Neues Design „Midnight“, Farbwähler mit
+  Farbrad und Hex-Eingabe, Oberflächengröße von 75 bis 200 %.
+- Kästen: Beim Darüberfahren zeigen Text, Code, Bilder, Tabellen und Dateien
+  einen Rahmen mit Verschiebeleiste (Drehen, Duplizieren, Löschen) und
+  Größengriffen. Mehrere Dinge lassen sich gruppieren (Strg+G).
+- Mathe: Formelleiste erscheint sofort beim Erstellen oder Anklicken einer
+  Formel, auch im Schreibmodus. Werte in Formeln mit mehreren Variablen
+  einsetzen, „Graph“ und „Auswerten“ direkt in der Leiste, Umklammern per
+  Markieren und `(`, Formeln für Screenreader.
+- Navigator: Strg+Z/Strg+Y für gelöschte oder neu angelegte Seiten, Abschnitte
+  und Gruppen; Duplizieren; Verschieben in andere Notizbücher; „Zuletzt“ und
+  Papierkorb unten in der Leiste; eingeklappte Einträge bleiben nach Neustart.
+- Text und Tabellen: Strg+B/I/U für das Nächste, was man tippt; Links mit
+  Strg+K; Tabellenzellen direkt bearbeiten, Spalten ziehen; Kopieren nach Word
+  und Google Docs mit Formatierung; die Seite rollt beim Tippen mit.
+- Stift und PDF: Lasso wählt auch Kästen, Leertaste + Ziehen verschiebt die
+  Seite, Textmarker in jeder Farbe, ganze PDF sperren, Stift- und Touch-Test in
+  den Einstellungen.
+- Splitscreen: Die linke Leiste bleibt beim Wechsel der Hälfte gleich, nichts
+  springt mehr.
+- Sicherheit: Die SQL-Box kann keine Dateien mehr anlegen.
 <!-- release-notes:end -->
 
 ## macOS-Erstprüfung

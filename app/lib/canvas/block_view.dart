@@ -20,6 +20,8 @@ import '../editor/text_block_view.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/onote_theme.dart';
+import '../theme/tokens.dart';
+import '../ui/interface_scale.dart';
 import '../ui/color_picker.dart';
 import '../ui/context_menus.dart';
 import '../ui/windows_window_frame.dart';
@@ -81,6 +83,46 @@ const double _kChromePad = 8;
 /// ever used a text box.
 const double _kBarH = 30;
 
+const double _kBoxRadius = 12;
+
+/// The move bar as the top of the box: its fill, and the box's own outline
+/// continued round its top corners, with no line between bar and box.
+class _BarPainter extends CustomPainter {
+  _BarPainter({required this.frame, required this.width, required this.fill});
+  final Color frame;
+  final double width;
+  final Color fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const r = _kBoxRadius;
+    final body = RRect.fromRectAndCorners(Offset.zero & size,
+        topLeft: const Radius.circular(r), topRight: const Radius.circular(r));
+    canvas.drawRRect(body, Paint()..color = fill);
+    if (frame.a == 0) return;
+    // Inside the edge by half the stroke, as `Border.all` draws the box's.
+    final h = width / 2;
+    final ri = r - h;
+    final edge = Path()
+      ..moveTo(h, size.height)
+      ..lineTo(h, r)
+      ..arcToPoint(Offset(r, h), radius: Radius.circular(ri))
+      ..lineTo(size.width - r, h)
+      ..arcToPoint(Offset(size.width - h, r), radius: Radius.circular(ri))
+      ..lineTo(size.width - h, size.height);
+    canvas.drawPath(
+        edge,
+        Paint()
+          ..color = frame
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width);
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.frame != frame || old.width != width || old.fill != fill;
+}
+
 class _BlockViewState extends State<BlockView> {
   bool _hoverBody = false;
   bool get _hover => _hoverBody;
@@ -103,6 +145,11 @@ class _BlockViewState extends State<BlockView> {
     _rotationInitialAxis = b.rotation % 90 == 0 ? b.rotation % 360 : null;
     final delta = details.globalPosition - _rotationCenter;
     _rotationPointerAngle = math.atan2(delta.dy, delta.dx);
+  }
+
+  void _rotateEnd() {
+    _rotationPointerAngle = null;
+    _handleGrabbed = false;
   }
 
   void _rotateUpdate(DragUpdateDetails details) {
@@ -495,11 +542,14 @@ class _BlockViewState extends State<BlockView> {
     _holdMoveLastGlobal = d.globalPosition;
   }
 
+  Offset _pageDragDelta(Offset global) =>
+      global / (widget.controller.scale * InterfaceScale.actualOf(context));
+
   void _objectHoldMove(LongPressMoveUpdateDetails d) {
     if (!_holdMovesObject || app.touchCanvasGesture) return;
     final last = _holdMoveLastGlobal;
     if (last == null) return;
-    final delta = (d.globalPosition - last) / widget.controller.scale;
+    final delta = _pageDragDelta(d.globalPosition - last);
     _holdMoveLastGlobal = d.globalPosition;
     if (delta.distanceSquared < .01) return;
     if (!_holdObjectMoved) {
@@ -556,36 +606,73 @@ class _BlockViewState extends State<BlockView> {
   /// also gives block actions a home that isn't sitting on top of the block's
   /// own first line of text, and clicking it selects the whole container,
   /// which is the reliable way to get a text box into a multi-selection.
-  Widget _moveBar(BuildContext context, Color primaryColor, bool dark) {
-    // Dragging inside a text editor correctly selects text. A visible handle
-    // makes moving the container discoverable without breaking that behaviour.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanStart: _locked ? null : _dragStart,
-      onPanUpdate: _locked ? null : _drag,
-      onPanEnd: _locked ? null : _dragEnd,
-      onTap: () => app.select(b.id),
-      onSecondaryTapUp: (d) => showBlockMenu(context, app, b, d.globalPosition),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: RotatedBox(
-          quarterTurns: 1,
-          child: Container(
-            width: 22,
-            height: 28,
-            margin: const EdgeInsets.only(left: 4, bottom: 2),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: primaryColor.withValues(alpha: .82),
-              borderRadius: BorderRadius.circular(6),
+  Widget _moveBar(BuildContext context,
+      {required Color frame,
+      required double frameWidth,
+      required Color fill,
+      required Color primaryColor}) {
+    final ink =
+        selected || editing ? primaryColor : context.surfaces.textSecondary;
+    return MouseRegion(
+      cursor: SystemMouseCursors.move,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: _dragStart,
+        onPanUpdate: _drag,
+        onPanEnd: _dragEnd,
+        onTap: () => app.select(b.id),
+        onSecondaryTapUp: (d) => showBlockMenu(context, app, b, d.globalPosition),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _kChromePad),
+          child: CustomPaint(
+            painter: _BarPainter(frame: frame, width: frameWidth, fill: fill),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                RotatedBox(
+                  quarterTurns: 1,
+                  child: Icon(Icons.drag_indicator, size: 13, color: ink),
+                ),
+                // Not on a box that is one of several chosen but not the
+                // first: the selection's own bin deletes those.
+                if (primary || !selected)
+                  Positioned(
+                    right: 3,
+                    top: 0,
+                    bottom: 0,
+                    child: Row(children: [
+                      _barButton(tr(context, 'Duplicate'), Icons.copy_all_outlined,
+                          () => app.duplicateBlock(b.id), ink),
+                      _barButton(tr(context, 'Delete'), Icons.close,
+                          // Chosen, it goes with the rest of the selection;
+                          // only hovered, it goes on its own.
+                          () => selected
+                              ? app.removeSelected()
+                              : app.removeBlock(b.id), ink),
+                    ]),
+                  ),
+              ],
             ),
-            child: Icon(Icons.drag_indicator,
-                size: 20, color: dark ? Colors.black : Colors.white),
           ),
         ),
       ),
     );
   }
+
+  Widget _barButton(
+          String tip, IconData icon, VoidCallback onTap, Color ink) =>
+      Tooltip(
+        message: tip,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(4),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+            child: Icon(icon, size: 12, color: ink),
+          ),
+        ),
+      );
 
   String _a11yLabel() {
     final t = switch (b.type) {
@@ -836,10 +923,34 @@ class _BlockViewState extends State<BlockView> {
         app.tool == Tool.eraser ||
         app.tool == Tool.lasso;
 
-    // The move grip belongs to the selected object. Hover alone must not
-    // reveal it or leave it visible after the pointer departs.
-    final showChrome =
-        !inkToolActive && !_pendingEmpty && (selected || editing);
+    final hoverChrome = _hover && const {
+      BlockType.text, BlockType.code, BlockType.image, BlockType.table,
+      BlockType.file,
+    }.contains(b.type);
+    final showChrome = !inkToolActive && !_locked && !_pendingEmpty &&
+        (selected || editing || hoverChrome);
+    final showResize = showChrome && (primary || hoverChrome);
+    // The frame, shared by the box and its bar so the two are one outline.
+    final hoverFrame = dark ? OnoteColors.night300 : OnoteColors.paper300;
+    final frameWidth = primary && !editing ? 2.0 : 1.0;
+    final frameColor = editing
+        ? primaryColor.withValues(alpha: .55)
+        : selected
+            ? primaryColor
+            : _hover
+                ? hoverFrame
+                : Colors.transparent;
+    final boxFill = dark ? OnoteColors.night50 : OnoteColors.paper0;
+    // Opaque, because it covers the box's top edge where the two meet.
+    final barFill = Color.alphaBlend(
+        (selected || editing ? primaryColor : context.surfaces.textPrimary)
+            .withValues(
+                alpha: selected || editing
+                    ? (dark ? .24 : .14)
+                    : (dark ? .08 : .05)),
+        boxFill);
+    // Handles belong to the outline they sit on.
+    final handleColor = selected || editing ? primaryColor : hoverFrame;
 
     const devices = {
       // Trackpad two-finger scrolls arrive as PointerPanZoom events, which
@@ -859,8 +970,6 @@ class _BlockViewState extends State<BlockView> {
       PointerDeviceKind.invertedStylus,
     };
     final body = MouseRegion(
-      onEnter: (_) => setState(() => _hoverBody = true),
-      onExit: (_) => setState(() => _hoverBody = false),
       cursor: _editableType && !editing
           ? SystemMouseCursors.text
           : MouseCursor.defer,
@@ -901,22 +1010,14 @@ class _BlockViewState extends State<BlockView> {
                       // gridline and the box beside it just as you are lining them
                       // up, and it is a shape the page will never print. The border
                       // below already says "this one", which is what hover is for.
-                      (editing || selected
-                          ? (dark ? OnoteColors.night50 : OnoteColors.paper0)
-                          : Colors.transparent),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    width: primary && !editing ? 2 : 1,
-                    color: editing
-                        ? primaryColor.withValues(alpha: .55)
-                        : selected
-                            ? primaryColor
-                            : _hover
-                                ? (dark
-                                    ? OnoteColors.night300
-                                    : OnoteColors.paper300)
-                                : Colors.transparent,
-                  ),
+                      (editing || selected ? boxFill : Colors.transparent),
+                  // Square at the top while the bar is there: the bar's own
+                  // corners are the box's, so the two read as one shape.
+                  borderRadius: showChrome
+                      ? const BorderRadius.vertical(
+                          bottom: Radius.circular(_kBoxRadius))
+                      : BorderRadius.circular(_kBoxRadius),
+                  border: Border.all(width: frameWidth, color: frameColor),
                 )
               // OneNote-style: no visible box at all until the first
               // keystroke — not even the faint hover/selection tint.
@@ -960,11 +1061,11 @@ class _BlockViewState extends State<BlockView> {
               if (last == null) return;
               // Global, not local: the local frame moves with the box and is
               // already scaled, so local deltas lagged or overshot (D15).
-              final delta = d.globalPosition - last;
+              final delta = _pageDragDelta(d.globalPosition - last);
               _touchMoveLast = d.globalPosition;
               app.moveSelectedBy(
-                delta.dx / widget.controller.scale,
-                delta.dy / widget.controller.scale,
+                delta.dx,
+                delta.dy,
               );
             },
       onPanEnd: editing || _locked || _fastHoldMovable
@@ -1002,11 +1103,11 @@ class _BlockViewState extends State<BlockView> {
               if (last == null) return;
               // Global, not local: the local frame moves with the box and is
               // already scaled, so local deltas lagged or overshot (D15).
-              final delta = d.globalPosition - last;
+              final delta = _pageDragDelta(d.globalPosition - last);
               _touchMoveLast = d.globalPosition;
               app.moveSelectedBy(
-                delta.dx / widget.controller.scale,
-                delta.dy / widget.controller.scale,
+                delta.dx,
+                delta.dy,
               );
             },
       onLongPressEnd: (details) {
@@ -1041,7 +1142,11 @@ class _BlockViewState extends State<BlockView> {
           // drives text drag-selection. `deferToChild` (the default) means the
           // reserved margin does NOT claim clicks that miss the content — a
           // click just outside a box still creates a new text box.
-          child: Listener(
+          child: MouseRegion(
+            hitTestBehavior: HitTestBehavior.deferToChild,
+            onEnter: (_) => setState(() => _hoverBody = true),
+            onExit: (_) => setState(() => _hoverBody = false),
+            child: Listener(
             onPointerDown: _pointerDown,
             onPointerMove: _pointerMove,
             onPointerUp: _pointerUp,
@@ -1073,49 +1178,52 @@ class _BlockViewState extends State<BlockView> {
                     ),
                   ),
                 ),
-                // Unselected objects have no bar hit area. Their content can be
-                // clicked to select them; only then does this move target appear.
-                if (showChrome && !_locked)
+                if (showChrome)
                   Positioned(
                     left: 0,
                     right: 0,
                     top: 0,
                     height: _kBarH,
-                    child: _moveBar(context, primaryColor, dark),
+                    child: _moveBar(context,
+                        frame: frameColor,
+                        frameWidth: frameWidth,
+                        fill: barFill,
+                        primaryColor: primaryColor),
                   ),
-                // Resize handles. Now that the chrome sits INSIDE the render
-                // box, each handle's full visual extent is grabbable instead of
-                // the 4px sliver that was all the old negative offsets left
-                // inside the box.
-                if (primary && !_locked && !_pendingEmpty) ...[
-                  if (b.type == BlockType.image)
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: Tooltip(
-                        message: tr(context, 'Rotate'),
+                // In the bar, left of Duplicate and Delete (2 × 18 px), not on
+                // the corner where the rounding hid it. A sibling of the bar,
+                // not inside it, so the bar's move drag cannot swallow it.
+                if (showChrome && primary && b.type == BlockType.image)
+                  Positioned(
+                    right: _kChromePad + 3 + 36,
+                    top: 0,
+                    height: _kBarH,
+                    child: Tooltip(
+                      message: tr(context, 'Rotate'),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           supportedDevices: devices,
                           onPanDown: _grabHandle,
                           onPanStart: _rotateStart,
                           onPanUpdate: _rotateUpdate,
-                          onPanEnd: (_) {
-                            _rotationPointerAngle = null;
-                            _handleGrabbed = false;
-                          },
-                          onPanCancel: () {
-                            _rotationPointerAngle = null;
-                            _handleGrabbed = false;
-                          },
-                          child: SizedBox(
-                            width: 30, height: 30,
-                            child: Icon(Icons.rotate_right, size: 20,
-                                color: primaryColor),
+                          onPanEnd: (_) => _rotateEnd(),
+                          onPanCancel: _rotateEnd,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: Icon(Icons.rotate_right,
+                                size: 12, color: primaryColor),
                           ),
                         ),
                       ),
                     ),
+                  ),
+                // Resize handles. Now that the chrome sits INSIDE the render
+                // box, each handle's full visual extent is grabbable instead of
+                // the 4px sliver that was all the old negative offsets left
+                // inside the box.
+                if (showResize) ...[
                   Positioned(
                     right: 0,
                     top: _kBarH,
@@ -1144,7 +1252,7 @@ class _BlockViewState extends State<BlockView> {
                             width: 10,
                             height: 28,
                             decoration: BoxDecoration(
-                              color: primaryColor.withValues(alpha: .85),
+                              color: handleColor,
                               borderRadius: BorderRadius.circular(5),
                             ),
                           ),
@@ -1181,7 +1289,7 @@ class _BlockViewState extends State<BlockView> {
                               width: 28,
                               height: 10,
                               decoration: BoxDecoration(
-                                color: primaryColor.withValues(alpha: .85),
+                                color: handleColor,
                                 borderRadius: BorderRadius.circular(5),
                               ),
                             ),
@@ -1208,7 +1316,7 @@ class _BlockViewState extends State<BlockView> {
                             width: 14,
                             height: 14,
                             decoration: BoxDecoration(
-                              color: primaryColor,
+                              color: handleColor,
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),
@@ -1219,6 +1327,7 @@ class _BlockViewState extends State<BlockView> {
                 ],
               ],
             ),
+          ),
           ),
         ),
       ),

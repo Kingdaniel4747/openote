@@ -151,9 +151,13 @@ abstract final class OnoteColors {
 /// The rule for anything added later: if a Material component can appear in
 /// the app, it gets a theme here. A component that inherits M3 defaults is a
 /// component that will look like a different product.
-ThemeData onoteTheme(Brightness brightness) {
+ThemeData onoteTheme(Brightness brightness, {bool midnight = false}) {
   final dark = brightness == Brightness.dark;
-  final surfaces = dark ? OnoteSurfaces.dark : OnoteSurfaces.light;
+  final surfaces = !dark
+      ? OnoteSurfaces.light
+      : midnight
+          ? OnoteSurfaces.dark.copyWith(canvas: Colors.black)
+          : OnoteSurfaces.dark;
   final primary = dark ? OnoteColors.ink400 : OnoteColors.ink500;
   final scheme = ColorScheme(
     brightness: brightness,

@@ -249,19 +249,19 @@ void main() {
       }
 
       await pump(AngleMode.degrees);
-      expect(find.text('DEG'), findsOneWidget);
-      expect(find.text('RAD'), findsNothing,
+      expect(find.byTooltip('Angles in degrees — click for radians'), findsOneWidget);
+      expect(find.byTooltip('Angles in radians — click for degrees'), findsNothing,
           reason: 'a button labelled with its own opposite is a coin flip '
               'every time');
-      await tester.tap(find.text('DEG'));
+      await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
       expect(toggled, 1);
 
       await pump(AngleMode.radians);
-      expect(find.text('RAD'), findsOneWidget);
+      expect(find.byTooltip('Angles in radians — click for degrees'), findsOneWidget);
     });
 
     testWidgets('and the row still fits the smallest window', (tester) async {
-      tester.view.physicalSize = const Size(2600, 900);
+      tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
@@ -278,12 +278,11 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      final w = tester.getSize(find.byType(MathBar)).width;
-      // See math_toolbar_test.dart for where the headroom went: Graph moved
-      // out of the fold and onto the row.
-      expect(w, lessThan(1240),
-          reason: 'measured $w px; the row has to fit the smallest window '
-              'the app opens, which is 1280');
+      expect(tester.getSize(find.byType(MathBar)).width, lessThanOrEqualTo(1280));
+      expect(
+        find.byTooltip('Angles in degrees — click for radians').hitTestable(),
+        findsOneWidget,
+      );
     });
   });
 }

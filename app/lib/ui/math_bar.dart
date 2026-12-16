@@ -41,12 +41,18 @@
 /// plain student, and the LaTeX view is one item behind the ellipsis.
 library;
 
+import 'text_context_menu.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../l10n/app_strings.dart';
 
 import '../math/evaluate.dart';
 import '../math/math_inventory.dart';
 import '../math/math_view.dart';
 import '../theme/tokens.dart';
+import 'command_button.dart';
 import 'shortcut_overlay.dart';
 
 /// A group's heading inside a door. The names moved out of [MathCat] upstream;
@@ -331,6 +337,8 @@ class _MathBarState extends State<MathBar> {
 
   OverlayEntry? _entry;
   String? _open;
+  List<MathDoor> _folded = const [];
+  static const _more = '__more';
 
   GlobalKey _keyFor(String label) =>
       _doorKeys.putIfAbsent(label, () => GlobalKey());
@@ -361,7 +369,10 @@ class _MathBarState extends State<MathBar> {
     Rect? rectOf(GlobalKey k) {
       final box = k.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) return null;
-      return box.localToGlobal(Offset.zero) & box.size;
+      return Rect.fromPoints(
+        box.localToGlobal(Offset.zero),
+        box.localToGlobal(box.size.bottomRight(Offset.zero)),
+      );
     }
 
     for (final door in kMathDoors) {
@@ -370,6 +381,11 @@ class _MathBarState extends State<MathBar> {
         if (was != door.label) _toggle(door.label);
         return;
       }
+    }
+    final more = rectOf(_keyFor(_more));
+    if (more != null && more.contains(global)) {
+      if (was != _more) _toggle(_more);
+      return;
     }
     final s = rectOf(_searchKey);
     if (s != null && s.contains(global) && was != '__search') {
@@ -417,8 +433,16 @@ class _MathBarState extends State<MathBar> {
                 padding: const EdgeInsets.all(8),
                 child: label == '__search'
                     ? _searchPanel()
-                    : _doorPanel(
-                        kMathDoors.firstWhere((d) => d.label == label)),
+                    : label == _more
+                        ? _groupsPanel([
+                            for (final door in _folded)
+                              for (final group in mathDoorGroups(door))
+                                (title: mathDoorGroups(door).length == 1
+                                    ? door.label
+                                    : group.title, items: group.items),
+                          ])
+                        : _groupsPanel(mathDoorGroups(
+                            kMathDoors.firstWhere((d) => d.label == label))),
               ),
             ),
           ),
@@ -434,9 +458,8 @@ class _MathBarState extends State<MathBar> {
     widget.onInsert(item);
   }
 
-  Widget _doorPanel(MathDoor door) {
+  Widget _groupsPanel(List<MathGroup> groups) {
     final s = context.surfaces;
-    final groups = mathDoorGroups(door);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 340),
       child: SingleChildScrollView(
@@ -484,6 +507,7 @@ class _MathBarState extends State<MathBar> {
             SizedBox(
               height: 32,
               child: TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _search,
                 autofocus: true,
                 style: OnoteType.small,
@@ -521,8 +545,7 @@ class _MathBarState extends State<MathBar> {
                             padding: const EdgeInsets.all(8),
                             child: Text(
                               "Openote doesn't have that as a button yet. "
-                              'Anything at all can be written by hand from '
-                              '⋯ ▸ Write the LaTeX by hand.',
+                              'Use LaTeX to write it by hand.',
                               style: OnoteType.small
                                   .copyWith(color: s.textSecondary),
                             ),
@@ -559,72 +582,138 @@ class _MathBarState extends State<MathBar> {
 
   @override
   Widget build(BuildContext context) {
+    final inherited = RibbonLabels.of(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final named = inherited ?? constraints.maxWidth >= OnoteSize.ribbonLabelWidth;
+      return RibbonLabels(
+        visible: named,
+        child: _buildBar(context, constraints.maxWidth, named),
+      );
+    });
+  }
+
+  Widget _buildBar(BuildContext context, double width, bool named) {
     final s = context.surfaces;
-
-    if (widget.latexMode) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, right: 10),
-          child: Text(
-            "Writing the LaTeX by hand — anything the buttons can't do goes "
-            'here.',
-            style: OnoteType.small.copyWith(color: s.textSecondary),
-          ),
-        ),
-        _GraphButton(onDrawGraph: widget.onDrawGraph, surfaces: s),
-        _AngleSwitch(
-          mode: widget.angleMode,
-          onToggle: widget.onToggleAngleMode,
-          surfaces: s,
-        ),
-        _MoreMenu(
-          latexMode: widget.latexMode,
-          latexAvailable: widget.latexAvailable,
-          onToggleLatex: widget.onToggleLatex,
-          onEvaluateAtValue: widget.onEvaluateAtValue,
-          surfaces: s,
-        ),
-      ]);
-    }
-
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (final id in kMathQuickShapes)
-        if (mathItemsById[id] case final item?)
-          MathChip(item: item, onTap: widget.onInsert, surfaces: s),
-      _Sep(surfaces: s),
-      for (final door in kMathDoors)
-        _DoorButton(
-          key: _keyFor(door.label),
-          label: door.label,
-          tooltip: door.tip,
-          open: _open == door.label,
-          surfaces: s,
-          onTap: () => _toggle(door.label),
-        ),
-      _Sep(surfaces: s),
+    final actions = <Widget>[
+      CommandButton(icon: Icons.show_chart, label: 'Graph',
+          tooltip: 'Draw this equation as a graph beside it',
+          onPressed: widget.onDrawGraph),
+      CommandButton(icon: Icons.calculate_outlined, label: 'Evaluate',
+          tooltip: 'Evaluate at a value…', onPressed: widget.onEvaluateAtValue),
+      CommandButton(icon: Icons.architecture,
+          label: widget.angleMode == AngleMode.degrees ? 'Degrees' : 'Radians',
+          tooltip: widget.angleMode == AngleMode.degrees
+              ? 'Angles in degrees — click for radians'
+              : 'Angles in radians — click for degrees',
+          onPressed: widget.onToggleAngleMode),
+      CommandButton(icon: Icons.data_object, label: 'LaTeX',
+          tooltip: widget.latexMode ? 'Back to the buttons' : 'Write the LaTeX by hand',
+          selected: widget.latexMode,
+          onPressed: widget.latexAvailable ? widget.onToggleLatex : null),
+    ];
+    if (widget.latexMode) return Wrap(children: actions);
+    return Row(children: [
+      Expanded(child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _symbolStrip(context, s, constraints.maxWidth, named),
+      )),
       _DoorButton(
         key: _searchKey,
+        label: 'Find',
         icon: Icons.search,
         tooltip: 'Find a symbol by name',
         open: _open == '__search',
-        surfaces: s,
         onTap: () => _toggle('__search'),
       ),
-      _GraphButton(onDrawGraph: widget.onDrawGraph, surfaces: s),
-      _AngleSwitch(
-        mode: widget.angleMode,
-        onToggle: widget.onToggleAngleMode,
-        surfaces: s,
-      ),
-      _MoreMenu(
-        latexMode: widget.latexMode,
-        latexAvailable: widget.latexAvailable,
-        onToggleLatex: widget.onToggleLatex,
-        onEvaluateAtValue: widget.onEvaluateAtValue,
-        surfaces: s,
-      ),
+      ...actions,
+      if (width > 680)
+        IconButton(
+          icon: const Icon(Icons.help_outline),
+          tooltip: 'Keyboard shortcuts',
+          onPressed: () => showShortcutOverlay(context),
+        ),
     ]);
   }
+
+  Widget _symbolStrip(BuildContext context, OnoteSurfaces surfaces,
+      double width, bool named) {
+    final quickWidth = MathChip.size * kMathQuickShapes.length;
+    final quick = width >= quickWidth + 3 * OnoteSize.ribbonCompact;
+    final available = width - (quick ? quickWidth : 0);
+    double nameWidth(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: tr(context, text), style: OnoteType.small),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    double doorWidth(String label) {
+      const glyphWidth = OnoteIcon.md + OnoteIcon.sm;
+      final labelWidth = named ? nameWidth(label) : 0.0;
+      return math.max(glyphWidth, labelWidth) + 2 * OnoteSpace.x3 + 1;
+    }
+
+    final widths = [
+      for (final door in kMathDoors)
+        doorWidth(door.label),
+    ];
+    final allFit = widths.fold<double>(0, (a, b) => a + b) <= available;
+    var shown = 0;
+    var used = allFit ? 0.0 : doorWidth('More');
+    for (final size in widths) {
+      if (used + size > available) break;
+      used += size;
+      shown++;
+    }
+    final visible = kMathDoors.take(shown);
+    _folded = kMathDoors.skip(shown).toList();
+    if (_open == _more && _folded.isEmpty ||
+        _folded.any((door) => door.label == _open)) {
+      final open = _open;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _open == open) _close();
+      });
+    } else if (_open == _more) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _open == _more) _entry?.markNeedsBuild();
+      });
+    }
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, child:
+      Row(mainAxisSize: MainAxisSize.min, children: [
+      if (quick)
+        for (final id in kMathQuickShapes)
+          if (mathItemsById[id] case final item?)
+            MathChip(item: item, onTap: widget.onInsert, surfaces: surfaces),
+      for (final (index, door) in visible.indexed)
+        _DoorButton(
+          key: _keyFor(door.label),
+          label: door.label,
+          icon: _familyIcons[index],
+          tooltip: door.tip,
+          open: _open == door.label,
+          onTap: () => _toggle(door.label),
+        ),
+      if (_folded.isNotEmpty)
+        _DoorButton(
+          key: _keyFor(_more),
+          label: 'More',
+          icon: Icons.more_horiz,
+          tooltip: 'More',
+          open: _open == _more,
+          onTap: () => _toggle(_more),
+        ),
+    ]));
+  }
+
+  static const _familyIcons = [
+    Icons.category_outlined, Icons.calculate_outlined, Icons.functions,
+    Icons.compare_arrows, Icons.translate, Icons.hub_outlined,
+    Icons.alt_route, Icons.science_outlined,
+  ];
 }
 
 /// The panel's entrance: a quick fade and a 4 px rise, matching the register
@@ -679,240 +768,25 @@ class _FadeState extends State<_Fade> with SingleTickerProviderStateMixin {
 class _DoorButton extends StatelessWidget {
   const _DoorButton({
     super.key,
-    this.label,
-    this.icon,
+    required this.label,
+    required this.icon,
     required this.tooltip,
     required this.open,
-    required this.surfaces,
     required this.onTap,
   });
 
-  final String? label;
-  final IconData? icon;
+  final String label;
+  final IconData icon;
   final String tooltip;
   final bool open;
-  final OnoteSurfaces surfaces;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final ink = open ? accent : surfaces.textPrimary;
-    return Padding(
-      padding: const EdgeInsets.only(right: 3),
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(5),
-          onTap: onTap,
-          child: Container(
-            height: OnoteSize.button,
-            padding: EdgeInsets.only(left: label == null ? 5 : 6, right: 1),
-            decoration: BoxDecoration(
-              color: open ? accent.withValues(alpha: 0.10) : null,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: open ? accent : surfaces.border),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) Icon(icon, size: OnoteIcon.sm, color: ink),
-              if (label != null)
-                Text(label!, style: OnoteType.small.copyWith(color: ink)),
-              Icon(Icons.arrow_drop_down, size: 11, color: ink),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CommandButton(
+    icon: icon, label: label, tooltip: tooltip, selected: open,
+    dropdown: true, onPressed: onTap,
+  );
 }
-
-class _Sep extends StatelessWidget {
-  const _Sep({required this.surfaces});
-  final OnoteSurfaces surfaces;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: SizedBox(
-          height: 20,
-          child: VerticalDivider(width: 1, color: surfaces.border),
-        ),
-      );
-}
-
-/// Degrees or radians, in one click.
-///
-/// The owner: *"Please also add a way to easily switch between degrees and
-/// radians."* It sits where the answer readout used to, which is the only
-/// spare width on a row measured at 1144.75 px against a 1150 px guard — and
-/// it is a better tenant, because it is a SETTING (rare, deliberate) rather
-/// than a readout (constant, and better placed at the caret).
-///
-/// The label says the mode you are IN, not the one you would switch to. A
-/// button labelled with its own opposite is a coin-flip every time.
-/// **Draw this equation as a graph, beside it.**
-///
-/// On the row rather than behind the `...` fold. It was in the fold because
-/// it cost the row no width there, and the owner, on using it: *"i dont love
-/// the location of the 'graph this' button, isnt super intuitive. Could we
-/// maybe break this out into its own button?"* A command that MAKES something
-/// is not an advanced setting, and nobody opens a fold to find out what is in
-/// it.
-///
-/// Always enabled. `drawGraph` is a closure rather than a flag precisely
-/// because `setActiveMath` is called from the editor's own build and does not
-/// notify — any emptiness captured here would be one keystroke stale — so the
-/// question "is there anything to graph" is asked when the button is pressed,
-/// and answered there.
-class _GraphButton extends StatelessWidget {
-  const _GraphButton({required this.onDrawGraph, required this.surfaces});
-
-  final VoidCallback? onDrawGraph;
-  final OnoteSurfaces surfaces;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(right: 3),
-        child: Tooltip(
-          message: 'Draw this equation as a graph beside it',
-          child: SizedBox(
-            height: OnoteSize.button,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(5),
-              onTap: onDrawGraph,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: surfaces.border),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.show_chart,
-                          size: OnoteIcon.sm, color: surfaces.textPrimary),
-                      const SizedBox(width: 4),
-                      Text('Graph',
-                          style: OnoteType.small.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: surfaces.textPrimary,
-                          )),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-class _AngleSwitch extends StatelessWidget {
-  const _AngleSwitch({
-    required this.mode,
-    required this.onToggle,
-    required this.surfaces,
-  });
-
-  final AngleMode mode;
-  final VoidCallback? onToggle;
-  final OnoteSurfaces surfaces;
-
-  @override
-  Widget build(BuildContext context) {
-    final deg = mode == AngleMode.degrees;
-    return Padding(
-      padding: const EdgeInsets.only(right: 3),
-      child: Tooltip(
-        message: deg
-            ? 'Angles are in degrees — click for radians'
-            : 'Angles are in radians — click for degrees',
-        child: SizedBox(
-          height: OnoteSize.button,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(5),
-            onTap: onToggle,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: surfaces.border),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Center(
-                  child: Text(
-                    deg ? 'DEG' : 'RAD',
-                    style: OnoteType.small.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: surfaces.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The Advanced fold, and the things that belong beside it. One `⋯`, so the
-/// row is not carrying a word-labelled button a student will never press.
-class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({
-    required this.latexMode,
-    required this.latexAvailable,
-    required this.onToggleLatex,
-    this.onEvaluateAtValue,
-    required this.surfaces,
-  });
-
-  final bool latexMode;
-  final bool latexAvailable;
-  final VoidCallback onToggleLatex;
-  final VoidCallback? onEvaluateAtValue;
-  final OnoteSurfaces surfaces;
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-        tooltip: 'More',
-        position: PopupMenuPosition.under,
-        icon: Icon(Icons.more_horiz, size: OnoteIcon.sm, color: surfaces.textPrimary),
-        onSelected: (v) {
-          if (v == 'latex') onToggleLatex();
-          if (v == 'evaluate') onEvaluateAtValue?.call();
-          if (v == 'help') showShortcutOverlay(context);
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem<String>(
-            value: 'latex',
-            enabled: latexAvailable,
-            child: Text(latexMode
-                ? 'Back to the buttons'
-                : 'Write the LaTeX by hand'),
-          ),
-          PopupMenuItem<String>(
-            value: 'evaluate',
-            enabled: onEvaluateAtValue != null,
-            child: const Text('Evaluate at a value…'),
-          ),
-          // **With the backslashes.** This line used to read "type sqrt, sum,
-          // theta", and typing `sqrt` and a space gives you the four letters:
-          // the build-up requires the leading `\`, deliberately, so that
-          // `alpha`, `in`, `div` and `deg` stay the ordinary words they are.
-          // The one place in the app that taught its own signature feature
-          // taught it wrong, greyed out, which reads as "this is broken".
-          const PopupMenuItem<String>(
-            value: 'help',
-            child: Text(r'Tips: 1/2 is a fraction · \sqrt \sum \theta · '
-                '= then space works it out · Tab fills the next box'),
-          ),
-        ],
-      );
-}
-
 
 class MathChip extends StatelessWidget {
   const MathChip({

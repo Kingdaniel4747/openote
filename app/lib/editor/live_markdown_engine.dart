@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/text_context_menu.dart';
 import '../markdown/md_render.dart';
 import '../markdown/md_syntax.dart';
 import '../model/models.dart';
@@ -1100,9 +1101,10 @@ class _LiveMarkdownSession extends OnoteEditSession {
         if (_mathFocus.hasFocus) return const SizedBox.shrink();
         final items = [...editable.contextMenuButtonItems];
         final extra = _spellMenuItems(editable);
-        return AdaptiveTextSelectionToolbar.buttonItems(
-          anchors: editable.contextMenuAnchors,
-          buttonItems: [...extra, ...items],
+        return onoteTextContextMenu(
+          context,
+          editable,
+          [...extra, ...items],
         );
       },
       onChanged: (v) {

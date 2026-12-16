@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import 'node_context_menu.dart';
 import 'node_move_dialog.dart';
 import 'transfer_progress.dart';
 import 'page_export_menu.dart';
+import 'toast.dart';
 
 Color _sectionColor(String? token, bool dark) => switch (token) {
       'brass-400' => OnoteColors.brass400,
@@ -373,6 +375,7 @@ class _SidebarState extends State<Sidebar> {
             child: SizedBox(
               height: 32,
               child: TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _searchCtl,
                 onChanged: (v) => setState(() => _query = v),
                 style: const TextStyle(fontSize: 13),
@@ -1871,6 +1874,7 @@ class _NodeInlineRenameState extends State<NodeInlineRename> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return TextField(
+      contextMenuBuilder: onoteDefaultTextContextMenu,
       controller: _c,
       focusNode: _focus,
       style: widget.style,
@@ -2164,7 +2168,8 @@ Future<void> _deleteNodeFromKey(
 void _showMovedToBin(
     ScaffoldMessengerState messenger, AppState app, String id, String title) {
   if (app.node(id) != null) return;
-  messenger.showSnackBar(SnackBar(
+  messenger.showToast(SnackBar(
+      duration: kToastMax,
       content: Text('Moved “$title” to the recycle bin.'),
       // This exact node, even if something else was done since.
       action: SnackBarAction(
@@ -2260,14 +2265,7 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
         item('outdent', Icons.arrow_back, 'Move back out'),
       if (isPage) ...[
         const Divider(height: 6),
-        SubmenuButton(
-          leadingIcon: const Icon(Icons.ios_share_outlined, size: 16),
-          menuStyle: const MenuStyle(
-              maximumSize: WidgetStatePropertyAll(Size(380, double.infinity))),
-          menuChildren:
-              pageExportMenuItems((format) => select('export:${format.name}')),
-          child: const AppText('Export'),
-        ),
+        item('export', Icons.ios_share_outlined, 'Export…'),
         item('copylink', Icons.link, 'Copy link to page'),
       ],
       const Divider(height: 6),
@@ -2283,9 +2281,8 @@ Future<void> showNodeMenu(BuildContext context, AppState app, TreeNode node,
     ];
   });
   if (!context.mounted) return;
-  if (action != null && action.startsWith('export:')) {
-    await exportPageFromMenu(context, app, node.id,
-        PageExportFormat.values.byName(action.substring(7)));
+  if (action == 'export') {
+    await showPageExportDialog(context, app, node.id);
     return;
   }
   switch (action) {

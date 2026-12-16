@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../core/system_fonts.dart';
@@ -33,6 +34,7 @@ class _FontPickerDialogState extends State<_FontPickerDialog> {
         height: 420,
         child: Column(children: [
           TextField(
+            contextMenuBuilder: onoteDefaultTextContextMenu,
             autofocus: true,
             decoration: const InputDecoration(
               isDense: true,

@@ -17,6 +17,7 @@
 /// same seam ADR-0004 draws for text engines.
 library;
 
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -395,6 +396,7 @@ class EquationEditorState extends State<EquationEditor> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
+          contextMenuBuilder: onoteDefaultTextContextMenu,
           controller: _source,
           focusNode: _latexFocus,
           maxLines: null,

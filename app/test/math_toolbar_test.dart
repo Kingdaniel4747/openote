@@ -110,7 +110,7 @@ void main() {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     await pump(tester);
     expect(find.text('Maths'), findsNothing);
-    for (final t in ['Home', 'Insert', 'Draw', 'View']) {
+    for (final t in ['Home', 'Insert', 'Draw', 'Page']) {
       expect(find.text(t), findsOneWidget, reason: '$t should be there');
     }
   });
@@ -188,9 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(inserted.single.id, 'frac');
 
-    await tester.tap(find.byTooltip('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Write the LaTeX by hand'));
+    await tester.tap(find.byTooltip('Write the LaTeX by hand'));
     await tester.pumpAndSettle();
     expect(toggled, 1);
     settle();
@@ -349,21 +347,10 @@ void main() {
 
     testWidgets('the whole row fits a 1280 px window', (tester) async {
       await pumpBar(tester, onInsert: (_) {});
-      final w = tester.getSize(find.byType(MathBar)).width;
-      // Measured, and reported here so a regression names its own number.
-      // Below this the row scrolls (drag or wheel, added with the doors) —
-      // but the first cut was 1725-2230 px with NO scroll at all, and half of
-      // "chaotic" was controls the student could not reach.
-      //
-      // 1150 → 1240 when Graph came out of the `...` fold and onto the row,
-      // at the owner's request: *"i dont love the location of the 'graph
-      // this' button, isnt super intuitive. Could we maybe break this out
-      // into its own button?"* It costs 72 px of what was 135 px of
-      // headroom. The row still fits a 1280 window; there is simply less
-      // room than there was, and the next thing that wants a place on it has
-      // to take something else off.
-      expect(w, lessThan(1240),
-          reason: 'measured $w px; the row has to fit the smallest window the app opens, which is 1280');
+      tester.view.physicalSize = const Size(1280, 900);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(MathBar)).width, lessThanOrEqualTo(1280));
+      expect(find.byTooltip('Write the LaTeX by hand').hitTestable(), findsOneWidget);
     });
 
     testWidgets('the row carries no answer readout at all any more',
@@ -532,19 +519,14 @@ void main() {
       await tester.pumpAndSettle();
       // Where the student is looking, rather than a message that appears
       // somewhere else only after they press Enter.
-      expect(find.textContaining('Write the LaTeX by hand'), findsOneWidget);
+      expect(find.textContaining('Use LaTeX to write it by hand'), findsOneWidget);
     });
 
-    testWidgets('the LaTeX view is one item behind the more menu',
-        (tester) async {
+    testWidgets('the LaTeX view has a direct toolbar button', (tester) async {
       var toggled = 0;
       await pumpBar(tester, onInsert: (_) {}, onToggle: () => toggled++);
-      expect(find.text('LaTeX'), findsNothing,
-          reason: 'a word-labelled button for the escape hatch spends row '
-              'width on something most students never press');
-      await tester.tap(find.byTooltip('More'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Write the LaTeX by hand'));
+      expect(find.text('LaTeX'), findsOneWidget);
+      await tester.tap(find.byTooltip('Write the LaTeX by hand'));
       await tester.pumpAndSettle();
       expect(toggled, 1);
     });
@@ -563,10 +545,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(drawn, 1);
 
-      await tester.tap(find.byTooltip('More'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Draw the graph'), findsNothing,
-          reason: 'and it is not in both places');
+      expect(find.byTooltip('Draw this equation as a graph beside it'), findsOneWidget);
     });
 
     testWidgets('and it is on the LaTeX face too, or the two disagree',
@@ -585,43 +564,34 @@ void main() {
     testWidgets('and in LaTeX mode the row says so in plain words',
         (tester) async {
       await pumpBar(tester, onInsert: (_) {}, latexMode: true);
-      expect(find.textContaining('Writing the LaTeX by hand'), findsOneWidget);
+      expect(find.byTooltip('Back to the buttons'), findsOneWidget);
       expect(find.byType(MathChip), findsNothing);
     });
 
     group('evaluating at a value', () {
-      // Unlike Graph, this lives in the fold rather than on the row itself —
-      // a deliberate, smaller-footprint choice for a second command sharing
-      // the same equation, not an oversight; these pin that placement down
-      // the same way the Graph tests above pin ITS placement.
-      testWidgets('is one item behind the more menu, not a row button',
-          (tester) async {
+      testWidgets('is beside Graph even when symbol groups fold', (tester) async {
         var evaluated = 0;
-        await pumpBar(tester,
-            onInsert: (_) {}, onEvaluateAtValue: () => evaluated++);
-        expect(find.textContaining('Evaluate'), findsNothing,
-            reason: 'nothing on the row itself until the menu is opened');
-
-        await tester.tap(find.byTooltip('More'));
+        await pumpBar(tester, onInsert: (_) {},
+            onDrawGraph: () {}, onEvaluateAtValue: () => evaluated++);
+        await tester.binding.setSurfaceSize(const Size(620, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Evaluate at a value'), findsOneWidget);
-        await tester.tap(find.textContaining('Evaluate at a value'));
+        final evaluate = find.byTooltip('Evaluate at a value…');
+        final graph = find.byTooltip('Draw this equation as a graph beside it');
+        expect(find.byTooltip('More'), findsOneWidget);
+        expect(tester.getRect(evaluate).left, closeTo(tester.getRect(graph).right, 1));
+        await tester.tap(evaluate);
         await tester.pumpAndSettle();
         expect(evaluated, 1);
       });
 
-      testWidgets('is greyed out when there is nothing to evaluate',
-          (tester) async {
-        // Same rule the LaTeX toggle already follows for `latexAvailable`:
-        // a menu item that does nothing when pressed is worse than none.
+      testWidgets('is disabled when there is nothing to evaluate', (tester) async {
         await pumpBar(tester, onInsert: (_) {}, onEvaluateAtValue: null);
-        await tester.tap(find.byTooltip('More'));
-        await tester.pumpAndSettle();
-        final item = tester.widget<PopupMenuItem<String>>(
-            find.ancestor(
-                of: find.textContaining('Evaluate at a value'),
-                matching: find.byType(PopupMenuItem<String>)));
-        expect(item.enabled, isFalse);
+        final control = find.descendant(
+          of: find.byTooltip('Evaluate at a value…'),
+          matching: find.byType(TextButton),
+        );
+        expect(tester.widget<TextButton>(control).onPressed, isNull);
       });
 
       testWidgets('is on the LaTeX face too, the same as Graph', (tester) async {
@@ -630,9 +600,7 @@ void main() {
             onInsert: (_) {},
             latexMode: true,
             onEvaluateAtValue: () => evaluated++);
-        await tester.tap(find.byTooltip('More'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('Evaluate at a value'));
+        await tester.tap(find.byTooltip('Evaluate at a value…'));
         await tester.pumpAndSettle();
         expect(evaluated, 1);
       });

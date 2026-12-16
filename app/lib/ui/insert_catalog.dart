@@ -180,8 +180,8 @@ List<InsertItem> get kInsertItems =>
 const List<String> kRibbonOrder = [
   'text',
   'equation',
-  'code',
   'table',
+  'code',
   'board',
   'image',
   'pdf',
@@ -735,7 +735,7 @@ Future<void> importPdfWithProgress(BuildContext context, AppState app,
     }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      duration: const Duration(seconds: 6),
+      duration: const Duration(seconds: 5),
       content: Text('Imported ${result.pages} '
           '${result.pages == 1 ? 'slide' : 'slides'}'
           '${result.sectionId == null ? ' onto this page' : ''}. '

@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 
@@ -126,6 +127,7 @@ class _TextPromptState extends State<_TextPrompt> {
   Widget build(BuildContext context) => AlertDialog(
         title: AppText(widget.title),
         content: TextField(
+          contextMenuBuilder: onoteDefaultTextContextMenu,
           controller: _ctl,
           autofocus: true,
           decoration: InputDecoration(hintText: widget.hintText == null ? null : tr(context, widget.hintText!)),

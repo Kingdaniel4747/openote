@@ -1,3 +1,4 @@
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -521,6 +522,7 @@ class _BoardBlockViewState extends State<BoardBlockView> {
   }
 
   Widget _inlineEditor() => TextField(
+        contextMenuBuilder: onoteDefaultTextContextMenu,
         controller: _editCtrl,
         focusNode: _editFocus,
         autofocus: true,

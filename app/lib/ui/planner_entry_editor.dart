@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
@@ -72,6 +73,7 @@ class _PlannerEntryEditorState extends State<PlannerEntryEditor> {
                 style: OnoteType.uiStrong),
             const SizedBox(height: OnoteSpace.x5),
             TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 key: const ValueKey('planner-entry-title'),
                 controller: _title,
                 minLines: 1,
@@ -93,6 +95,7 @@ class _PlannerEntryEditorState extends State<PlannerEntryEditor> {
                 }),
             const SizedBox(height: OnoteSpace.x5),
             TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 key: const ValueKey('planner-entry-notes'),
                 controller: _notes,
                 minLines: 3,

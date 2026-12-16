@@ -104,8 +104,8 @@ void main() {
     await type(tester, '2');
     expect(b.content['latex'], '2', reason: 'the equation has the keyboard');
 
-    expect(find.text('DEG'), findsOneWidget);
-    await tester.tap(find.text('DEG'));
+    expect(find.byTooltip('Angles in degrees — click for radians'), findsOneWidget);
+    await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -126,7 +126,9 @@ void main() {
     final b = await openEquation(tester);
     await type(tester, '5');
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.text(i.isEven ? 'DEG' : 'RAD'));
+      await tester.tap(find.byTooltip(i.isEven
+          ? 'Angles in degrees — click for radians'
+          : 'Angles in radians — click for degrees'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -196,8 +198,8 @@ void main() {
     expect(find.byType(MathField), findsOneWidget);
     await type(tester, '2');
 
-    expect(find.text('DEG'), findsOneWidget, reason: 'the Maths row is up');
-    await tester.tap(find.text('DEG'));
+    expect(find.byTooltip('Angles in degrees — click for radians'), findsOneWidget, reason: 'the Maths row is up');
+    await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(MathField), findsOneWidget,

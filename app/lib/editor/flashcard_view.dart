@@ -1,3 +1,4 @@
+import '../ui/text_context_menu.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -266,6 +267,7 @@ class _EditCardDialogState extends State<_EditCardDialog> {
                       OnoteType.overline.copyWith(color: OnoteColors.brass400)),
               const SizedBox(height: OnoteSpace.x2),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _front,
                 autofocus: true,
                 maxLines: null,
@@ -283,6 +285,7 @@ class _EditCardDialogState extends State<_EditCardDialog> {
                   style: OnoteType.overline.copyWith(color: OnoteColors.ink300)),
               const SizedBox(height: OnoteSpace.x2),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _back,
                 maxLines: null,
                 style: OnoteType.ui.copyWith(fontSize: 15),

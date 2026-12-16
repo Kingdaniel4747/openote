@@ -8,6 +8,7 @@
 /// here, at the moment they decide.
 library;
 
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
@@ -116,6 +117,7 @@ class _SetPasscodeDialogState extends State<_SetPasscodeDialog> {
               ),
               const SizedBox(height: 16),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _a,
                 autofocus: true,
                 obscureText: true,
@@ -128,6 +130,7 @@ class _SetPasscodeDialogState extends State<_SetPasscodeDialog> {
               ),
               const SizedBox(height: 10),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _b,
                 obscureText: true,
                 decoration:
@@ -212,6 +215,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
       content: SizedBox(
         width: 380,
         child: TextField(
+          contextMenuBuilder: onoteDefaultTextContextMenu,
           controller: _c,
           autofocus: true,
           obscureText: true,

@@ -113,6 +113,7 @@ enum TouchDrawing {
 enum SidePanelKind {
   planner('Planner'),
   outline('Outline'),
+  tags('Tags'),
   links('Links');
 
   const SidePanelKind(this.label);
@@ -1166,6 +1167,23 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Split view: the navigator is one strip on screen, so the half taking it
+  /// over takes its whole look too. Otherwise the section tabs, widths and
+  /// folded pages jumped every time the other half was clicked.
+  void adoptNavigatorView(AppState from) {
+    navSectionsW = from.navSectionsW;
+    navPagesW = from.navPagesW;
+    navCollapsed = from.navCollapsed;
+    sectionTabsAbovePage = from.sectionTabsAbovePage;
+    collapsedPages
+      ..clear()
+      ..addAll(from.collapsedPages);
+    collapsedGroups
+      ..clear()
+      ..addAll(from.collapsedGroups);
+    navRevision++;
+  }
+
   void setSectionTabsAbovePage(bool value) {
     if (sectionTabsAbovePage == value) return;
     sectionTabsAbovePage = value;
@@ -1777,11 +1795,24 @@ class AppState extends ChangeNotifier
   /// The old `show*Panel` fields are now getters over this, so every existing
   /// call site keeps working and there is only one piece of state to be wrong.
   SidePanelKind? openPanel;
+  SidePanelKind _lastPageOverview = SidePanelKind.outline;
+  static const pageOverviewViews = [
+    SidePanelKind.outline, SidePanelKind.tags, SidePanelKind.links,
+  ];
+
+  void togglePageOverview() {
+    if (pageOverviewViews.contains(openPanel)) {
+      closePanel();
+    } else {
+      showPanel(_lastPageOverview);
+    }
+  }
 
   /// Open [kind], replacing whatever was there. Idempotent.
   void showPanel(SidePanelKind kind) {
     if (openPanel == kind) return;
     openPanel = kind;
+    if (pageOverviewViews.contains(kind)) _lastPageOverview = kind;
     notifyListeners();
   }
 
@@ -1838,7 +1869,7 @@ class AppState extends ChangeNotifier
 
   /// English uses the bundled word list; German uses local Windows services.
   bool spellCheckEnabled = true;
-  String interfaceLanguage = 'en';
+  String interfaceLanguage = 'system';
   String writingLanguage = 'en-US';
   bool handwritingSpellCheck = true;
 
@@ -1867,7 +1898,7 @@ class AppState extends ChangeNotifier
   String? writingServiceProblem;
 
   void setInterfaceLanguage(String value) {
-    if (value != 'en' && value != 'de') return;
+    if (!const {'system', 'en', 'de'}.contains(value)) return;
     interfaceLanguage = value;
     _repo.setSetting('interfaceLanguage', value);
     notifyListeners();
@@ -2242,10 +2273,21 @@ class AppState extends ChangeNotifier
   // ── UI chrome state (Phase 2) ──────────────────────────────────────────
 
   ThemeMode themeMode = ThemeMode.system;
-  void setThemeMode(ThemeMode m) {
-    themeMode = m;
-    _repo.setSetting('themeMode', m.name); // persist (§7a.5)
+  bool midnight = false;
+  void setThemeMode(ThemeMode mode, {bool midnight = false}) {
+    themeMode = midnight ? ThemeMode.dark : mode;
+    this.midnight = midnight;
+    _repo.setSetting('themeMode', midnight ? 'midnight' : mode.name);
     notifyListeners();
+  }
+
+  static const interfaceScales = [0.75, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0];
+  final interfaceScale = ValueNotifier<double>(1);
+
+  void setInterfaceScale(double scale) {
+    if (!interfaceScales.contains(scale)) return;
+    interfaceScale.value = scale;
+    _repo.setSetting('interfaceScale', scale);
   }
 
   /// The text/code editor currently mounted & editing, registered by its view
@@ -3327,7 +3369,7 @@ class AppState extends ChangeNotifier
   }
 
   /// Toggle a line prefix (headings, quotes) on the selected lines.
-  void toggleLinePrefix(String prefix, {bool exclusive = true}) {
+  void toggleLinePrefix(String prefix, {bool exclusive = true, bool force = false}) {
     final ae = activeEditor;
     if (ae == null || ae.block.type != BlockType.text) return;
     final c = ae.controller;
@@ -3347,7 +3389,7 @@ class AppState extends ChangeNotifier
         ? RegExp(r'^(#{1,3} |- \[[ xX]\] |[-*] |\d+\. |> )')
         : RegExp('^${RegExp.escape(prefix)}');
     final lines = region.split('\n');
-    final allHave = lines.every((l) => l.startsWith(prefix));
+    final allHave = !force && lines.every((l) => l.startsWith(prefix));
     final out = [
       for (final l in lines)
         allHave
@@ -3360,6 +3402,132 @@ class AppState extends ChangeNotifier
     );
     _commitActiveEditor();
     notifyListeners();
+  }
+
+  String get paragraphStyleAtCaret {
+    final controller = activeEditor?.controller;
+    if (controller == null || !controller.selection.isValid) return '';
+    final text = controller.text;
+    final at = controller.selection.baseOffset.clamp(0, text.length);
+    final start = lineStartOf(text, at);
+    return RegExp(r'^(#{1,3} |> )').firstMatch(text.substring(start))?[0] ?? '';
+  }
+
+  void setParagraphStyle(String prefix) => toggleLinePrefix(prefix, force: true);
+
+  /// **A line across the page, below the caret's line** (`---`).
+  ///
+  /// On an empty line the line goes there instead, so pressing it on a blank
+  /// line does not leave a gap above the rule. The caret lands on the line
+  /// after it, ready to carry on writing.
+  void insertRuleBelow() {
+    final ae = activeEditor;
+    if (ae == null || ae.block.type != BlockType.text) return;
+    final c = ae.controller;
+    if (!c.selection.isValid) return;
+    final t = c.text;
+    final at = math.max(c.selection.baseOffset, c.selection.extentOffset)
+        .clamp(0, t.length);
+    final ls = lineStartOf(t, at);
+    final le = lineEndOf(t, at);
+    final empty = t.substring(ls, le).trim().isEmpty;
+    final hasNext = le < t.length;
+    final String text;
+    final int caret;
+    if (empty) {
+      text = t.replaceRange(ls, le, hasNext ? '---' : '---\n');
+      caret = ls + 4;
+    } else {
+      text = t.replaceRange(le, le, hasNext ? '\n---' : '\n---\n');
+      caret = le + 5;
+    }
+    pushUndo();
+    c.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: caret.clamp(0, text.length)),
+      composing: TextRange.empty,
+    );
+    _commitActiveEditor();
+    notifyListeners();
+  }
+
+  /// The marks Clear formatting takes off. Not code, links, maths or the
+  /// objects in a line: those are what the words ARE, not how they look.
+  static const _clearable = <MdInline>{
+    MdInline.colour,
+    MdInline.boldItalic,
+    MdInline.bold,
+    MdInline.italic,
+    MdInline.strike,
+    MdInline.highlight,
+    MdInline.highlightColour,
+    MdInline.underline,
+    MdInline.subscript,
+    MdInline.superscript,
+  };
+
+  /// **Clear formatting**: every mark and colour off the selection, or off
+  /// the word the caret is in. The words stay exactly as they were; only the
+  /// markers around them go. A run that is partly selected is cleared whole,
+  /// because a run cannot be split without writing new markers.
+  ///
+  /// Returns false when there was nothing to clear.
+  bool clearInlineFormatting() {
+    final ae = activeEditor;
+    if (ae == null || ae.block.type != BlockType.text) return false;
+    final c = ae.controller;
+    if (!c.selection.isValid) return false;
+    var t = c.text;
+    var s = math.min(c.selection.baseOffset, c.selection.extentOffset)
+        .clamp(0, t.length);
+    var e = math.max(c.selection.baseOffset, c.selection.extentOffset)
+        .clamp(0, t.length);
+    final collapsed = s == e;
+    var changed = false;
+    // A run opens and closes on one line, so the lines the selection covers
+    // hold every run it can touch. One run at a time, outermost first, until
+    // none is left: taking off `**` can uncover an `*` inside it.
+    while (true) {
+      final ls = lineStartOf(t, s);
+      final le = lineEndOf(t, e);
+      ({int a, int z, MdMatch k})? hit;
+      for (final m in mdInlineRe.allMatches(t.substring(ls, le))) {
+        final k = classifyInline(m);
+        if (!_clearable.contains(k.kind)) continue;
+        final a = ls + m.start, z = ls + m.end;
+        final touches = collapsed ? a <= s && s <= z : a < e && z > s;
+        if (touches) {
+          hit = (a: a, z: z, k: k);
+          break;
+        }
+      }
+      if (hit == null) break;
+      final (:a, :z, :k) = hit;
+      final inner = t.substring(a + k.openLen, z - k.closeLen);
+      t = t.replaceRange(a, z, inner);
+      int shift(int p) => p <= a
+          ? p
+          : p >= z
+              ? p - k.openLen - k.closeLen
+              : (p - k.openLen).clamp(a, a + inner.length);
+      s = shift(s);
+      e = shift(e);
+      changed = true;
+    }
+    pendingMarks = null;
+    if (!changed) {
+      notifyListeners();
+      return false;
+    }
+    pushUndo();
+    c.value = TextEditingValue(
+      text: t,
+      selection: TextSelection(baseOffset: s, extentOffset: e),
+      composing: TextRange.empty,
+    );
+    _commitActiveEditor();
+    notifyListeners();
+    return true;
   }
 
   // ── Block clipboard (internal, Ctrl+C/X/V when not typing) ────────────
@@ -3663,7 +3831,12 @@ class AppState extends ChangeNotifier
   Future<void> init({String? notebookPath}) async {
     // Session restore (§7a.5): theme, custom colours, per-page views, last loc.
     final tm = _repo.getSetting('themeMode') as String?;
-    if (tm != null) themeMode = ThemeMode.values.asNameMap()[tm] ?? themeMode;
+    midnight = tm == 'midnight';
+    themeMode = midnight
+        ? ThemeMode.dark
+        : ThemeMode.values.asNameMap()[tm] ?? ThemeMode.system;
+    final scale = _repo.getSetting('interfaceScale');
+    interfaceScale.value = interfaceScales.contains(scale) ? (scale as num).toDouble() : 1;
     final nsw = _repo.getSetting('navSectionsW');
     if (nsw is num) navSectionsW = nsw.toDouble().clamp(80, 220);
     final npw = _repo.getSetting('navPagesW');
@@ -3687,8 +3860,11 @@ class AppState extends ChangeNotifier
     }
     final sc = _repo.getSetting('spellCheck');
     if (sc is bool) spellCheckEnabled = sc;
-    interfaceLanguage =
-        _repo.getSetting('interfaceLanguage') == 'de' ? 'de' : 'en';
+    interfaceLanguage = switch (_repo.getSetting('interfaceLanguage')) {
+      'de' => 'de',
+      'en' => 'en',
+      _ => 'system',
+    };
     writingLanguage =
         _repo.getSetting('writingLanguage') == 'de-DE' ? 'de-DE' : 'en-US';
     handwritingSpellCheck = _repo.getSetting('handwritingSpellCheck') != false;
@@ -5883,10 +6059,24 @@ class AppState extends ChangeNotifier
     if (recentMathIds.length > 12) recentMathIds.removeLast();
   }
 
-  /// Registered from the equation editor's `build`, so — like [setActiveEditor]
-  /// — it must NOT notify. The rebuild that reveals the tab rides the
-  /// `select(edit: true)` notify that opened the editor in the first place.
-  void setActiveMath(ActiveMathEditor m) => activeMath = m;
+  /// Registered from the equation editor's `build`, so it must not notify
+  /// inline. The shell builds the formula row BEFORE the page, so the notify
+  /// that opened the editor found no editor yet and the row stayed empty;
+  /// one post-frame notify when what the row shows changes brings it up.
+  void setActiveMath(ActiveMathEditor m) {
+    final was = activeMath;
+    activeMath = m;
+    if (was?.owner == m.owner &&
+        was?.latexMode == m.latexMode &&
+        was?.latexAvailable == m.latexAvailable &&
+        (was?.drawGraph == null) == (m.drawGraph == null) &&
+        (was?.evaluateAtValue == null) == (m.evaluateAtValue == null)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(activeMath, m)) notifyListeners();
+    });
+  }
 
   /// Called when an equation editor closes. [owner] identifies the caller so a
   /// teardown arriving *after* the next editor has already registered cannot
@@ -6834,6 +7024,7 @@ class AppState extends ChangeNotifier
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    interfaceScale.dispose();
     _repo.notebooksChanged.removeListener(_onNotebooksChanged);
     _learning?.dispose();
     if (_editorOwner?._learningEditor == this) {

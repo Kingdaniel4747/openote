@@ -79,27 +79,29 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] D16 Handschrift-Format als Spezifikation dokumentiert – 15.12.2026: docs/handschrift-format.md mit Byte-Beispiel, das ein Test gegen den Encoder prüft
 
 ## E. Mathe
-- [x] E1 Werte in Formeln mit mehreren Variablen einsetzen; Auswerten-Knopf in der Formelleiste — Einsetzen übernommen; der Knopf bleibt im „Mehr“-Menü, bis E3 steht (in der Zeile wäre die Leiste 1354 px breit, kleinstes Fenster 1280)
+- [x] E1 Werte in Formeln mit mehreren Variablen einsetzen. „Auswerten“ steht seit E3 direkt neben „Graph“.
 - [x] E2 Große Operatoren vorbefüllt; Symbol mit mehreren Kürzeln; Teil markieren + `(`/`[`/`{` umklammert
-- [~] E3 Formelleiste logisch sortiert, passt in jedes Fenster — braucht upstreams neues Knopfsystem; wartet auf die Entscheidung zu Start/Einfügen (15.12.2026)
+- [x] E3 Formelleiste mit „Graph“ und „Auswerten“ in der Zeile. Bei wenig Platz wechseln hintere Symbolgruppen in „Mehr“.
 - [x] E4 Screenreader liest Gleichungen vor
 - [x] E5 Graph-Fehler behoben („a graph that had opinions“)
 
 ## F. Oberfläche & Einstellungen
-- [ ] F1 Design „Midnight“, neuer Farbwähler (ohne RGB-Regler)
-- [ ] F2 Oberflächengröße einstellbar; Seite ignoriert System-Schriftgröße
-- [ ] F3 Einstellungen: Gruppen links, Inhalt rechts
-- [ ] F4 Seiteneinstellungen als Tab „Seite“; Undo/Redo immer sichtbar; Wortzahl oben; Gliederung/Tags/Links ein Knopf
-- [ ] F5 Ein Export-Fenster (Achtung: bei uns „kein Exportknopf oben“)
-- [ ] F6 Meldungen unten verschwinden von selbst
-- [ ] F7 Knöpfe in voller Höhe gezeichnet; Mauszeiger ändert sich über allem Klickbaren
-- [ ] F8 Rechtsklickmenü flackert nicht, einheitlich, Einfügen immer angeboten
-- [ ] F9 Gerätename einmal für alle Notizbücher
-- [ ] F10 Einstellungen ▸ Hilfe verlinkt Issue-Tracker
-- [ ] F11 Rechtschreib- + Grammatikprüfung (Harper, nur Englisch, AGPL)
-- [ ] F12 Weitere Sprachen, automatische Sprachwahl („Systemstandard“)
-- [ ] F13 Willkommens-Ablauf erklärt die App
-- [ ] F14 Werkzeugleisten werden beim Tippen nicht neu aufgebaut (Leistung)
+- [x] F1 „Midnight“ und Farbwähler mit Farbrad, Helligkeit und Hex-Eingabe. Farben können zur Werkzeugleiste hinzugefügt werden.
+- [x] F2 Oberflächengröße von 75 bis 200 %, abhängig von der Fenstergröße. Die Notizfläche verwendet die Schriftgrößen der Notiz.
+- [=] F3 Einstellungen zeigen die Gruppen links und den Inhalt rechts, bei wenig Platz mit Gruppenauswahl.
+- [x] F4 Tab „Seite“, Wortzahl mit Details und gemeinsame Seitenübersicht für Gliederung, Tags und Links. Rückgängig und Wiederholen waren bereits in der Tableiste.
+- [x] F5 Gemeinsames Exportfenster im Rechtsklickmenü für die angeklickte Seite.
+- [x] F6 Kurze Meldungen schließen nach höchstens fünf Sekunden. Bedienungshilfen können sie offen halten.
+- [x] F7 Werkzeugleistenknöpfe nutzen die Höhe der Leiste und zeigen den Klickzeiger.
+- [x] F8 Einheitliche Textmenüs mit dauerhaft sichtbarem Einfügen-Eintrag, bei leerer Zwischenablage ausgegraut.
+- [-] F9 Gerätename ausgelassen, da der Fork ohne Sync arbeitet.
+- [=] F10 „Fehler melden“ öffnet bereits das GitHub-Formular des Forks.
+- [-] F11 Harper ausgelassen. Die Rechtschreibprüfung für Text und Handschrift bleibt.
+- [x] F12 „Systemstandard“ für Deutsch und Englisch übernommen. Weitere Sprachen sind zurückgestellt.
+- [-] F13 Willkommenstour abgelehnt.
+- [x] F14 Werkzeugleisten werden bei unveränderten Anzeige- und Bedienzuständen wiederverwendet.
+
+Die Tabs verwenden kompakte Symbolknöpfe bei wenig Platz. Start bündelt Absatzstile und Formatierung. Einfügen gruppiert Formel, Tabelle, Code und Board. Text-, Code- und Bildkästen zeigen beim Darüberfahren den Rahmen mit Verschiebeleiste und Größenänderung. Die Leiste sieht aus wie im Original: ein Umriss mit dem Kasten, Griff in der Mitte, Drehen (Bilder), Duplizieren und Löschen rechts, auch bei Tabellen und Datei-Karten (16.12.2026). Start-Tab sieht aus und funktioniert wie im Original, eigener Code: Felder für Format, Schrift, Größe; Symbolknöpfe ohne Namen; Farb-Split-Knöpfe; Tag-Menü am Ende; Inline-Code-Knopf entfällt wie im Original (16.12.2026).
 
 ## G. Bei uns bewusst entfernt oder anders (nur zur Info)
 - [-] G1 Lernkarten neu, Study-Panel, Wiederholungen (PRODUCT.md: entfernt)

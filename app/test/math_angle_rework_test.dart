@@ -183,7 +183,7 @@ void main() {
       }
       expect(b.content['latex'], contains(r'\boxed{0.5}'));
 
-      await tester.tap(find.text('DEG'));
+      await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -309,7 +309,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('DEG'));
+      await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
 
@@ -361,7 +361,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.text('DEG'));
+      await tester.tap(find.byTooltip('Angles in degrees — click for radians'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
 

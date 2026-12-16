@@ -1,8 +1,11 @@
 # Status
-Stand: 15.12.2026
-
+Stand: 16.12.2026
 ## Zuletzt gemacht
-- 15.12.2026: Paket E1–E5 (Mathe von upstream): Auswerten mit mehreren Variablen, vorbefüllte Operatoren, Umklammern, Formeln für Screenreader, Graph-Fixes. Auswerten-Knopf + Formelleiste (E3) warten auf Start/Einfügen-Entscheid. A15 abgelehnt. 2717 Tests grün.
+- 16.12.2026: Upstream-Abgleich (A–F) nach master übernommen und als neues Hauptrelease über „Main release“ gestartet. Release-Notizen in TASKS.md.
+- 16.12.2026: Formelleiste kommt jetzt beim Erstellen/Anklicken einer Formel sofort (auch im Schreibmodus, dort unten über der Seite). Splitscreen: linke Leiste (Abschnitte oben, Breiten, Einklappen, eingeklappte Seiten/Gruppen) bleibt beim Wechsel der Hälfte gleich.
+- 16.12.2026: Verschiebeleiste wie upstream (ein Umriss, Drehen/Duplizieren/Löschen rechts), jetzt auch für Tabellen und Datei-Karten; Start-Tab im Aussehen und Aufbau von upstream (Felder für Format/Schrift/Größe, Symbolknöpfe, Farb-Split, Tag-Menü).
+- 16.12.2026: Upstream-Oberfläche mit adaptiven Werkzeugleisten, neuer Formelleiste, Kastenrahmen und den freigegebenen Punkten F1–F14 abgeglichen.
+- 15.12.2026: Paket E1–E5 (Mathe von upstream): Auswerten mit mehreren Variablen, vorbefüllte Operatoren, Umklammern, Formeln für Screenreader, Graph-Fixes. A15 abgelehnt. 2717 Tests grün.
 - 15.12.2026: Paket D12–D16 (D14 war da): Stift- und Touch-Test, Finger-Verschieben bei Zoom korrigiert, Handschrift-Format dokumentiert. Bereich D fertig. 2651 Tests grün.
 - 15.12.2026: Paket D8–D11 (D13 war strenger da): Markieren in jeder Farbe, gesperrte PDF-Folien als Hintergrund + ganze PDF sperren, Auswahlrechteck nimmt nur Überdecktes. 2643 Tests grün.
 - 15.12.2026: Paket D3–D7 (D6 war da): Leertaste+Ziehen verschiebt, Lasso fängt Kästen und schweißt Handschrift nicht mehr zusammen, Strg+Umschalt+C tauscht letzte zwei Farben. 2632 Tests grün.

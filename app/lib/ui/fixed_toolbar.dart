@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'command_button.dart';
+
 /// Fixed command order, measured during layout in the actual theme/language.
 /// The trailing menu contains precisely the controls that did not fit.
 class FixedToolbar extends StatefulWidget {
@@ -36,12 +38,16 @@ class _FixedToolbarState extends State<FixedToolbar> {
       children: [
         for (var i = 0; i < widget.children.length; i++)
           ExcludeFocus(excluding: i >= shown, child: widget.children[i]),
-        SizedBox(
+        ExcludeFocus(
+          excluding: shown == widget.children.length,
+          child: SizedBox(
           width: 40,
           child: MenuAnchor(
             builder: (context, controller, _) => IconButton(
               tooltip: 'More commands',
               icon: const Icon(Icons.more_horiz, size: 18),
+              constraints: BoxConstraints.tightFor(
+                  width: 40, height: RibbonLabels.heightOf(context)),
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
             ),
@@ -64,6 +70,7 @@ class _FixedToolbarState extends State<FixedToolbar> {
               ),
             ],
           ),
+        ),
         ),
       ],
     );

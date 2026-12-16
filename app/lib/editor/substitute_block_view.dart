@@ -39,6 +39,7 @@
 /// clearing them.
 library;
 
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -322,6 +323,7 @@ class _SubstituteBlockViewState extends State<SubstituteBlockView> {
           width: (of > 2 ? 56 : 84) * scale,
           height: OnoteSize.button * scale,
           child: TextField(
+            contextMenuBuilder: onoteDefaultTextContextMenu,
             controller: slot.controller,
             focusNode: slot.focus,
             onChanged: (text) => _write(name, text),

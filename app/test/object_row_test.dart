@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openote/canvas/block_view.dart';
 import 'package:openote/math/active_math.dart';
 import 'package:openote/math/evaluate.dart';
 import 'package:openote/model/models.dart';
@@ -200,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
 
       Map<String, double> tabXs() => {
-            for (final t in ['Home', 'Insert', 'Draw', 'View'])
+            for (final t in ['Home', 'Insert', 'Draw', 'Page'])
               t: tester.getRect(find.text(t)).left,
           };
       double pageTop() => tester.getRect(find.byType(ColoredBox).last).top;
@@ -227,6 +228,42 @@ void main() {
       app.cancelPendingSave();
     });
 
+    testWidgets('a new equation shows its row without another rebuild',
+        (tester) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      tester.view.physicalSize = const Size(2600, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      // The row is built before the page, as in the shell, so it is built
+      // before the equation editor has registered itself.
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: app,
+            builder: (_, __) => Column(children: [
+              ObjectRow(app: app),
+              Expanded(
+                child: Stack(children: [
+                  for (final b in app.blocks)
+                    BlockView(
+                        key: ValueKey(b.id),
+                        block: b,
+                        app: app,
+                        controller: app.canvas),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ));
+      app.insertEquation(at: const Offset(40, 40));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(MathBar), findsOneWidget,
+          reason: 'creating or clicking an equation brings its row up');
+      app.cancelPendingSave();
+    });
+
     testWidgets('the row is exactly its stated height', (tester) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       tester.view.physicalSize = const Size(2600, 900);
@@ -242,7 +279,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(ObjectRow)).height, 0);
-      expect(kObjectRowHeight, 36);
+      expect(kObjectRowHeight, 60);
     });
   });
 

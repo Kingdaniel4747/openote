@@ -1,7 +1,9 @@
+import 'text_context_menu.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show HitTestResult;
 
@@ -86,9 +88,7 @@ class _AppShellState extends State<AppShell> {
   void _activateEditor(AppState editor) {
     if (app == editor) return;
     widget.app.focusLearningEditor(editor);
-    editor.navSectionsW = app.navSectionsW;
-    editor.navPagesW = app.navPagesW;
-    editor.navCollapsed = app.navCollapsed;
+    editor.adoptNavigatorView(app);
     editor.reloadNodes();
     setState(() => _activeEditor = editor);
   }
@@ -126,9 +126,7 @@ class _AppShellState extends State<AppShell> {
         editor.toggleSplitView = _toggleSplit;
         editor.splitViewEnabled = true;
         editor.navigateNudge = _nudge;
-        editor.navSectionsW = widget.app.navSectionsW;
-        editor.navPagesW = widget.app.navPagesW;
-        editor.navCollapsed = widget.app.navCollapsed;
+        editor.adoptNavigatorView(widget.app);
         setState(() {
           _splitEditor = editor;
           widget.app.splitViewEnabled = true;
@@ -1028,6 +1026,7 @@ class _AppShellState extends State<AppShell> {
         SidePanelKind.planner => PlannerPanel(app: app),
         SidePanelKind.outline => page == null ? null : _TocPanel(app: app),
         SidePanelKind.links => page == null ? null : _LinksPanel(app: app),
+        SidePanelKind.tags => page == null ? null : _PageTagsPanel(app: app),
         null => null,
       };
 
@@ -1575,6 +1574,14 @@ class _AppShellState extends State<AppShell> {
                           ),
                         ),
                       ),
+                      // The formula row, over the page's foot so an open
+                      // equation does not push the page or the pen bar.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: ObjectRow(app: app),
+                      ),
                       AlertPopup(app: app, regionFocus: _alertRegion),
                       ImportProgressCard(app: app),
                     ]),
@@ -1889,6 +1896,7 @@ class _FindBarState extends State<_FindBar> {
           const SizedBox(width: 24),
           Expanded(
             child: TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _replaceCtl,
               decoration: const InputDecoration(
                 isDense: true,
@@ -1947,6 +1955,7 @@ class _FindBarState extends State<_FindBar> {
                     () => app.findNext(-1),
               },
               child: TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 autofocus: true,
                 decoration: const InputDecoration(
                   isDense: true,
@@ -2062,6 +2071,7 @@ class _TocPanel extends StatelessWidget {
     final items = app.pageOutline();
     return SidePanel(
       title: SidePanelKind.outline.label,
+      actions: _pageOverviewActions(context, app),
       icon: Icons.toc,
       onClose: app.closePanel,
       child: items.isEmpty
@@ -2094,6 +2104,49 @@ class _TocPanel extends StatelessWidget {
                   ),
                 );
               },
+            ),
+    );
+  }
+}
+
+List<Widget> _pageOverviewActions(BuildContext context, AppState app) => [
+  for (final (kind, icon) in const [
+    (SidePanelKind.outline, Icons.toc),
+    (SidePanelKind.tags, Icons.label_outline),
+    (SidePanelKind.links, Icons.account_tree_outlined),
+  ])
+    IconButton(
+      icon: Icon(icon, size: OnoteIcon.sm),
+      tooltip: tr(context, kind.label),
+      isSelected: app.openPanel == kind,
+      onPressed: () => app.showPanel(kind),
+    ),
+];
+
+class _PageTagsPanel extends StatelessWidget {
+  const _PageTagsPanel({required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = app.allTags().where((item) => item.pageId == app.pageId).toList();
+    return SidePanel(
+      title: SidePanelKind.tags.label,
+      icon: Icons.label_outline,
+      actions: _pageOverviewActions(context, app),
+      onClose: app.closePanel,
+      child: tags.isEmpty
+          ? const PanelEmpty(headline: 'No tags on this page.', body: '')
+          : ListView(
+              children: [
+                for (final item in tags)
+                  ListTile(
+                    leading: Icon(item.tag.kind.icon, color: item.tag.kind.color),
+                    title: Text(item.text),
+                    subtitle: AppText(item.tag.label ?? item.tag.kind.label),
+                    onTap: () => app.jumpToBlock(item.blockId),
+                  ),
+              ],
             ),
     );
   }
@@ -2163,6 +2216,7 @@ class _LinksPanel extends StatelessWidget {
 
     return SidePanel(
       title: SidePanelKind.links.label,
+      actions: _pageOverviewActions(context, app),
       icon: Icons.account_tree_outlined,
       onClose: app.closePanel,
       child: ListView(

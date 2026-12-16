@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/onote_theme.dart';
+import '../theme/tokens.dart';
 import '../ui/context_menus.dart';
 import '../ui/selection_toolbar.dart';
 import '../ui/transfer_progress.dart';
@@ -1848,7 +1849,10 @@ class _PageCanvasState extends State<PageCanvas> {
   // ── Build ───────────────────────────────────────────────────────────────
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MediaQuery.withNoTextScaling(child: Builder(builder: _buildCanvas));
+
+  Widget _buildCanvas(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Page size is content-driven (this bounds scrolling — constrained
     // horizontal at normal zoom). The backdrop is drawn the same colour as the
@@ -1955,6 +1959,7 @@ class _PageCanvasState extends State<PageCanvas> {
                           background: app.pageProps.background,
                           gridSize: app.gridSize,
                           dark: dark,
+                          pageColor: context.surfaces.canvas,
                           sheet: app.pageProps.pdfOnly
                               ? app.pageSize()
                               : app.pageProps.isPaged
@@ -2824,6 +2829,7 @@ class _PagePainter extends CustomPainter {
     required this.background,
     required this.gridSize,
     required this.dark,
+    required this.pageColor,
     this.sheet,
     this.sheets = 1,
     this.pdfHeaderHeight = 0,
@@ -2833,6 +2839,8 @@ class _PagePainter extends CustomPainter {
   final String background;
   final double gridSize;
   final bool dark;
+
+  final Color pageColor;
 
   /// The paper, when this page is in paged mode. Null on open canvas.
   final Size? sheet;
@@ -2845,7 +2853,6 @@ class _PagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pageColor = dark ? OnoteColors.night0 : OnoteColors.paper0;
     final paper = sheet;
     if (paper != null) {
       // A SHEET has edges, and edges are the whole point of page mode: the
@@ -2929,6 +2936,7 @@ class _PagePainter extends CustomPainter {
   bool shouldRepaint(covariant _PagePainter old) =>
       old.background != background ||
       old.dark != dark ||
+      old.pageColor != pageColor ||
       old.sheet != sheet ||
       old.sheets != sheets ||
       old.pdfHeaderHeight != pdfHeaderHeight ||

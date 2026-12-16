@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -731,6 +732,7 @@ class _HandwritingDialogState extends State<HandwritingDialog> {
           ),
           const SizedBox(height: 12),
           TextField(
+            contextMenuBuilder: onoteDefaultTextContextMenu,
             key: const ValueKey('handwriting-text'),
             controller: _text,
             minLines: 2,

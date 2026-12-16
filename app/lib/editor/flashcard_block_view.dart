@@ -1,3 +1,4 @@
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../model/models.dart';
@@ -131,6 +132,7 @@ class _FlashcardBlockViewState extends State<FlashcardBlockView> {
                       OnoteType.overline.copyWith(color: OnoteColors.brass400)),
               const SizedBox(height: OnoteSpace.x2),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _front,
                 autofocus: true,
                 maxLines: null,
@@ -150,6 +152,7 @@ class _FlashcardBlockViewState extends State<FlashcardBlockView> {
                       OnoteType.overline.copyWith(color: OnoteColors.ink300)),
               const SizedBox(height: OnoteSpace.x2),
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _back,
                 maxLines: null,
                 style: OnoteType.ui.copyWith(fontSize: 15),

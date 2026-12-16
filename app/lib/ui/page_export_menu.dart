@@ -31,20 +31,32 @@ const _formats = [
   ),
 ];
 
-List<Widget> pageExportMenuItems(ValueChanged<PageExportFormat> select) => [
-      for (final (format, icon, label) in _formats) ...[
-        if (format == PageExportFormat.notebook) const Divider(height: 6),
-        MenuItemButton(
-          closeOnActivate: false,
-          leadingIcon: Icon(icon, size: 18),
-          onPressed: () => select(format),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: AppText(label, softWrap: true),
+Future<void> showPageExportDialog(
+    BuildContext context, AppState app, String pageId) async {
+  final title = app.node(pageId)?.title;
+  if (title == null) return;
+  final format = await showDialog<PageExportFormat>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text('${tr(context, 'Export page')} · $title'),
+      children: [
+        for (final (format, icon, label) in _formats)
+          ListTile(
+            leading: Icon(icon),
+            title: AppText(label),
+            onTap: () => Navigator.pop(context, format),
           ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const AppText('Cancel'),
         ),
       ],
-    ];
+    ),
+  );
+  if (format != null && context.mounted) {
+    await exportPageFromMenu(context, app, pageId, format);
+  }
+}
 
 /// Export the page whose context menu was opened, including when a different
 /// page was active. Raster capture needs that page's canvas to be visible.
@@ -82,7 +94,7 @@ Future<void> exportPageFromMenu(BuildContext context, AppState app,
   } catch (error) {
     messenger?.showSnackBar(SnackBar(
       content: Text("That couldn't be saved: $error"),
-      duration: const Duration(seconds: 6),
+      duration: const Duration(seconds: 5),
     ));
   }
 }

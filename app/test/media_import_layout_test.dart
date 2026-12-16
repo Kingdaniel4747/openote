@@ -51,10 +51,22 @@ void main() {
       File(firstPath).writeAsBytesSync(png);
       File(secondPath).writeAsBytesSync(png);
     });
-    addTearDown(() {
+    addTearDown(() async {
       app.cancelPendingSave();
       app.dispose();
-      directory.deleteSync(recursive: true);
+      for (var attempt = 0;; attempt++) {
+        try {
+          await directory.delete(recursive: true);
+          break;
+        } on FileSystemException catch (error) {
+          if (!Platform.isWindows ||
+              !const {32, 145}.contains(error.osError?.errorCode) ||
+              attempt == 9) {
+            rethrow;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
     });
     const channel = MethodChannel('plugins.flutter.io/file_selector');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,

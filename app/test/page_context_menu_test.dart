@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,7 +136,7 @@ void main() {
 
   for (final rightEdge in [false, true]) {
     testWidgets(
-        'page export submenu opens to the available side (right edge: $rightEdge)',
+        'page export opens a dialog for the clicked page (right edge: $rightEdge)',
         (tester) async {
       late Directory directory;
       late AppState app;
@@ -216,18 +215,12 @@ void main() {
       }
       expect(find.text('Rename'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
-      final export = find.widgetWithText(SubmenuButton, 'Export');
+      final export = find.widgetWithText(MenuItemButton, 'Export…');
       expect(export, findsOneWidget);
-      final parentBounds = tester.getRect(export);
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: const Offset(500, 50));
-      if (rightEdge) {
-        await tester.tap(export);
-      } else {
-        await mouse.moveTo(tester.getCenter(export));
-      }
-      await tester.pumpAndSettle(const Duration(milliseconds: 100));
-      final markdown = find.widgetWithText(MenuItemButton, 'Markdown (.md)');
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(find.byType(SimpleDialog), findsOneWidget);
+      final markdown = find.widgetWithText(ListTile, 'Markdown (.md)');
       expect(markdown, findsOneWidget);
       for (final label in [
         'PDF (.pdf)',
@@ -239,11 +232,6 @@ void main() {
         expect(find.text(label), findsOneWidget);
       }
       final childBounds = tester.getRect(markdown);
-      if (rightEdge) {
-        expect(childBounds.right, lessThanOrEqualTo(parentBounds.left + 1));
-      } else {
-        expect(childBounds.left, greaterThanOrEqualTo(parentBounds.right - 1));
-      }
       expect(childBounds.left, greaterThanOrEqualTo(0));
       expect(childBounds.right, lessThanOrEqualTo(1000));
       // Clicking an export must use the clicked page rather than the active one.
@@ -270,9 +258,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(File(out).readAsStringSync(),
           contains('Content of the right-clicked page'));
-      expect(find.text('Export'), findsNothing);
+      expect(find.text('Export…'), findsNothing);
       expect(tester.takeException(), isNull);
-      await mouse.removePointer();
       await flushWorkspace(tester, repo);
       app.cancelPendingSave();
       await tester.pumpWidget(const SizedBox.shrink());

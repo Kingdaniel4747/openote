@@ -374,7 +374,7 @@ void main() {
       return s != null && s.isValid ? s.baseOffset : null;
     }
 
-    testWidgets('the move grip appears only after selection', (t) async {
+    testWidgets('the move grip appears on hover or selection', (t) async {
       if (!haveSqlite) return markTestSkipped('sqlite unavailable');
       await pump(t);
       await t.pump();
@@ -387,18 +387,43 @@ void main() {
 
       await mouse.moveTo(box.center);
       await t.pumpAndSettle();
-      expect(find.byIcon(Icons.drag_indicator), findsNothing,
-          reason: 'hover alone must not reveal the move grip');
+      expect(find.byIcon(Icons.drag_indicator), findsOneWidget,
+          reason: 'hover reveals the move grip before a click');
 
       await t.tapAt(box.center);
       await t.pump();
       expect(find.byIcon(Icons.drag_indicator), findsOneWidget,
           reason: 'clicking the object reveals its move grip');
 
+      await mouse.moveTo(const Offset(0, 0));
       app.select(null);
       await t.pump();
       expect(find.byIcon(Icons.drag_indicator), findsNothing,
           reason: 'deselecting the object hides its move grip');
+    });
+
+    testWidgets('the hover bar duplicates and deletes the box', (t) async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      await pump(t);
+      await t.pump();
+
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(0, 0));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(blockRect(t).center);
+      await t.pumpAndSettle();
+
+      final before = app.blocks.length;
+      await t.tap(find.byIcon(Icons.copy_all_outlined));
+      await t.pump();
+      expect(app.blocks.length, before + 1, reason: 'duplicate adds a copy');
+
+      await mouse.moveTo(blockRect(t).center);
+      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Icons.close).first);
+      await t.pump();
+      expect(app.blocks.length, before, reason: 'the cross removes one box');
+      app.cancelPendingSave();
     });
 
     testWidgets('dragging the bar never puts the box into edit mode',
@@ -415,6 +440,10 @@ void main() {
       expect(app.editingBlockId, isNull, reason: 'precondition');
 
       final box = blockRect(t);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: box.center);
+      addTearDown(mouse.removePointer);
+      await t.pump();
       await dragBy(t, Offset(box.center.dx, box.top + 4), const Offset(12, 8));
 
       expect(app.editingBlockId, isNull,

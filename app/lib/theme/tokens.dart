@@ -246,6 +246,9 @@ abstract final class OnoteSize {
   /// Default button height; [buttonCompact] for dense toolbars.
   static const button = 32.0;
   static const buttonCompact = 28.0;
+  static const ribbon = 60.0;
+  static const ribbonCompact = 44.0;
+  static const ribbonLabelWidth = 1280.0;
 
   /// Menu row height (style guide §7a.1).
   static const menuRow = 36.0;

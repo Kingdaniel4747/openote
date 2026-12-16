@@ -1,3 +1,5 @@
+import 'text_context_menu.dart';
+import 'toast.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -124,6 +126,7 @@ class _NotebookBackupDialogState extends State<_NotebookBackupDialog> {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(
+            contextMenuBuilder: onoteDefaultTextContextMenu,
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
@@ -458,6 +461,7 @@ class _NotebookManagerState extends State<_NotebookManager> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _searchController,
               focusNode: _searchFocus,
               autofocus: true,
@@ -999,7 +1003,7 @@ Future<void> importMarkdownWithFeedback(
 
 /// Show a snackbar through a messenger that cannot go stale.
 void _say(ScaffoldMessengerState m, String msg, {int seconds = 4}) =>
-    m.showSnackBar(
+    m.showToast(
       SnackBar(
         content: Text(msg),
         duration: Duration(seconds: seconds),

@@ -1,3 +1,4 @@
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
@@ -19,6 +20,7 @@ Future<void> showLinkDialog(BuildContext context, AppState app) async {
         width: 360,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
+            contextMenuBuilder: onoteDefaultTextContextMenu,
             controller: label,
             autofocus: at.label.isEmpty || at.page,
             decoration: InputDecoration(labelText: tr(ctx, 'Text')),
@@ -26,6 +28,7 @@ Future<void> showLinkDialog(BuildContext context, AppState app) async {
           ),
           if (!at.page)
             TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: url,
               autofocus: at.label.isNotEmpty,
               decoration: InputDecoration(

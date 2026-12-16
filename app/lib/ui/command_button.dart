@@ -30,6 +30,21 @@ import '../theme/tokens.dart';
 /// self-explanatory. Disabled when [onPressed] is null, and disabled looks the
 /// same here as it does on an `IconButton` — one greyed vocabulary across the
 /// bar, per §7a.2.
+class RibbonLabels extends InheritedWidget {
+  const RibbonLabels({super.key, required this.visible, required super.child});
+  final bool visible;
+
+  static double heightOf(BuildContext context) => of(context) == true
+      ? OnoteSize.ribbon
+      : OnoteSize.ribbonCompact;
+
+  static bool? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RibbonLabels>()?.visible;
+
+  @override
+  bool updateShouldNotify(RibbonLabels oldWidget) => oldWidget.visible != visible;
+}
+
 class CommandButton extends StatelessWidget {
   const CommandButton({
     super.key,
@@ -37,9 +52,15 @@ class CommandButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.tooltip,
+    this.selected = false,
+    this.swatch,
+    this.dropdown = false,
   });
 
   final IconData icon;
+  final bool selected;
+  final bool dropdown;
+  final Color? swatch;
   final String label;
   final VoidCallback? onPressed;
   final String? tooltip;
@@ -48,6 +69,55 @@ class CommandButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.surfaces;
     final enabled = onPressed != null;
+    final labels = RibbonLabels.of(context);
+    if (labels != null) {
+      final primary = Theme.of(context).colorScheme.primary;
+      final glyph = Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: OnoteIcon.md),
+          if (dropdown) const Icon(Icons.arrow_drop_down, size: OnoteIcon.sm),
+        ]),
+        if (swatch case final color?)
+          SizedBox(
+            width: OnoteIcon.md,
+            height: OnoteSpace.x1,
+            child: ColoredBox(color: enabled ? color : s.textDisabled),
+          ),
+      ]);
+      return Semantics(
+        label: labels ? null : tr(context, label),
+        selected: selected ? true : null,
+        child: Tooltip(
+          message: tr(context, tooltip ?? label),
+          child: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              minimumSize: Size(0, labels ? OnoteSize.ribbon : OnoteSize.ribbonCompact),
+              padding: const EdgeInsets.symmetric(horizontal: OnoteSpace.x3),
+              enabledMouseCursor: SystemMouseCursors.click,
+              foregroundColor: selected ? primary : s.textPrimary,
+              disabledForegroundColor: s.textDisabled,
+              backgroundColor: enabled && selected
+                  ? primary.withValues(alpha: OnoteAlpha.selected)
+                  : null,
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: labels
+                ? Column(mainAxisSize: MainAxisSize.min, children: [
+                    glyph,
+                    const SizedBox(height: OnoteSpace.x1),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: AppText(label, style: OnoteType.small,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ])
+                : glyph,
+          ),
+        ),
+      );
+    }
     final button = TextButton.icon(
       icon: Icon(icon, size: OnoteIcon.sm),
       label: AppText(label),

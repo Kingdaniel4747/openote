@@ -56,7 +56,9 @@ class _NodeContextMenuState extends State<_NodeContextMenu> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _controller.open(position: widget.position);
+      if (!mounted) return;
+      final box = context.findRenderObject()! as RenderBox;
+      _controller.open(position: box.globalToLocal(widget.position));
     });
   }
 

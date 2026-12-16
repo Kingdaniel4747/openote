@@ -6,6 +6,7 @@ import '../spell/writing_services.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../update/app_update.dart';
+import 'interface_scale.dart';
 import 'onote_dialog.dart';
 import 'pen_test_dialog.dart';
 import 'update_dialog.dart';
@@ -226,14 +227,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
             (ThemeMode.light, 'Light', Icons.light_mode_outlined),
             (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+            (ThemeMode.dark, 'Midnight', Icons.nights_stay_outlined),
           ]) ...[
             if (mode != ThemeMode.system) const SizedBox(width: OnoteSpace.x4),
             Expanded(
                 child: Semantics(
-              selected: app.themeMode == mode,
+              selected: (app.themeMode == mode && app.midnight == (label == 'Midnight')),
               button: true,
               child: Material(
-                color: app.themeMode == mode
+                color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
                     ? Theme.of(context)
                         .colorScheme
                         .primary
@@ -243,7 +245,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   borderRadius: OnoteRadius.mdAll,
                   side: BorderSide(
                       width: 2,
-                      color: app.themeMode == mode
+                      color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context)
                               .colorScheme
@@ -252,21 +254,21 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  key: ValueKey('settings-theme-${mode.name}'),
-                  onTap: () => app.setThemeMode(mode),
+                  key: ValueKey('settings-theme-${label == 'Midnight' ? 'midnight' : mode.name}'),
+                  onTap: () => app.setThemeMode(mode, midnight: label == 'Midnight'),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: OnoteSpace.x4, vertical: OnoteSpace.x6),
                     child: Column(children: [
                       Icon(icon,
                           size: 24,
-                          color: app.themeMode == mode
+                          color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(height: OnoteSpace.x4),
                       AppText(label,
                           style: OnoteType.uiStrong.copyWith(
-                              color: app.themeMode == mode
+                              color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
                                   ? Theme.of(context).colorScheme.primary
                                   : Theme.of(context).colorScheme.onSurface),
                           textAlign: TextAlign.center),
@@ -286,8 +288,27 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   'Interface language',
                   _select(
                       app.interfaceLanguage,
-                      [('en', 'English'), ('de', 'Deutsch')],
+                      [('system', 'System default'), ('en', 'English'), ('de', 'Deutsch')],
                       app.setInterfaceLanguage)),
+            ]),
+            _group('Interface size', [
+              ValueListenableBuilder<double>(
+                valueListenable: app.interfaceScale,
+                builder: (context, scale, _) {
+                  final actual = InterfaceScale.actualOf(context);
+                  return Column(children: [
+                    _select(
+                      scale,
+                      [for (final value in AppState.interfaceScales)
+                        (value, interfaceScaleLabel(value))],
+                      app.setInterfaceScale,
+                    ),
+                    if (actual < scale)
+                      Text(tr(context, 'Showing {size}: this window is too small for more.')
+                          .replaceFirst('{size}', interfaceScaleLabel(actual))),
+                  ]);
+                },
+              ),
             ]),
             _group('Theme', [
               _themePicker(),

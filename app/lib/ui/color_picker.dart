@@ -1,3 +1,6 @@
+import 'text_context_menu.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
@@ -19,9 +22,7 @@ Color? onoteColorFromHex(String? hex) {
   return null;
 }
 
-/// Full colour picker per Style Guide §7a.3: preset palette grid →
-/// recent/custom row → custom area (hue slider + saturation/value field +
-/// RGBA sliders + hex). Returns an RRGGBB or RRGGBBAA hex string, or null.
+/// Presets and recent colours, with a wheel and exact RRGGBB or RRGGBBAA input.
 /// [title] names what the colour is FOR. The dialog used to say "Text
 /// colour" whichever caller opened it, so choosing "Background colour…" on a
 /// box put up a window headed "Text colour" — one of the two callers was
@@ -120,8 +121,26 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    Widget swatch(Color c, {double size = 24}) => InkWell(
-          onTap: () => _setColor(c),
+    void choose(Color color) {
+      final hex = _toHex(color);
+      widget.onChanged?.call(hex);
+      Navigator.pop(context, hex);
+    }
+
+    void submit({bool addToToolbar = false}) {
+      final color = onoteColorFromHex(_hex.text.trim());
+      if (color == null) return;
+      final hex = _toHex(color);
+      widget.app.rememberCustomColor(hex);
+      if (addToToolbar) widget.onAddToToolbar!(hex);
+      choose(color);
+    }
+
+    Widget swatch(Color c, {double size = 24}) => Tooltip(
+        message: '#${_toHex(c)}',
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: () => _customOpen ? _setColor(c) : choose(c),
           borderRadius: BorderRadius.circular(4),
           child: Container(
             width: size,
@@ -137,10 +156,10 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
               ),
             ),
           ),
-        );
+        ));
 
     return AlertDialog(
-      title: Text(widget.title),
+      title: AppText(widget.title),
       content: SizedBox(
         width: 340,
         child: SingleChildScrollView(
@@ -195,65 +214,37 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                   _customOpen ? Icons.expand_less : Icons.expand_more,
                   size: 16,
                 ),
-                label: const Text('Custom colour'),
+                label: const AppText('More colours'),
                 onPressed: () => setState(() => _customOpen = !_customOpen),
               ),
               if (_customOpen) ...[
-                // Saturation/value field
-                SizedBox(
-                  height: 140,
-                  child: LayoutBuilder(
-                    builder: (ctx2, cons) {
+                Center(
+                  child: SizedBox.square(
+                    dimension: 152,
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final size = constraints.biggest;
                       return GestureDetector(
-                        onPanDown: (d) => _svAt(d.localPosition, cons.biggest),
-                        onPanUpdate: (d) =>
-                            _svAt(d.localPosition, cons.biggest),
-                        child: CustomPaint(
-                          size: cons.biggest,
-                          painter: _SVPainter(_hsv),
-                        ),
+                        onPanDown: (event) => _wheelAt(event.localPosition, size),
+                        onPanUpdate: (event) => _wheelAt(event.localPosition, size),
+                        child: CustomPaint(painter: _WheelPainter(_hsv)),
                       );
-                    },
+                    }),
                   ),
                 ),
-                const SizedBox(height: 8),
-                // Hue slider
-                _slider(
-                  'H',
-                  _hsv.hue,
-                  360,
-                  (v) => _setColor(_hsv.withHue(v).toColor()),
-                ),
-                _slider(
-                  'R',
-                  _color.r * 255,
-                  255,
-                  (v) => _setColor(_color.withValues(red: v / 255)),
-                ),
-                _slider(
-                  'G',
-                  _color.g * 255,
-                  255,
-                  (v) => _setColor(_color.withValues(green: v / 255)),
-                ),
-                _slider(
-                  'B',
-                  _color.b * 255,
-                  255,
-                  (v) => _setColor(_color.withValues(blue: v / 255)),
-                ),
-                _slider(
-                  'A',
-                  _color.a * 255,
-                  255,
-                  (v) => _setColor(_color.withValues(alpha: v / 255)),
-                ),
+                Row(children: [
+                  const AppText('Brightness'),
+                  Expanded(child: Slider(
+                    value: _hsv.value,
+                    onChanged: (value) => _updateMix(_hsv.withValue(value)),
+                  )),
+                ]),
                 Row(
                   children: [
                     const Text('Hex  #', style: TextStyle(fontSize: 12)),
                     SizedBox(
                       width: 110,
                       child: TextField(
+                        contextMenuBuilder: onoteDefaultTextContextMenu,
                         controller: _hex,
                         style: const TextStyle(
                           fontSize: 13,
@@ -264,10 +255,14 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                           isDense: true,
                           border: UnderlineInputBorder(),
                         ),
-                        onSubmitted: (v) {
-                          final c = _parse(v);
-                          if (c != null) _setColor(c);
+                        onChanged: (value) {
+                          final color = onoteColorFromHex(value.trim());
+                          if (color != null) {
+                            setState(() => _hsv = HSVColor.fromColor(color));
+                            widget.onChanged?.call(_toHex(color));
+                          }
                         },
+                        onSubmitted: (_) => submit(),
                       ),
                     ),
                     const Spacer(),
@@ -288,106 +283,71 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
         ),
       ),
       actions: [
+        if (_customOpen)
+          TextButton(
+            onPressed: () => submit(),
+            child: const AppText('Use colour'),
+          ),
         if (widget.onAddToToolbar != null)
           TextButton.icon(
             icon: const Icon(Icons.add, size: 18),
             label: const AppText('Add to toolbar'),
-            onPressed: () => widget.onAddToToolbar!.call(_toHex(_color)),
+            onPressed: () => submit(addToToolbar: true),
           ),
       ],
     );
   }
 
-  void _svAt(Offset pos, Size size) {
+  void _wheelAt(Offset position, Size size) {
+    final delta = position - size.center(Offset.zero);
+    final hue = (math.atan2(delta.dy, delta.dx) * 180 / math.pi + 360) % 360;
+    final saturation = (delta.distance / (size.shortestSide / 2)).clamp(0.0, 1.0);
+    _updateMix(_hsv.withHue(hue).withSaturation(saturation));
+  }
+
+  void _updateMix(HSVColor value) {
     setState(() {
-      _hsv = _hsv
-          .withSaturation((pos.dx / size.width).clamp(0, 1))
-          .withValue((1 - pos.dy / size.height).clamp(0, 1));
+      _hsv = value;
       _hex.text = _toHex(_color);
     });
     widget.onChanged?.call(_toHex(_color));
   }
-
-  Widget _slider(
-    String label,
-    double value,
-    double max,
-    void Function(double) onChanged,
-  ) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 14,
-          child: Text(label, style: const TextStyle(fontSize: 12)),
-        ),
-        Expanded(
-          child: Slider(
-            value: value.clamp(0, max),
-            max: max,
-            onChanged: onChanged,
-          ),
-        ),
-        SizedBox(
-          width: 30,
-          child: Text(
-            value.round().toString(),
-            style: const TextStyle(fontSize: 11),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
-/// Saturation (x) × value (y) field at the current hue.
-class _SVPainter extends CustomPainter {
-  _SVPainter(this.hsv);
+class _WheelPainter extends CustomPainter {
+  const _WheelPainter(this.hsv);
+
   final HSVColor hsv;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    // Horizontal: white → pure hue
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [Colors.white, HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor()],
-        ).createShader(rect),
-    );
-    // Vertical: transparent → black
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black],
-        ).createShader(rect),
-    );
-    // Cursor
-    final pos = Offset(
-      hsv.saturation * size.width,
-      (1 - hsv.value) * size.height,
-    );
-    canvas.drawCircle(
-      pos,
-      7,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Colors.white,
-    );
-    canvas.drawCircle(
-      pos,
-      8.5,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.black54,
-    );
+    final center = rect.center;
+    final radius = size.shortestSide / 2;
+    final value = hsv.value;
+    canvas.drawCircle(center, radius, Paint()..shader = SweepGradient(
+      colors: [
+        for (final hue in const [0, 60, 120, 180, 240, 300, 0])
+          HSVColor.fromAHSV(1, hue.toDouble(), 1, value).toColor(),
+      ],
+    ).createShader(rect));
+    final gray = HSVColor.fromAHSV(1, 0, 0, value).toColor();
+    canvas.drawCircle(center, radius, Paint()..shader = RadialGradient(
+      colors: [gray, gray.withValues(alpha: 0)],
+    ).createShader(rect));
+    final angle = hsv.hue * math.pi / 180;
+    final point = center + Offset(math.cos(angle), math.sin(angle)) *
+        (radius * hsv.saturation);
+    canvas.drawCircle(point, 6, Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3);
+    canvas.drawCircle(point, 6, Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5);
   }
 
   @override
-  bool shouldRepaint(covariant _SVPainter old) => old.hsv != hsv;
+  bool shouldRepaint(_WheelPainter oldDelegate) => oldDelegate.hsv != hsv;
 }

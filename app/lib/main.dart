@@ -13,6 +13,7 @@ import 'core/startup_args.dart';
 import 'media/video_playback.dart';
 import 'media/pdf_pages.dart';
 import 'state/app_state.dart';
+import 'ui/interface_scale.dart';
 import 'store/repository.dart';
 import 'theme/onote_theme.dart';
 import 'ui/app_shell.dart';
@@ -300,6 +301,7 @@ class OpenoteApp extends StatefulWidget {
 
 class _OpenoteAppState extends State<OpenoteApp> {
   ThemeMode? _builtMode;
+  bool? _builtMidnight;
   String? _builtLanguage;
   bool? _builtClosing;
   bool? _builtCloseFailed;
@@ -316,12 +318,14 @@ class _OpenoteAppState extends State<OpenoteApp> {
         // doubled per-frame build work.
         if (_built != null &&
             _builtMode == widget.app.themeMode &&
+            _builtMidnight == widget.app.midnight &&
             _builtLanguage == widget.app.interfaceLanguage &&
             _builtClosing == widget.closing &&
             _builtCloseFailed == widget.closeFailed) {
           return _built!;
         }
         _builtMode = widget.app.themeMode;
+        _builtMidnight = widget.app.midnight;
         _builtLanguage = widget.app.interfaceLanguage;
         _builtClosing = widget.closing;
         _builtCloseFailed = widget.closeFailed;
@@ -329,15 +333,18 @@ class _OpenoteAppState extends State<OpenoteApp> {
           title: 'Openote',
           debugShowCheckedModeBanner: false,
           theme: onoteTheme(Brightness.light),
-          darkTheme: onoteTheme(Brightness.dark),
+          darkTheme: onoteTheme(Brightness.dark, midnight: widget.app.midnight),
           themeMode: widget.app.themeMode, // Settings: Auto / Light / Dark
-          locale: Locale(widget.app.interfaceLanguage),
+          locale: widget.app.interfaceLanguage == 'system'
+              ? null
+              : Locale(widget.app.interfaceLanguage),
           supportedLocales: const [Locale('en'), Locale('de')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           builder: (context, child) => WindowsWindowFrame(
             startMaximized: true,
             child: Stack(children: [
-              child ?? const SizedBox.shrink(),
+              InterfaceScale(scale: widget.app.interfaceScale,
+                  child: child ?? const SizedBox.shrink()),
               if (widget.closing) ...[
                 const ModalBarrier(dismissible: false, color: Colors.black38),
                 const Center(

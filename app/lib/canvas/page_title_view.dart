@@ -1,3 +1,4 @@
+import '../ui/text_context_menu.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -121,6 +122,7 @@ class _PageTitleViewState extends State<PageTitleView> {
           children: [
             if (_editing)
               TextField(
+                contextMenuBuilder: onoteDefaultTextContextMenu,
                 controller: _controller,
                 focusNode: _focus,
                 style: titleStyle,

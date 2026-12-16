@@ -72,7 +72,7 @@ void main() {
     await t.pumpWidget(OpenoteApp(app: app));
     await t.pumpAndSettle();
     expect(find.text('Zeichnen'), findsOneWidget);
-    expect(find.text('Ansicht'), findsOneWidget);
+    expect(find.text('Seite'), findsOneWidget);
     expect(find.byTooltip('Einstellungen…'), findsOneWidget);
     if (Platform.isWindows) {
       expect(find.byTooltip('Openote schließen'), findsOneWidget);

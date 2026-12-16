@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/text_context_menu.dart';
 import '../l10n/app_strings.dart';
 import '../markdown/md_render.dart';
 import '../model/models.dart';
@@ -381,9 +382,10 @@ class _TableBlockViewState extends State<TableBlockView> {
                         _structure(action, r, c);
                       },
                     );
-                return AdaptiveTextSelectionToolbar.buttonItems(
-                  anchors: editable.contextMenuAnchors,
-                  buttonItems: [
+                return onoteTextContextMenu(
+                  context,
+                  editable,
+                  [
                     ...editable.contextMenuButtonItems,
                     item('Insert row above', 'rowAbove'),
                     item('Insert row below', 'rowBelow'),

@@ -1,3 +1,4 @@
+import '../ui/text_context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -282,6 +283,7 @@ class _CodeBlockViewState extends State<CodeBlockView> {
                     return Focus(
                       onKeyEvent: _onKey,
                       child: TextField(
+                    contextMenuBuilder: onoteDefaultTextContextMenu,
                     controller: _controller,
                     focusNode: _focus..requestFocus(),
                     maxLines: null,

@@ -1,6 +1,7 @@
 /// Calendar overview, day lists and inline homework editing in the right panel.
 library;
 
+import 'text_context_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../planner/agenda.dart';
@@ -821,6 +822,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _subject,
               autofocus: true,
               style: const TextStyle(fontSize: 13),
@@ -834,6 +836,7 @@ class _ReminderDialogState extends State<_ReminderDialog> {
             ),
             const SizedBox(height: 10),
             TextField(
+              contextMenuBuilder: onoteDefaultTextContextMenu,
               controller: _text,
               minLines: 5,
               maxLines: 10,

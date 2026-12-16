@@ -16,7 +16,6 @@
 ///    arrived from elsewhere"; a fade says "this row is now about that".
 library;
 
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 
@@ -25,53 +24,66 @@ import '../math/evaluate.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'command_button.dart';
 import 'math_bar.dart';
 import 'object_face.dart';
+import 'page_word_count.dart';
 import 'fixed_toolbar.dart';
 
 /// The row's height, everywhere. `OnoteSize.button` plus two above and below.
-const double kObjectRowHeight = 36;
+const double kObjectRowHeight = OnoteSize.ribbon;
 
-class ObjectRow extends StatelessWidget {
+class ObjectRow extends StatefulWidget {
   const ObjectRow({super.key, required this.app});
-
   final AppState app;
 
   @override
+  State<ObjectRow> createState() => _ObjectRowState();
+}
+
+class _ObjectRowState extends State<ObjectRow> {
+  AppState get app => widget.app;
+  Object? _lastInputs;
+  Widget? _cachedRow;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cachedRow = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final math = app.activeMath;
+    final inputs = (app, objectFaceOf(app), math?.owner, math?.latexMode,
+      math?.latexAvailable, math?.drawGraph != null, math?.evaluateAtValue != null,
+      app.angleMode, app.recentMathIds.join(','));
+    final cached = _cachedRow;
+    if (cached != null && _lastInputs == inputs) return cached;
+    _lastInputs = inputs;
+    return _cachedRow = _buildRow(context);
+  }
+
+  Widget _buildRow(BuildContext context) {
     final s = context.surfaces;
     final face = objectFaceOf(app);
     // Page controls live under View. Keep this contextual strip only while an
     // equation needs it, so ordinary writing gets the space back.
     if (face == ObjectFace.page) return const SizedBox.shrink();
-    return Container(
-      height: kObjectRowHeight,
-      decoration: BoxDecoration(
-        // `chrome2` — the "insets within chrome" role — so the row reads as a
-        // different layer and is never mistaken for a second command row.
-        color: s.chrome2,
-        border: Border(top: BorderSide(color: s.border)),
-      ),
-      child: ScrollConfiguration(
-        behavior: const _RowScroll(),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: AnimatedSwitcher(
-            duration: kMathMenuFade,
-            // Keyed on the FACE, not on the widget, so moving between two
-            // equations does not re-animate a row that is about to be
-            // identical.
-            switchInCurve: Curves.easeOut,
-            transitionBuilder: (child, anim) =>
-                FadeTransition(opacity: anim, child: child),
-            child: KeyedSubtree(
-              key: ValueKey(face),
-              child: _face(context, face),
-            ),
+    return LayoutBuilder(builder: (context, constraints) {
+      final labels = constraints.maxWidth >= OnoteSize.ribbonLabelWidth;
+      return RibbonLabels(
+        visible: labels,
+        child: Container(
+          height: labels ? kObjectRowHeight : OnoteSize.ribbonCompact,
+          decoration: BoxDecoration(
+            color: s.chrome2,
+            border: Border(top: BorderSide(color: s.border)),
           ),
+          child: _face(context, face),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _face(BuildContext context, ObjectFace face) {
@@ -84,9 +96,17 @@ class ObjectRow extends StatelessWidget {
         // controls for a frame every time an equation opened.
         if (m == null) return const SizedBox(height: kObjectRowHeight);
         return EquationFace(
-          math: m,
-          onDrawGraph: m.drawGraph,
-          onEvaluateAtValue: m.evaluateAtValue,
+          math: ActiveMathEditor(
+            owner: m.owner,
+            insert: (item) => app.activeMath?.insert(item),
+            latexMode: m.latexMode,
+            latexAvailable: m.latexAvailable,
+            toggleLatex: () => app.activeMath?.toggleLatex(),
+          ),
+          onDrawGraph: m.drawGraph == null ? null : () => app.activeMath?.drawGraph?.call(),
+          onEvaluateAtValue: m.evaluateAtValue == null
+              ? null
+              : () => app.activeMath?.evaluateAtValue?.call(),
           angleMode: app.angleMode,
           onToggleAngleMode: () {
             // The open equation and its neighbours are worked out by
@@ -157,27 +177,19 @@ class EquationFace extends StatelessWidget {
 ///
 /// These controls sit in the View tab because they change the current page.
 class PageFace extends StatelessWidget {
-  const PageFace({super.key, required this.app});
+  const PageFace({super.key, required this.app, this.showOverview = false});
 
   final AppState app;
+  final bool showOverview;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final surfaces = context.surfaces;
-    Widget bg(String v, IconData icon, String tip) => IconButton(
-          icon: Icon(icon, size: OnoteIcon.md),
-          tooltip: '${tr(context, 'Background')}: ${tr(context, tip)}',
-          isSelected: app.pageProps.background == v,
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            backgroundColor: app.pageProps.background == v
-                ? scheme.primary.withValues(alpha: .12)
-                : null,
-          ),
-          color: app.pageProps.background == v ? scheme.primary : null,
-          onPressed: () => app.setBackground(v),
-        );
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget bg(String value, IconData icon, String name) => CommandButton(
+      icon: icon, label: name, tooltip: 'Background: $value',
+      selected: app.pageProps.background == value,
+      onPressed: () => app.setBackground(value),
+    );
     final paged = app.pageProps.isPaged;
     final canArrange = app.blocks
             .where((b) =>
@@ -185,40 +197,35 @@ class PageFace extends StatelessWidget {
             .length >
         1;
     return FixedToolbar(children: [
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(width: 8),
-        const AppText('Background', style: TextStyle(fontSize: 11)),
-        const SizedBox(width: 4),
-        bg('blank', Icons.crop_din, 'blank'),
-        bg('grid', Icons.grid_4x4, 'grid'),
-        bg('dotted', Icons.apps, 'dotted'),
-        bg('ruled', Icons.notes, 'ruled'),
-      ]),
-      const _Sep(),
-      TextButton.icon(
-        key: const ValueKey('split-screen'),
-        style: TextButton.styleFrom(
-          foregroundColor:
-              app.splitViewEnabled ? scheme.primary : surfaces.textPrimary,
+      if (showOverview && app.pageId != null) ...[
+        CommandButton(
+          icon: Icons.toc,
+          label: 'Page overview',
+          selected: AppState.pageOverviewViews.contains(app.openPanel),
+          onPressed: app.togglePageOverview,
         ),
-        icon: Icon(
-            app.splitViewEnabled
-                ? Icons.view_agenda_outlined
-                : Icons.vertical_split_outlined,
-            size: 18),
-        label:
-            Text(app.splitViewEnabled ? 'Close split screen' : 'Split screen'),
+        PageWordCount(app: app, compact: true),
+        const _Sep(),
+      ],
+      bg('blank', Icons.crop_din, 'Blank'),
+      bg('grid', Icons.grid_4x4, 'Grid'),
+      bg('dotted', Icons.apps, 'Dotted'),
+      bg('ruled', Icons.notes, 'Ruled'),
+      const _Sep(),
+      CommandButton(
+        key: const ValueKey('split-screen'),
+        icon: app.splitViewEnabled
+            ? Icons.view_agenda_outlined : Icons.vertical_split_outlined,
+        label: app.splitViewEnabled ? 'Close split screen' : 'Split screen',
+        selected: app.splitViewEnabled,
         onPressed: app.toggleSplitView,
       ),
       if (app.hasPdfSlideContent)
-        TextButton.icon(
+        CommandButton(
           key: const ValueKey('pdf-view-toggle'),
-          style: TextButton.styleFrom(
-            foregroundColor:
-                app.pageProps.pdfOnly ? scheme.primary : surfaces.textPrimary,
-          ),
-          icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-          label: Text(app.pageProps.pdfOnly ? 'PDF slides' : 'PDF editor'),
+          icon: Icons.picture_as_pdf_outlined,
+          label: app.pageProps.pdfOnly ? 'PDF slides' : 'PDF editor',
+          selected: app.pageProps.pdfOnly,
           onPressed: () => app.setPdfEditorView(!app.pageProps.pdfOnly),
         ),
       PopupMenuButton<bool>(
@@ -264,24 +271,15 @@ class PageFace extends StatelessWidget {
       // lecture you scribble on and the essay you hand in, and making you
       // choose once for both is why people keep two apps.
       if (!app.pageProps.pdfOnly)
-        Tooltip(
-          message: paged
+        CommandButton(
+          icon: paged ? Icons.description_outlined : Icons.open_in_full,
+          label: paged ? 'Pages' : 'Canvas',
+          tooltip: paged
               ? 'Page mode: ${app.pageProps.paper.name}'
-                  '${app.pageProps.landscape ? ' landscape' : ''} '
-                  '— click for canvas'
+                  '${app.pageProps.landscape ? ' landscape' : ''} — click for canvas'
               : 'Canvas mode: boundless — click for pages',
-          child: TextButton.icon(
-            icon: Icon(paged ? Icons.description_outlined : Icons.open_in_full,
-                size: OnoteIcon.md),
-            label: AppText(paged ? 'Pages' : 'Canvas'),
-            style: TextButton.styleFrom(
-              foregroundColor: paged ? scheme.primary : null,
-              backgroundColor:
-                  paged ? scheme.primary.withValues(alpha: .14) : null,
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: () => app.setPageLayout(paged ? 'canvas' : 'paged'),
-          ),
+          selected: paged,
+          onPressed: () => app.setPageLayout(paged ? 'canvas' : 'paged'),
         ),
       // At the END of its group, so its arrival displaces nothing.
       if (paged)
@@ -307,38 +305,27 @@ class PageFace extends StatelessWidget {
           ],
         ),
       const _Sep(),
-      IconButton(
-        icon: Icon(app.snapToGrid ? Icons.grid_goldenratio : Icons.grid_off,
-            size: OnoteIcon.md),
+      CommandButton(
+        icon: app.snapToGrid ? Icons.grid_goldenratio : Icons.grid_off,
+        label: 'Snap to grid',
         tooltip: app.snapToGrid
             ? 'Snap to grid: ON (grid shows while dragging)'
             : 'Snap to grid: OFF — free placement',
-        isSelected: app.snapToGrid,
-        visualDensity: VisualDensity.compact,
-        color: app.snapToGrid ? scheme.primary : null,
+        selected: app.snapToGrid,
         onPressed: app.toggleSnap,
       ),
       const _Sep(),
-      IconButton(
-        icon: Icon(
-            Theme.of(context).brightness == Brightness.dark
-                ? Icons.light_mode_outlined
-                : Icons.dark_mode_outlined,
-            size: OnoteIcon.md),
-        tooltip: Theme.of(context).brightness == Brightness.dark
-            ? 'Switch to light mode'
-            : 'Switch to dark mode',
-        visualDensity: VisualDensity.compact,
-        onPressed: () => app.setThemeMode(
-            Theme.of(context).brightness == Brightness.dark
-                ? ThemeMode.light
-                : ThemeMode.dark),
+      CommandButton(
+        icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        label: dark ? 'Light' : 'Dark',
+        tooltip: dark ? 'Switch to light mode' : 'Switch to dark mode',
+        onPressed: () => app.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
       ),
       const _Sep(),
-      IconButton(
-        icon: const Icon(Icons.remove, size: OnoteIcon.md),
+      CommandButton(
+        icon: Icons.remove,
+        label: 'Zoom out',
         tooltip: 'Zoom out  (Ctrl+-)',
-        visualDensity: VisualDensity.compact,
         onPressed: () => app.canvas.setZoom(app.canvas.scale / 1.2),
       ),
       // **A button, and it says so before you press it.** It was the only
@@ -357,16 +344,16 @@ class PageFace extends StatelessWidget {
           ),
         ),
       ),
-      IconButton(
-        icon: const Icon(Icons.add, size: OnoteIcon.md),
+      CommandButton(
+        icon: Icons.add,
+        label: 'Zoom in',
         tooltip: 'Zoom in  (Ctrl+=)',
-        visualDensity: VisualDensity.compact,
         onPressed: () => app.canvas.setZoom(app.canvas.scale * 1.2),
       ),
-      IconButton(
-        icon: const Icon(Icons.fit_screen_outlined, size: OnoteIcon.md),
+      CommandButton(
+        icon: Icons.fit_screen_outlined,
+        label: 'Zoom to fit content',
         tooltip: 'Zoom to fit content',
-        visualDensity: VisualDensity.compact,
         onPressed: () => app.canvas.fitTo(app.contentBounds().inflate(24)),
       ),
       const SizedBox(width: 4),
@@ -383,20 +370,4 @@ class _Sep extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 6),
         color: context.surfaces.border,
       );
-}
-
-/// A row wider than the window must SCROLL, not clip: clipped pixels do not
-/// hit-test, so on a narrow window the rightmost controls simply stop
-/// responding with no visible reason. Mouse and trackpad are added to the drag
-/// devices for the same reason the toolbar's own scroller adds them.
-class _RowScroll extends MaterialScrollBehavior {
-  const _RowScroll();
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
 }

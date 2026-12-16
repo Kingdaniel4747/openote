@@ -96,8 +96,7 @@ Der Android-Scanner ist eine Begleitapp, kein zweiter Notizeditor.
 - Eine Seite 0,5 Sekunden über einer anderen halten zeigt die Unterseiten-
   Vorschau; Loslassen übernimmt sie. Wegziehen oder Abbrechen verwirft sie.
   Beim Umordnen bleiben vorhandene Unterseiten bei ihrer Hauptseite.
-- Seitenexport liegt im Rechtsklickmenü als „Export“-Untermenü, erreichbar per
-  Hover oder Klick und mit Ausweichrichtung am Fensterrand. Exportiert wird die
+- „Exportieren …“ im Rechtsklickmenü öffnet die Formatauswahl für die
   angeklickte Seite. Formate: Markdown, Vektor-PDF, Bild-PDF, JSON Canvas und
   InkML; zusätzlich Export des ganzen Buchs als offene Ordnerstruktur.
 - „Verschieben nach …“ im Rechtsklickmenü verschiebt Sektionen samt Seiten in

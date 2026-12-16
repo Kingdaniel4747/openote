@@ -11,6 +11,13 @@ import 'insert_catalog.dart';
 import 'pdf_viewer_dialog.dart';
 import 'selection_toolbar.dart';
 
+RelativeRect _menuPosition(BuildContext context, Offset global) {
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return RelativeRect.fromRect(
+      overlay.globalToLocal(global) & Size.zero, Offset.zero & overlay.size);
+}
+
 /// Right-click menus (style guide: most actions within ≤2 clicks).
 
 PopupMenuItem<String> _item(String v, IconData icon, String label,
@@ -46,8 +53,7 @@ Future<void> showBlockMenu(
       b.type == BlockType.math;
   final action = await showMenu<String>(
     context: context,
-    position: RelativeRect.fromLTRB(
-        globalPos.dx, globalPos.dy, globalPos.dx, globalPos.dy),
+    position: _menuPosition(context, globalPos),
     items: [
       if (editable) _item('edit', Icons.edit_outlined, 'Edit'),
       _item('copy', Icons.copy_outlined, 'Copy', shortcut: 'Ctrl+C'),
@@ -177,8 +183,7 @@ Future<void> showCanvasMenu(
     BuildContext context, AppState app, Offset globalPos, Offset pagePt) async {
   final action = await showMenu<String>(
     context: context,
-    position: RelativeRect.fromLTRB(
-        globalPos.dx, globalPos.dy, globalPos.dx, globalPos.dy),
+    position: _menuPosition(context, globalPos),
     // Wide enough for three columns; without it the menu sizes to the Paste
     // row and the grid overflows off the edge, where it can be neither seen
     // nor pressed.
