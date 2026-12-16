@@ -10,7 +10,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 1 | Wortzahl komplett entfernt | ✔ 3beb7b2 | | |
 | 2 | Knopf „Seitenübersicht“ und seine Panels (Gliederung, Tags, Links) entfernt | ✔ f481e86 | | |
 | 3 | „Zuletzt“ im Navigator entfernt, nur der Papierkorb bleibt unten | ✔ 3847dc3 | | |
-| 4 | Eingeklappter Navigator: Seiten-Kacheln so groß wie eine Seitenzeile | | | |
+| 4 | Eingeklappter Navigator: Seiten-Kacheln so groß wie eine Seitenzeile | ✔ b6cf86c | | |
 | 5 | „+ Neue Seite“ direkt unter der letzten Seite | | | |
 | 6 | Eckgriff sitzt außen auf der Ecke | | | |
 | 7 | Ovale Seitengriffe mittig auf der Linie und deckend | | | |

@@ -73,6 +73,10 @@ void main() {
     }
 
     final pageRow = find.text('Only page').last;
+    final addPage = find.widgetWithText(TextButton, 'New page');
+    expect(addPage, findsOneWidget);
+    expect(tester.getTopLeft(addPage).dy - tester.getBottomLeft(pageRow).dy,
+        lessThan(40), reason: 'the button follows the last page');
     final pages = app.pagesOf(app.activeSection!.id).length;
     await rightClick(tester.getBottomLeft(pageRow) + const Offset(4, 120));
     await tester.tap(find.widgetWithText(MenuItemButton, 'New page'));

@@ -13,6 +13,7 @@ class InlineSectionStrip extends StatefulWidget {
       required this.widths,
       required this.children,
       required this.trailing,
+      this.verticalTrailingHeight = 0,
       required this.onReorder,
       this.disabledId,
       this.axis = Axis.horizontal,
@@ -32,6 +33,7 @@ class InlineSectionStrip extends StatefulWidget {
   final List<double> widths;
   final List<Widget> children;
   final Widget trailing;
+  final double verticalTrailingHeight;
   final String? disabledId;
   final Axis axis;
   final Set<String> fixedIds;
@@ -289,7 +291,7 @@ class _InlineSectionStripState extends State<InlineSectionStrip> {
               _moving == null ? null : const NeverScrollableScrollPhysics(),
           child: SizedBox(
             width: _horizontal ? _padding + _tabsWidth + 40 : null,
-            height: _horizontal ? 36 : _tabsWidth + 8,
+            height: _horizontal ? 36 : _tabsWidth + 8 + widget.verticalTrailingHeight,
             child: Stack(children: [
               for (final id in [
                 ...widget.ids.where((id) => !_movingIds.contains(id)),
@@ -374,6 +376,13 @@ class _InlineSectionStripState extends State<InlineSectionStrip> {
                     top: 0,
                     bottom: 0,
                     width: 36,
+                    child: widget.trailing)
+              else if (widget.verticalTrailingHeight > 0)
+                Positioned(
+                    top: _tabsWidth,
+                    left: 0,
+                    right: 0,
+                    height: widget.verticalTrailingHeight,
                     child: widget.trailing),
             ]),
           ),

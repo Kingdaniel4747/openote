@@ -62,13 +62,6 @@ class _PageListState extends State<_PageList> {
       visible.add(page);
       if (app.collapsedPages.contains(page.id)) hiddenBelow = page.level;
     }
-    if (visible.isEmpty) {
-      if (widget.compact) return const SizedBox.shrink();
-      return Center(
-          child: AppText('No pages yet',
-              style: TextStyle(
-                  fontSize: 12, color: context.surfaces.textSecondary)));
-    }
     final byId = {for (final page in visible) page.id: page};
     List<TreeNode> branchOf(String id) {
       final at = all.indexWhere((p) => p.id == id);
@@ -151,7 +144,21 @@ class _PageListState extends State<_PageList> {
       },
       canInsertBefore: (moving, next) =>
           next == null || byId[next]!.level <= byId[moving]!.level,
-      trailing: const SizedBox.shrink(),
+      verticalTrailingHeight: OnoteSize.ribbonCompact,
+      trailing: Align(
+        alignment: widget.compact ? Alignment.center : Alignment.centerLeft,
+        child: widget.compact
+            ? IconButton(
+                tooltip: tr(context, 'New page'),
+                icon: const Icon(Icons.add, size: OnoteIcon.md),
+                onPressed: () => app.addPage(sectionId: widget.section.id),
+              )
+            : TextButton.icon(
+                onPressed: () => app.addPage(sectionId: widget.section.id),
+                icon: const Icon(Icons.add, size: OnoteIcon.sm),
+                label: const AppText('New page'),
+              ),
+      ),
       onReorder: (moving, targetId, after) {
         final movingPage = app.node(moving)!;
         var target = app.node(targetId)!;
@@ -620,12 +627,6 @@ class _SidebarState extends State<Sidebar> {
                   ),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.add, size: 16),
-                visualDensity: VisualDensity.compact,
-                tooltip: 'New page in ${section.title}',
-                onPressed: () => app.addPage(sectionId: section.id),
-              ),
             ],
           ),
         ),
@@ -734,7 +735,21 @@ class _SidebarState extends State<Sidebar> {
           app.node(target)?.parentId == null,
       onNestPreview: (_, target) => setState(() => _sectionNestTarget = target),
       onNest: app.groupSections,
-      trailing: const SizedBox.shrink(),
+      verticalTrailingHeight: OnoteSize.ribbonCompact,
+      trailing: Align(
+        alignment: widget.compact ? Alignment.center : Alignment.centerLeft,
+        child: widget.compact
+            ? IconButton(
+                tooltip: tr(context, 'New page'),
+                icon: const Icon(Icons.add, size: OnoteIcon.md),
+                onPressed: () => app.addPage(sectionId: widget.section.id),
+              )
+            : TextButton.icon(
+                onPressed: () => app.addPage(sectionId: widget.section.id),
+                icon: const Icon(Icons.add, size: OnoteIcon.sm),
+                label: const AppText('New page'),
+              ),
+      ),
       onReorder: (moving, target, after) {
         final targetNode = app.node(target);
         final groupId = target == looseBoundary
@@ -1088,24 +1103,14 @@ class _NavRail extends StatelessWidget {
           // section initials remain scannable even without section colours.
           Expanded(
             child: app.sectionTabsAbovePage
-                ? Column(children: [
-                    Expanded(
-                      child: activeSection == null
-                          ? const SizedBox.shrink()
-                          : _PageList(
-                              key: ValueKey(activeSection.id),
-                              app: app,
-                              section: activeSection,
-                              compact: true),
-                    ),
-                    IconButton(
-                      tooltip: tr(context, 'New page'),
-                      icon: const Icon(Icons.add, size: 20),
-                      onPressed: activeSection == null
-                          ? null
-                          : () => app.addPage(sectionId: activeSection.id),
-                    ),
-                  ])
+                ? activeSection == null
+                    ? const SizedBox.shrink()
+                    : _PageList(
+                        key: ValueKey(activeSection.id),
+                        app: app,
+                        section: activeSection,
+                        compact: true,
+                      )
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 8),
                     children: [
