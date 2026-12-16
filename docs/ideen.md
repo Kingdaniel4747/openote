@@ -72,7 +72,8 @@ Daniels Idee vom 16.12.2026, nur notiert. Erst brainstormen.
 | Live-Kamera in der Seite | ✘ getestet, gesperrt | ✔ erwartet |
 | Offline-Speicher / echtes Installieren | ✘ getestet, gesperrt | ✔ erwartet |
 | Automatische Kantenerkennung wie ML Kit | ✘ gibt es im Browser nicht | ✘, Ersatz nötig |
-Folge: Im WLAN kann eine Webseite den Scanner beim Fotografieren und Hochladen ersetzen, aber nichts offline anbieten. Offline-Lernen geht nur über den eigenen Server mit https. iPhone ist ungetestet.
+iPhone (Safari 27.2, am 16.12.2026 getestet) verhält sich über http genauso: Kamera-Foto ✔ (1,9 MB in 0,2 s), Galerie mit mehreren Bildern ✔, Live-Kamera ✘, Service Worker ✘.
+Folge: Im WLAN kann eine Webseite auf Android und iPhone den Scanner beim Fotografieren und Hochladen ersetzen, aber nichts offline anbieten. Offline-Lernen geht nur über den eigenen Server mit https.
 
 **Widerspricht einer alten Entscheidung:** „Kein Benutzerkonto, kein Cloudserver“ (docs/entscheidungen.md). Das muss neu entschieden werden. Vorschlag: Der Server ist freiwillig und selbst gehostet, Openote läuft ohne ihn voll offline weiter.
 
