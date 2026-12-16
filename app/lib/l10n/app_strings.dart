@@ -536,4 +536,79 @@ const german = <String, String>{
   'Could not finish saving. Openote has stayed open. Check the save warning and try again.':
       'Speichern konnte nicht abgeschlossen werden. Openote bleibt geöffnet. Prüfe die Speicherwarnung und versuche es erneut.',
   'Saving failed': 'Speichern fehlgeschlagen',
+  // Sync server (lib/sync/, ui/sync_settings_panel.dart)
+  'Sync server':
+      'Sync-Server',
+  'Sync and back up your notebooks with your own server.':
+      'Synchronisiere und sichere deine Notizbücher mit deinem eigenen Server.',
+  'Sync is starting…':
+      'Sync startet…',
+  'Not signed in.':
+      'Nicht angemeldet.',
+  'Syncing…':
+      'Synchronisiere…',
+  'Offline. Changes are synced when the server is reachable again.':
+      'Offline. Änderungen werden synchronisiert, sobald der Server wieder erreichbar ist.',
+  'Sync failed.':
+      'Sync fehlgeschlagen.',
+  'Sync failed':
+      'Sync fehlgeschlagen',
+  'Signed in.':
+      'Angemeldet.',
+  'Everything synced':
+      'Alles synchronisiert',
+  'Optional: keep your notebooks on your own Openote server. It replaces a file-sync folder and backs everything up. Openote works fully without it.':
+      'Optional: Bewahre deine Notizbücher auf deinem eigenen Openote-Server auf. Er ersetzt einen Sync-Ordner (z. B. Nextcloud) und sichert alles. Openote funktioniert auch komplett ohne.',
+  'Server address':
+      'Serveradresse',
+  'User name':
+      'Benutzername',
+  'Password':
+      'Passwort',
+  'Code from your authenticator app':
+      'Code aus deiner Authenticator-App',
+  'Signing in…':
+      'Anmelden…',
+  'Sign in':
+      'Anmelden',
+  'Signed in as':
+      'Angemeldet als',
+  'Sync now':
+      'Jetzt synchronisieren',
+  'Sign out':
+      'Abmelden',
+  'Syncs after a pause in writing, at start, every ten minutes and when closing. Signing out keeps all notes on this device.':
+      'Synchronisiert nach einer Schreibpause, beim Start, alle zehn Minuten und beim Schließen. Beim Abmelden bleiben alle Notizen auf diesem Gerät.',
+  'Two-factor sign-in':
+      'Zwei-Faktor-Anmeldung',
+  'On. Signing in on a new device asks for a code from your authenticator app.':
+      'An. Beim Anmelden auf einem neuen Gerät wird ein Code aus deiner Authenticator-App abgefragt.',
+  'Off. Turn it on so a stolen password alone is not enough.':
+      'Aus. Schalte sie ein, damit ein gestohlenes Passwort allein nicht reicht.',
+  'Turn on':
+      'Einschalten',
+  'Scan the code with an authenticator app, then enter the six-digit code it shows.':
+      'Scanne den Code mit einer Authenticator-App und gib dann den sechsstelligen Code ein, den sie anzeigt.',
+  'Confirm':
+      'Bestätigen',
+  'Users on this server':
+      'Nutzer auf diesem Server',
+  'Remove user and their synced notes':
+      'Nutzer und seine synchronisierten Notizen entfernen',
+  'New user name':
+      'Neuer Benutzername',
+  'Password (at least 12 characters)':
+      'Passwort (mindestens 12 Zeichen)',
+  'Add user':
+      'Nutzer hinzufügen',
+  'Remove':
+      'Entfernen',
+  'Their account and all notes synced to the server are deleted. Notes on their own devices stay.':
+      'Das Konto und alle auf den Server synchronisierten Notizen werden gelöscht. Notizen auf den eigenen Geräten bleiben.',
+  'Offline: changes stay here until the server is reachable':
+      'Offline: Änderungen bleiben hier, bis der Server erreichbar ist',
+  'Could not reach the server. Check the address and your connection.':
+      'Server nicht erreichbar. Prüfe die Adresse und deine Verbindung.',
+  'Signed out by the server. Please sign in again.':
+      'Vom Server abgemeldet. Bitte melde dich neu an.',
 };

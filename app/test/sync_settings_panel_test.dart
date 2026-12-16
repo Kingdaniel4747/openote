@@ -1,0 +1,101 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openote/store/repository.dart';
+import 'package:openote/sync/sync_api.dart';
+import 'package:openote/sync/sync_service.dart';
+import 'package:openote/ui/sync_settings_panel.dart';
+
+import 'support/sqlite.dart';
+
+class _Api implements SyncApi {
+  _Api(this.url);
+  final String url;
+  @override
+  String? token;
+  @override
+  Uri get base => Uri.parse(url);
+  final codes = <String?>[];
+
+  @override
+  Future<void> health() async {}
+
+  @override
+  Future<({String token, String user, bool admin, bool totp})> login(String user, String password,
+      {String? code}) async {
+    codes.add(code);
+    if (code == null) throw SyncApiException(401, 'code_required', 'Enter the code.');
+    if (code != '123456') throw SyncApiException(401, 'bad_login', 'User name, password or code is wrong.');
+    token = 't';
+    return (token: 't', user: user, admin: false, totp: true);
+  }
+
+  @override
+  Future<Map<String, dynamic>> me() async => {'user': 'daniel', 'admin': false, 'totp': true};
+
+  @override
+  Future<({List<RemoteItem> items, int rev, bool more})> changes(int since) async =>
+      (items: <RemoteItem>[], rev: 0, more: false);
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Host implements SyncHost {
+  @override
+  bool applySyncedPage(String notebookId, String pageId, String json) => true;
+  @override
+  void syncedTreeChanged(String notebookId) {}
+}
+
+void main() {
+  setUpAll(() => expect(initSqliteForTests(), isTrue));
+
+  testWidgets('sign-in asks for the two-factor code, then shows the account', (tester) async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    late Repository repo;
+    late SyncService sync;
+    late _Api api;
+    await tester.runAsync(() async {
+      repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+      sync = SyncService(repo, _Host(),
+          stateDir: Directory('${tmp.path}/state'), apiFactory: (url, _) => api = _Api(url))
+        ..start();
+    });
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SyncSettingsPanel(sync: sync)))));
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Code from your authenticator app'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Server address'), 'https://notes.example.com');
+    await tester.enterText(find.widgetWithText(TextField, 'User name'), 'daniel');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'a long test password');
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Sign in'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(find.text('Code from your authenticator app'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Code from your authenticator app'), '123456');
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Sign in'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(api.codes.last, '123456');
+    expect(find.textContaining('Signed in as daniel'), findsOneWidget);
+    expect(find.text('Two-factor sign-in'), findsOneWidget);
+  });
+}

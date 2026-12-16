@@ -133,7 +133,8 @@ Originaldateien und alte Prüfungsdaten werden nicht beim Aufräumen gelöscht.
 
 ## Grenzen
 
-Kein Benutzerkonto und kein benötigter Cloudserver. Die öffentliche Projektwebsite
+Kein benötigtes Benutzerkonto und kein benötigter Cloudserver; der selbst gehostete
+Sync-Server (`rust/onote_server/`) ist freiwillig. Die öffentliche Projektwebsite
 erklärt Funktionen und Bedienung und verlinkt Desktop-Downloads;
 sie speichert keine Notizbücher und ist für die Apps nicht erforderlich.
 Website und öffentliche README sind Englisch. Die Produktdarstellung verwendet
