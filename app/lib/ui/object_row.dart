@@ -27,7 +27,6 @@ import '../theme/tokens.dart';
 import 'command_button.dart';
 import 'math_bar.dart';
 import 'object_face.dart';
-import 'page_word_count.dart';
 import 'fixed_toolbar.dart';
 
 /// The row's height, everywhere. `OnoteSize.button` plus two above and below.
@@ -204,7 +203,6 @@ class PageFace extends StatelessWidget {
           selected: AppState.pageOverviewViews.contains(app.openPanel),
           onPressed: app.togglePageOverview,
         ),
-        PageWordCount(app: app, compact: true),
         const _Sep(),
       ],
       bg('blank', Icons.crop_din, 'Blank'),

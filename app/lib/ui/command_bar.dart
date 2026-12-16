@@ -22,7 +22,6 @@ import 'fixed_toolbar.dart';
 import 'font_picker.dart';
 import 'insert_catalog.dart';
 import 'object_face.dart';
-import 'page_word_count.dart';
 import 'object_row.dart';
 import 'onote_switch.dart';
 import 'settings_dialog.dart';
@@ -454,8 +453,6 @@ class _CommandBarState extends State<CommandBar> {
                     const _SubjectBadge(
                         icon: Icons.functions, label: 'Equation'),
                   const Spacer(),
-                  if (constraints.maxWidth >= 800 && app.pageId != null)
-                    PageWordCount(app: app),
                   if (constraints.maxWidth >= 800 && app.pageId != null)
                     IconButton(
                       icon: const Icon(Icons.toc, size: OnoteIcon.md),
