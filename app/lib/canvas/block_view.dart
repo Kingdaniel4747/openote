@@ -79,7 +79,7 @@ const double _kChromePad = 8;
 const double _kCornerHandle = 14;
 const double _kEdgeHitHalfWidth = 7;
 const double _kRotateRingWidth = 14;
-const double _kCornerPad = _kCornerHandle + _kRotateRingWidth;
+const double _kRotatePad = _kCornerHandle + _kRotateRingWidth;
 const double _kRotateRadius = _kCornerHandle / 2 + _kRotateRingWidth;
 
 class _RotateRingClip extends CustomClipper<Path> {
@@ -362,8 +362,8 @@ class _BlockViewState extends State<BlockView> {
     final s = box.size;
     return local.dy < _kBarH ||
         local.dx < _kChromePad ||
-        local.dx > s.width - _kCornerPad ||
-        local.dy > s.height - _kCornerPad;
+        local.dx > s.width - _cornerPad ||
+        local.dy > s.height - _cornerPad;
   }
 
   void _pointerDown(PointerDownEvent e) {
@@ -723,6 +723,8 @@ class _BlockViewState extends State<BlockView> {
   /// currently an imported PDF slide (see `export/pdf_import.dart`).
   bool get _locked => b.content['locked'] == true;
   bool get _isPdf => b.content['pdf'] is String;
+  double get _cornerPad =>
+      b.type == BlockType.image ? _kRotatePad : _kCornerHandle;
 
   /// A locked picture or slide behaves like background (D10). A locked text
   /// box only stays put; typing in it is still allowed.
@@ -1163,8 +1165,8 @@ class _BlockViewState extends State<BlockView> {
       child: Transform.rotate(
         angle: radians,
         // The content centre lies below the centre of the asymmetric chrome.
-        origin: const Offset((_kChromePad - _kCornerPad) / 2,
-            (_kBarH - _kCornerPad) / 2),
+        origin: Offset((_kChromePad - _cornerPad) / 2,
+            (_kBarH - _cornerPad) / 2),
         child: IgnorePointer(
           ignoring: inkToolActive,
           // Raw pointer stream: claims the pointer so the canvas ignores it, and
@@ -1184,11 +1186,11 @@ class _BlockViewState extends State<BlockView> {
               clipBehavior: Clip.none,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     _kChromePad,
                     _kBarH,
-                    _kCornerPad,
-                    _kCornerPad,
+                    _cornerPad,
+                    _cornerPad,
                   ),
                   child: _MeasureSize(
                     onChange: (size) {
@@ -1210,7 +1212,7 @@ class _BlockViewState extends State<BlockView> {
                 if (showChrome)
                   Positioned(
                     left: 0,
-                    right: _kCornerPad - _kChromePad,
+                    right: _cornerPad - _kChromePad,
                     top: 0,
                     height: _kBarH,
                     child: _moveBar(context,
@@ -1225,9 +1227,9 @@ class _BlockViewState extends State<BlockView> {
                 // inside the box.
                 if (showResize) ...[
                   Positioned(
-                    right: _kCornerPad - _kEdgeHitHalfWidth,
+                    right: _cornerPad - _kEdgeHitHalfWidth,
                     top: _kBarH,
-                    bottom: _kCornerPad,
+                    bottom: _cornerPad,
                     width: 2 * _kEdgeHitHalfWidth,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeLeftRight,
@@ -1267,8 +1269,8 @@ class _BlockViewState extends State<BlockView> {
                   if (_canResizeHeight) ...[
                     Positioned(
                       left: _kChromePad,
-                      right: _kCornerPad,
-                      bottom: _kCornerPad - _kEdgeHitHalfWidth,
+                      right: _cornerPad,
+                      bottom: _cornerPad - _kEdgeHitHalfWidth,
                       height: 2 * _kEdgeHitHalfWidth,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.resizeUpDown,
@@ -1341,8 +1343,8 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   Positioned(
-                    right: _kCornerPad - _kCornerHandle,
-                    bottom: _kCornerPad - _kCornerHandle,
+                    right: _cornerPad - _kCornerHandle,
+                    bottom: _cornerPad - _kCornerHandle,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeDownRight,
                       child: GestureDetector(
