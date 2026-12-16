@@ -42,12 +42,23 @@ void main() {
     expect(texts(mergePageJson(base, local, remote)), ['A edited']);
   });
 
-  test('same block edited on both devices: newer wins', () {
+  test('same block edited on both devices: newer stays, older kept as a copy', () {
     final base = page([block('a', 'A', 1)]);
     final local = page([block('a', 'local', 7)]);
     final remote = page([block('a', 'remote', 9)]);
-    expect(texts(mergePageJson(base, local, remote)), ['remote']);
-    expect(texts(mergePageJson(base, remote, local)), ['remote']);
+    final one = mergePageJson(base, local, remote);
+    expect(texts(one), ['remote', 'local']);
+    // Both devices arrive at the same result, so the copy is not doubled.
+    expect(mergePageJson(base, remote, local), one);
+    expect(mergePageJson(base, one, one), one);
+  });
+
+  test('a block only moved on one device and edited on the other gets no copy', () {
+    Map<String, dynamic> at(String text, int x, int time) => {...block('a', text, time), 'x': x};
+    final base = page([at('A', 0, 1)]);
+    final local = page([at('A', 50, 5)]);
+    final remote = page([at('A edited', 0, 6)]);
+    expect(texts(mergePageJson(base, local, remote)), ['A edited']);
   });
 
   test('without a base nothing is deleted', () {

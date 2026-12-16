@@ -32,6 +32,14 @@ fully without it.
 5. In Openote, open **Settings → Sync server**, enter `https://your-domain`
    and sign in. The first sync uploads every notebook, which can take a while.
 
+**Try it first:** before you sign in with your real notes, test the server
+with a throwaway workspace (a second Windows user, or a copy of the folder).
+
+**The image** is published by starting the "Sync server" workflow on GitHub
+by hand with "Publish" ticked. Until then, build it yourself:
+`docker build -t openote-server rust/onote_server` and set
+`OPENOTE_IMAGE=openote-server` in `.env`.
+
 **Switching from Nextcloud (or another file-sync folder):** sign in on one
 computer and wait until the cloud icon shows "Everything synced". Then sign in
 on the other computers. A notebook that already exists on both is merged, not
@@ -87,6 +95,12 @@ Run these as user `10001` (as shown) so new files belong to the server.
 
 Notebooks (name, recycle bin), sections, pages and everything on them,
 including handwriting, images, PDFs and attachments.
+
+The app only signs in over `https://` (plain `http://` is allowed for
+`localhost` only), so passwords never cross the network unencrypted.
+
+Backed-up files are never deleted from the backup disk, also not after a user
+is deleted. Remove `backups/blobs/<user id>` by hand if you need the space.
 
 Not synced yet: videos (they stay files next to their notebook), reminders and
 app settings. A notebook deleted on one computer goes to the recycle bin on

@@ -33,7 +33,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   final _totpPassword = TextEditingController();
 
   // Admin.
-  List<({String name, bool admin, bool totp})>? _users;
+  List<ServerUser>? _users;
   final _newUser = TextEditingController();
   final _newPassword = TextEditingController();
 
@@ -107,7 +107,9 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
 
   String _statusText(BuildContext context) => switch (sync.status) {
         SyncStatus.off => tr(context, 'Not signed in.'),
-        SyncStatus.syncing => sync.message ?? tr(context, 'Syncing…'),
+        SyncStatus.syncing => sync.uploading == null
+            ? tr(context, 'Syncing…')
+            : '${tr(context, 'Uploading files')} ${sync.uploading!.done}/${sync.uploading!.total}',
         SyncStatus.offline => tr(context, 'Offline. Changes are synced when the server is reachable again.'),
         SyncStatus.error => sync.message ?? tr(context, 'Sync failed.'),
         SyncStatus.idle => sync.lastSync == null
@@ -157,7 +159,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         const SizedBox(height: OnoteSpace.x5),
         Wrap(spacing: OnoteSpace.x4, children: [
           OutlinedButton.icon(
-            icon: const Icon(Icons.sync, size: 18),
+            icon: const Icon(Icons.sync, size: OnoteIcon.md),
             label: const AppText('Sync now'),
             onPressed: sync.status == SyncStatus.syncing ? null : sync.syncNow,
           ),
@@ -168,7 +170,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         ]),
         const SizedBox(height: OnoteSpace.x3),
         const AppText(
-            'Syncs after a pause in writing, at start, every ten minutes and when closing. Signing out keeps all notes on this device.',
+            'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.',
             style: OnoteType.small),
         if (_error != null) ...[
           const SizedBox(height: OnoteSpace.x4),
@@ -232,14 +234,14 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
 
   List<Widget> _admin(BuildContext context) => [
         _heading('Users on this server'),
-        for (final u in _users ?? const <({String name, bool admin, bool totp})>[])
+        for (final u in _users ?? const <ServerUser>[])
           Row(children: [
             Expanded(
               child: Text('${u.name}${u.admin ? ' · admin' : ''}${u.totp ? ' · 2FA' : ''}'),
             ),
             if (!u.admin)
               IconButton(
-                icon: const Icon(Icons.delete_outline, size: 18),
+                icon: const Icon(Icons.delete_outline, size: OnoteIcon.md),
                 tooltip: tr(context, 'Remove user and their synced notes'),
                 onPressed: _busy ? null : () => _confirmDelete(context, u.name),
               ),

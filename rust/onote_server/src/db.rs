@@ -28,6 +28,7 @@ fn init(db: Connection) -> rusqlite::Result<Connection> {
            admin INTEGER NOT NULL DEFAULT 0,
            totp TEXT,
            totp_pending TEXT,
+           totp_step INTEGER NOT NULL DEFAULT 0,
            rev INTEGER NOT NULL DEFAULT 0,
            created INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS sessions (

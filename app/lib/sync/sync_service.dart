@@ -26,12 +26,23 @@ abstract interface class SyncHost {
 
 const _deleted = 'deleted';
 
+/// What this device last synced for one item: its own hash (`''` = changed
+/// here, push it), the server's hash, and the page's `mirror_rev`.
+typedef _Known = ({String local, String server, int? mrev});
+
+/// Did this device change the item since it last synced? [now] is the
+/// current local data, null when it does not exist here.
+bool _changedHere(_Known? known, String? now) => known == null
+    ? now != null
+    : now == null
+        ? known.local != _deleted
+        : known.local != SyncService._hash(now);
+
 /// Keeps the workspace in step with a self-hosted Openote server.
 ///
 /// One cycle: pull the server's changes since the last cycle (merging where
 /// this device changed the same thing), then push what changed here. Runs
-/// after a pause in writing, at start, every few minutes while open and when
-/// closing. Nothing runs while signed out.
+/// after a pause in writing, at start and when closing. Nothing runs while signed out.
 class SyncService extends ChangeNotifier {
   SyncService(this.repo, this.host, {required this.stateDir, this.apiFactory = _defaultApi});
 
@@ -43,10 +54,12 @@ class SyncService extends ChangeNotifier {
   static SyncApi _defaultApi(String url, String? token) => SyncApi(url, token: token);
 
   static const writePause = Duration(seconds: 30);
-  static const pollEvery = Duration(minutes: 10);
 
   SyncStatus status = SyncStatus.off;
   String? message;
+
+  /// Files sent / to send during an upload, for the progress line.
+  ({int done, int total})? uploading;
   DateTime? lastSync;
   String? serverUrl;
   String? user;
@@ -55,7 +68,6 @@ class SyncService extends ChangeNotifier {
   Database? _state;
   SyncApi? _api;
   Timer? _debounce;
-  Timer? _poll;
   Future<void>? _running;
   bool _again = false;
   bool _disposed = false;
@@ -84,7 +96,7 @@ class SyncService extends ChangeNotifier {
       ? _db.execute('DELETE FROM meta WHERE key=?', [key])
       : _db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', [key, value]);
 
-  ({String local, String server, int? mrev})? _item(String nb, String kind, String id) {
+  _Known? _item(String nb, String kind, String id) {
     final r = _db.select('SELECT local,server,mrev FROM items WHERE notebook=? AND kind=? AND id=?',
         [nb, kind, id]).firstOrNull;
     return r == null ? null : (local: r['local'] as String, server: r['server'] as String, mrev: r['mrev'] as int?);
@@ -111,7 +123,6 @@ class SyncService extends ChangeNotifier {
     }
     _api = apiFactory(serverUrl!, token);
     _set(SyncStatus.idle);
-    _poll = Timer.periodic(pollEvery, (_) => unawaited(syncNow()));
     unawaited(syncNow());
   }
 
@@ -122,6 +133,11 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> signIn(String url, String name, String password, {String? code}) async {
+    final address = Uri.tryParse(url.trim());
+    final local = const {'localhost', '127.0.0.1', '::1'}.contains(address?.host);
+    if (address == null || !(address.scheme == 'https' || (address.scheme == 'http' && local))) {
+      throw SyncApiException(0, 'insecure', 'Use an https:// address, so your password is sent encrypted.');
+    }
     final api = apiFactory(url, null);
     await api.health();
     final result = await api.login(name, password, code: code);
@@ -139,15 +155,12 @@ class SyncService extends ChangeNotifier {
     _setMeta('user', user);
     _setMeta('admin', '$admin');
     _setMeta('token', result.token);
-    _poll?.cancel();
-    _poll = Timer.periodic(pollEvery, (_) => unawaited(syncNow()));
     _set(SyncStatus.idle);
     unawaited(syncNow());
   }
 
   /// Signs out on this device. Notes stay as they are.
   Future<void> signOut() async {
-    _poll?.cancel();
     _debounce?.cancel();
     await _running?.catchError((_) {});
     try {
@@ -181,7 +194,6 @@ class SyncService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _poll?.cancel();
     _debounce?.cancel();
     if (repo.onLocalWrite == _onLocalWrite) repo.onLocalWrite = null;
     _api?.close();
@@ -225,8 +237,7 @@ class SyncService extends ChangeNotifier {
       if (e.signedOut) {
         _api?.token = null;
         _setMeta('token', null);
-        _poll?.cancel();
-        _set(SyncStatus.error, 'Signed out by the server. Please sign in again.');
+            _set(SyncStatus.error, 'Signed out by the server. Please sign in again.');
       } else {
         _set(SyncStatus.error, e.message);
       }
@@ -306,8 +317,14 @@ class SyncService extends ChangeNotifier {
           }
         }
       }
-      for (final item in waiting) {
-        debugPrint('sync: could not apply ${item.kind} ${item.id}');
+      if (waiting.isNotEmpty) {
+        // Never skip past what could not be applied: the next run fetches
+        // it again (items already applied are recognised and skipped).
+        final first = waiting.map((i) => i.rev).reduce((a, b) => a < b ? a : b);
+        _setMeta('rev', '${first - 1}');
+        for (final item in waiting) {
+          debugPrint('sync: could not apply ${item.kind} ${item.id} yet');
+        }
       }
       for (final nb in touched) {
         host.syncedTreeChanged(nb);
@@ -340,7 +357,7 @@ class SyncService extends ChangeNotifier {
     await repo.createSyncedNotebook(id, 'Synced notebook');
   }
 
-  Future<void> _applyNotebook(RemoteItem item, ({String local, String server, int? mrev})? known) async {
+  Future<void> _applyNotebook(RemoteItem item, _Known? known) async {
     var ref = _notebook(item.notebook);
     final remote = item.data == null ? null : jsonDecode(item.data!) as Map<String, dynamic>;
     final localChanged = ref != null && (known == null || _hash(_notebookData(ref)) != known.local);
@@ -373,10 +390,10 @@ class SyncService extends ChangeNotifier {
         local: localChanged ? '' : now, server: item.hash);
   }
 
-  void _applyNode(RemoteItem item, ({String local, String server, int? mrev})? known) {
+  void _applyNode(RemoteItem item, _Known? known) {
     final nb = item.notebook;
     final local = _nodeRow(nb, item.id);
-    final localChanged = known == null ? local != null : (local == null ? known.local != _deleted : _hash(local) != known.local);
+    final localChanged = _changedHere(known, local);
     if (item.data == null) {
       if (local != null && !localChanged) _mute(() => repo.purgeNode(nb, item.id));
       final stillHere = local != null && localChanged;
@@ -391,10 +408,10 @@ class SyncService extends ChangeNotifier {
 
   static final _hashRe = RegExp(r'[0-9a-f]{64}');
 
-  Future<bool> _applyPage(RemoteItem item, ({String local, String server, int? mrev})? known) async {
+  Future<bool> _applyPage(RemoteItem item, _Known? known) async {
     final nb = item.notebook;
     final local = repo.syncPageJson(nb, item.id);
-    final localChanged = known == null ? local != null : (local == null ? known.local != _deleted : _hash(local) != known.local);
+    final localChanged = _changedHere(known, local);
     if (item.data == null) {
       // Pages go away with their node; just remember the server's state.
       _record(nb, 'page', item.id, local: local == null ? _deleted : (localChanged ? '' : _hash(local)), server: item.hash);
@@ -521,13 +538,13 @@ class SyncService extends ChangeNotifier {
     for (var i = 0; i < list.length; i += 1000) {
       final missing = await _api!.missingBlobs(list.sublist(i, (i + 1000).clamp(0, list.length)));
       for (final (n, hash) in missing.indexed) {
-        message = 'Uploading files ${n + 1}/${missing.length}';
+        uploading = (done: n + 1, total: missing.length);
         if (!_disposed) notifyListeners();
         final bytes = repo.getBlob(nb, hash);
         if (bytes != null && sha256Hex(bytes) == hash) await _api!.putBlob(hash, bytes);
       }
     }
-    message = null;
+    uploading = null;
   }
 
   Future<void> _send(List<PushItem> items, Map<String, int> mrevs) async {

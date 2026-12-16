@@ -285,7 +285,8 @@ In der App hält `sync/sync_service.dart` den Abgleich: erst Änderungen holen
 eigene Änderungen senden, Dateien zuerst. Der Zustand (bekannte Hashes,
 `mirror_rev`, Token) liegt in `sync-state.db` im App-Datenordner. Ausgelöst wird
 über den SQLite-Update-Hook der Notizbücher (`Repository.onLocalWrite`) nach
-30 Sekunden Schreibpause, beim Start, alle 10 Minuten und beim Schließen.
+30 Sekunden Schreibpause, beim Start und beim Schließen. Ändern zwei Geräte
+denselben Block, bleibt der neuere stehen und der andere als Kopie daneben.
 Eingespielte Seiten laufen über `AppState.applySyncedPage`; eine gerade
 bearbeitete Seite wird übersprungen und im nächsten Lauf nachgeholt.
 

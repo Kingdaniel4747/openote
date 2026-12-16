@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
+import '../store/notebook_writer.dart' show sha256Hex;
 
 /// Three-way merge for synced items.
 ///
@@ -6,7 +9,9 @@ import 'dart:convert';
 /// first sync of a notebook that already exists on two devices). With a base,
 /// deletions are honoured: a block one side removed and the other left alone
 /// stays removed. Without one, nothing is deleted (both sides' blocks are kept).
-/// An edit always beats a deletion, so no writing is ever lost silently.
+/// An edit always beats a deletion. When both sides changed the same block
+/// differently, the newer version stays in place and the other is kept as a
+/// copy beside it, so no writing is ever lost silently.
 
 /// Merges two `page_mirror` JSON documents block by block.
 String mergePageJson(String? base, String local, String remote) {
@@ -21,13 +26,25 @@ String mergePageJson(String? base, String local, String remote) {
       };
   final lb = byId(l), rb = byId(r), bb = byId(b);
 
+  // Losing sides of real conflicts, kept as copies.
+  final copies = <Map<String, dynamic>>[];
+
   Map<String, dynamic>? pick(String id) {
     final mine = lb[id], theirs = rb[id], old = bb[id];
     if (mine != null && theirs != null) {
       if (_same(mine, theirs)) return mine;
       if (old != null && _same(mine, old)) return theirs;
       if (old != null && _same(theirs, old)) return mine;
-      return _newer(mine, theirs);
+      final winner = _newer(mine, theirs);
+      // Only a clash of what the block SAYS needs a copy; position, size or
+      // other details simply take the newer side.
+      final mc = mine['content'], tc = theirs['content'], oc = old?['content'];
+      final bothWrote = !_same(mc, tc) &&
+          (old == null || (!_same(mc, oc) && !_same(tc, oc)));
+      if (bothWrote) {
+        copies.add(_conflictCopy(identical(winner, mine) ? theirs : mine));
+      }
+      return winner;
     }
     final only = mine ?? theirs!;
     // Present on one side only: unchanged from the base means the other side
@@ -40,6 +57,9 @@ String mergePageJson(String? base, String local, String remote) {
   for (final id in [...lb.keys, ...rb.keys.where((id) => !lb.containsKey(id))]) {
     final block = pick(id);
     if (block != null) blocks.add(block);
+  }
+  for (final copy in copies) {
+    if (!blocks.any((b) => b['id'] == copy['id'])) blocks.add(copy);
   }
 
   final merged = Map<String, dynamic>.of(l);
@@ -54,6 +74,19 @@ String mergeNodeJson(String local, String remote) {
   final l = jsonDecode(local) as Map<String, dynamic>;
   final r = jsonDecode(remote) as Map<String, dynamic>;
   return jsonEncode(_newer(l, r, key: 'updated_at'));
+}
+
+/// The losing version of a block, moved a little so both stay visible. The id
+/// is derived from its content, so every device makes the same copy.
+Map<String, dynamic> _conflictCopy(Map<String, dynamic> block) {
+  final copy = Map<String, dynamic>.of(block);
+  final digest = sha256Hex(Uint8List.fromList(utf8.encode(jsonEncode(block))))
+      .substring(0, 12);
+  copy['id'] = '${block['id']}-conflict-$digest';
+  for (final axis in const ['x', 'y']) {
+    if (copy[axis] is num) copy[axis] = (copy[axis] as num) + 24;
+  }
+  return copy;
 }
 
 dynamic _mergeValue(dynamic base, dynamic local, dynamic remote, bool Function() localIsNewer) {

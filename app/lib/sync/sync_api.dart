@@ -24,6 +24,9 @@ typedef RemoteItem = ({
   String? data,
 });
 
+/// An account as the admin sees it.
+typedef ServerUser = ({String name, bool admin, bool totp});
+
 typedef PushItem = ({
   String notebook,
   String kind,
@@ -127,7 +130,7 @@ class SyncApi {
   Future<void> disableTotp(String password) =>
       _json('POST', '/api/v1/totp/disable', json: {'password': password});
 
-  Future<List<({String name, bool admin, bool totp})>> users() async {
+  Future<List<ServerUser>> users() async {
     final body = await _json('GET', '/api/v1/admin/users');
     return [
       for (final u in body['users'] as List)

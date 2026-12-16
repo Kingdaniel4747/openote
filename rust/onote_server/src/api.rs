@@ -1,7 +1,7 @@
 //! HTTP API. Every route except health and login needs `Authorization: Bearer`.
 
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -11,6 +11,7 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use tokio::io::AsyncWriteExt;
 
@@ -98,10 +99,36 @@ struct LoginBody {
     code: Option<String>,
 }
 
-async fn login(State(app): State<Shared>, Json(b): Json<LoginBody>) -> Result<Json<Value>, ApiError> {
+/// Who is knocking, for the login throttle. Behind a reverse proxy on the
+/// local network the proxy's last `X-Forwarded-For` entry is the real client;
+/// a request from the internet directly is taken by its own address, so a
+/// forged header gains nothing.
+fn client_address(ext: &axum::http::Extensions, headers: &HeaderMap) -> String {
+    let peer = ext.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
+    let via_proxy = peer.is_none_or(|ip| match ip {
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private(),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unique_local(),
+    });
+    let forwarded = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.rsplit(',').next())
+        .map(|v| v.trim().to_string());
+    match (via_proxy, forwarded) {
+        (true, Some(f)) if !f.is_empty() => f,
+        _ => peer.map(|ip| ip.to_string()).unwrap_or_default(),
+    }
+}
+
+async fn login(
+    State(app): State<Shared>,
+    ext: axum::http::Extensions,
+    headers: HeaderMap,
+    Json(b): Json<LoginBody>,
+) -> Result<Json<Value>, ApiError> {
+    let client = client_address(&ext, &headers);
     let result = tokio::task::spawn_blocking(move || {
-        let db = app.db.lock().unwrap();
-        auth::login(&db, &app.throttle, &b.user, &b.password, b.code.as_deref())
+        auth::login(&app.db, &app.throttle, &b.user, &client, &b.password, b.code.as_deref())
     })
     .await
     .map_err(internal)?;
@@ -391,7 +418,7 @@ pub async fn serve(cfg: Config, db: Connection) -> Result<(), String> {
     }
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", cfg.port)).await.map_err(|e| e.to_string())?;
     println!("Openote server listening on port {}", cfg.port);
-    axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await.map_err(|e| e.to_string())
+    axum::serve(listener, router(app).into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown()).await.map_err(|e| e.to_string())
 }
 
 async fn shutdown() {

@@ -117,32 +117,43 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     data_encoding::HEXLOWER.encode(&Sha256::digest(bytes))
 }
 
-/// In-memory brute-force guard, keyed by user name whether or not the user
-/// exists, so the answer never reveals which names are real.
+/// In-memory brute-force guard. Keyed by user name AND client address, so a
+/// stranger guessing passwords cannot lock the real owner out from elsewhere.
+/// The key is used whether or not the user exists, so the answer never
+/// reveals which names are real.
 #[derive(Default)]
 pub struct Throttle(Mutex<HashMap<String, (u32, i64)>>);
 
 impl Throttle {
-    pub fn locked_for(&self, name: &str) -> Option<i64> {
+    pub fn locked_for(&self, key: &str) -> Option<i64> {
         let map = self.0.lock().unwrap();
-        let (_, until) = map.get(&name.to_lowercase())?;
+        let (_, until) = map.get(key)?;
         let left = until - now_ms();
         (left > 0).then_some(left)
     }
-    fn fail(&self, name: &str) {
+    fn fail(&self, key: &str) {
         let mut map = self.0.lock().unwrap();
-        let entry = map.entry(name.to_lowercase()).or_insert((0, 0));
-        if entry.1 != 0 && entry.1 <= now_ms() {
+        let now = now_ms();
+        // Keep the map small: forget finished locks and stray counters.
+        if map.len() > 10_000 {
+            map.retain(|_, (_, until)| *until > now);
+        }
+        let entry = map.entry(key.to_string()).or_insert((0, 0));
+        if entry.1 != 0 && entry.1 <= now {
             *entry = (0, 0);
         }
         entry.0 += 1;
         if entry.0 >= MAX_FAILURES {
-            entry.1 = now_ms() + LOCK_MS;
+            entry.1 = now + LOCK_MS;
         }
     }
-    fn clear(&self, name: &str) {
-        self.0.lock().unwrap().remove(&name.to_lowercase());
+    fn clear(&self, key: &str) {
+        self.0.lock().unwrap().remove(key);
     }
+}
+
+pub fn throttle_key(name: &str, client: &str) -> String {
+    format!("{}|{client}", name.to_lowercase())
 }
 
 pub enum LoginError {
@@ -152,50 +163,59 @@ pub enum LoginError {
 }
 
 /// Checks the password (and the TOTP code when two-factor is on) and opens a
-/// session. Returns the raw token; only its hash is stored.
+/// session. Returns the raw token; only its hash is stored. The slow password
+/// hash runs without holding the database, so sync requests keep flowing.
 pub fn login(
-    db: &Connection,
+    db: &Mutex<Connection>,
     throttle: &Throttle,
     name: &str,
+    client: &str,
     password: &str,
     code: Option<&str>,
 ) -> Result<(String, User), LoginError> {
-    if let Some(left) = throttle.locked_for(name) {
+    let key = throttle_key(name, client);
+    if let Some(left) = throttle.locked_for(&key) {
         return Err(LoginError::Locked(left));
     }
-    let row: Option<(i64, String, String, bool, Option<String>)> = db
+    let row: Option<(i64, String, String, bool, Option<String>, i64)> = db
+        .lock()
+        .unwrap()
         .query_row(
-            "SELECT id,name,password,admin,totp FROM users WHERE name=?",
+            "SELECT id,name,password,admin,totp,totp_step FROM users WHERE name=?",
             params![name],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? != 0, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? != 0, r.get(4)?, r.get(5)?)),
         )
         .optional()
         .ok()
         .flatten();
     // Hash even for unknown users so timing does not reveal them.
     let ok = match &row {
-        Some((_, _, stored, _, _)) => verify_password(password, stored),
+        Some((_, _, stored, _, _, _)) => verify_password(password, stored),
         None => {
             static DUMMY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
             let _ = verify_password(password, DUMMY.get_or_init(|| hash_password("not a real password")));
             false
         }
     };
-    let Some((id, real_name, _, admin, totp)) = row.filter(|_| ok) else {
-        throttle.fail(name);
+    let Some((id, real_name, _, admin, totp, last_step)) = row.filter(|_| ok) else {
+        throttle.fail(&key);
         return Err(LoginError::Bad);
     };
+    let db = db.lock().unwrap();
     if let Some(secret) = &totp {
-        match code {
+        let step = match code {
             None | Some("") => return Err(LoginError::CodeRequired),
-            Some(c) if !totp_matches(secret, c, now_ms() / 1000) => {
-                throttle.fail(name);
-                return Err(LoginError::Bad);
-            }
-            _ => {}
-        }
+            Some(c) => totp_step(secret, c, now_ms() / 1000),
+        };
+        // A code works once: no replay within its 90-second window.
+        let Some(step) = step.filter(|s| *s as i64 > last_step) else {
+            throttle.fail(&key);
+            return Err(LoginError::Bad);
+        };
+        db.execute("UPDATE users SET totp_step=? WHERE id=?", params![step as i64, id])
+            .map_err(|_| LoginError::Bad)?;
     }
-    throttle.clear(name);
+    throttle.clear(&key);
     let token = random_token();
     let now = now_ms();
     db.execute(
@@ -274,13 +294,18 @@ pub fn totp_code(secret: &str, step: u64) -> Option<String> {
     Some(format!("{:06}", value % 1_000_000))
 }
 
-/// Accepts the current 30-second step and one on either side for clock drift.
-pub fn totp_matches(secret: &str, code: &str, unix_seconds: i64) -> bool {
+/// The matching 30-second step: the current one or one on either side for
+/// clock drift.
+pub fn totp_step(secret: &str, code: &str, unix_seconds: i64) -> Option<u64> {
     let code = code.trim().replace(' ', "");
     let step = (unix_seconds / 30) as u64;
     [step.saturating_sub(1), step, step + 1]
-        .iter()
-        .any(|s| totp_code(secret, *s).is_some_and(|c| c == code))
+        .into_iter()
+        .find(|s| totp_code(secret, *s).is_some_and(|c| c == code))
+}
+
+pub fn totp_matches(secret: &str, code: &str, unix_seconds: i64) -> bool {
+    totp_step(secret, code, unix_seconds).is_some()
 }
 
 pub fn begin_totp(db: &Connection, user: &User) -> rusqlite::Result<String> {
@@ -297,7 +322,7 @@ pub fn confirm_totp(db: &Connection, user: &User, code: &str) -> Result<(), Stri
     if !totp_matches(&secret, code, now_ms() / 1000) {
         return Err("The code is wrong. Check the time on your phone and try again.".into());
     }
-    db.execute("UPDATE users SET totp=?, totp_pending=NULL WHERE id=?", params![secret, user.id])
+    db.execute("UPDATE users SET totp=?, totp_pending=NULL, totp_step=0 WHERE id=?", params![secret, user.id])
         .map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -327,27 +352,31 @@ mod tests {
 
     #[test]
     fn lockout_after_five_failures() {
-        let db = crate::db::open_memory();
-        create_user(&db, "anna", "correct horse battery", false).unwrap();
+        let db = Mutex::new(crate::db::open_memory());
+        create_user(&db.lock().unwrap(), "anna", "correct horse battery", false).unwrap();
         let t = Throttle::default();
         for _ in 0..5 {
-            assert!(matches!(login(&db, &t, "anna", "wrong password!", None), Err(LoginError::Bad)));
+            assert!(matches!(login(&db, &t, "anna", "1.2.3.4", "wrong password!", None), Err(LoginError::Bad)));
         }
-        assert!(matches!(login(&db, &t, "anna", "correct horse battery", None), Err(LoginError::Locked(_))));
+        assert!(matches!(login(&db, &t, "anna", "1.2.3.4", "correct horse battery", None), Err(LoginError::Locked(_))));
+        // The owner on another connection is not locked out.
+        assert!(login(&db, &t, "anna", "5.6.7.8", "correct horse battery", None).is_ok());
     }
 
     #[test]
     fn login_requires_code_once_totp_is_on() {
-        let db = crate::db::open_memory();
-        create_user(&db, "ben", "correct horse battery", false).unwrap();
+        let db = Mutex::new(crate::db::open_memory());
+        create_user(&db.lock().unwrap(), "ben", "correct horse battery", false).unwrap();
         let t = Throttle::default();
-        let (token, user) = login(&db, &t, "ben", "correct horse battery", None).ok().unwrap();
-        assert!(user_for_token(&db, &token).is_some());
-        let secret = begin_totp(&db, &user).unwrap();
+        let (token, user) = login(&db, &t, "ben", "ip", "correct horse battery", None).ok().unwrap();
+        assert!(user_for_token(&db.lock().unwrap(), &token).is_some());
+        let secret = begin_totp(&db.lock().unwrap(), &user).unwrap();
         let code = totp_code(&secret, (now_ms() / 1000 / 30) as u64).unwrap();
-        confirm_totp(&db, &user, &code).unwrap();
-        assert!(matches!(login(&db, &t, "ben", "correct horse battery", None), Err(LoginError::CodeRequired)));
-        assert!(login(&db, &t, "ben", "correct horse battery", Some(&code)).is_ok());
+        confirm_totp(&db.lock().unwrap(), &user, &code).unwrap();
+        assert!(matches!(login(&db, &t, "ben", "ip", "correct horse battery", None), Err(LoginError::CodeRequired)));
+        assert!(login(&db, &t, "ben", "ip", "correct horse battery", Some(&code)).is_ok());
+        // The same code a second time is refused.
+        assert!(matches!(login(&db, &t, "ben", "ip", "correct horse battery", Some(&code)), Err(LoginError::Bad)));
     }
 
     #[test]

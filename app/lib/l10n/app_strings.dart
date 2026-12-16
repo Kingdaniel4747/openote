@@ -545,6 +545,10 @@ const german = <String, String>{
       'Sync startet…',
   'Not signed in.':
       'Nicht angemeldet.',
+  'Uploading files':
+      'Dateien werden hochgeladen',
+  'Use an https:// address, so your password is sent encrypted.':
+      'Nutze eine https://-Adresse, damit dein Passwort verschlüsselt übertragen wird.',
   'Syncing…':
       'Synchronisiere…',
   'Offline. Changes are synced when the server is reachable again.':
@@ -577,8 +581,8 @@ const german = <String, String>{
       'Jetzt synchronisieren',
   'Sign out':
       'Abmelden',
-  'Syncs after a pause in writing, at start, every ten minutes and when closing. Signing out keeps all notes on this device.':
-      'Synchronisiert nach einer Schreibpause, beim Start, alle zehn Minuten und beim Schließen. Beim Abmelden bleiben alle Notizen auf diesem Gerät.',
+  'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.':
+      'Synchronisiert nach einer Schreibpause, beim Start und beim Schließen. Beim Abmelden bleiben alle Notizen auf diesem Gerät.',
   'Two-factor sign-in':
       'Zwei-Faktor-Anmeldung',
   'On. Signing in on a new device asks for a code from your authenticator app.':
