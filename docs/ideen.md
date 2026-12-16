@@ -57,6 +57,13 @@ Daniels Idee vom 16.12.2026, nur notiert. Erst brainstormen.
 - **Server**: Daniels Homelab (Nextcloud vorhanden, Docker, eigene Domain). Möglich ist ein eigener Docker-Container mit Sync, Web-Leser und Lernen. Upstream hat eine Web-Demo, die als Vorlage dienen kann.
 - **MCP schreibt auch** (siehe Punkt 6).
 
+**Ergänzt am 16.12.2026 (Brainstorm):**
+- **Server privat und sicher**: Login mit starkem Passwort, Schutz gegen Durchprobieren und am besten 2FA (TOTP oder Passkey). Nur HTTPS über die eigene Domain. Ohne Login sieht und ändert niemand etwas.
+- **Effizienter Sync**: Kein ständiges Mitlesen. Synchronisiert wird nach einer Pause beim Schreiben, beim Start und beim Schließen, und nur die geänderten Seiten (über einen Seiten-Hash).
+- **Sync-Wolke** oben rechts bei Suche und Kalender, ohne eigene Statusleiste. Zustände: offline · lädt · alles gespeichert · Fehler.
+- **Handy als Web-App (PWA)** statt eigener App: Sie kommt vom Server und lässt sich auf Android und iPhone zum Startbildschirm hinzufügen. Offline zeigt sie das zuletzt Geladene und lernt weiter, online gleicht sie ab. Auf dem iPhone noch zu prüfen: wie lange iOS gespeicherte Daten behält und ob die Kamera in der Web-App geht.
+- Ohne Server gibt es keinen Handy-Teil, egal ob mit Web-App oder eigener App. Der Android-Scanner mit seiner WLAN-Kopplung bleibt davon unberührt.
+
 **Widerspricht einer alten Entscheidung:** „Kein Benutzerkonto, kein Cloudserver“ (docs/entscheidungen.md). Das muss neu entschieden werden. Vorschlag: Der Server ist freiwillig und selbst gehostet, Openote läuft ohne ihn voll offline weiter.
 
 **Vorhanden:** Rust-Merge für Seiten (`mergeMirrors`, `pageHash` in core/onote_ffi.dart), Android-Scanner mit Kopplung, Vokora (React + Docker, Repo Dokumente\GitHub\Vokora).
