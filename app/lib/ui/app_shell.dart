@@ -1019,14 +1019,8 @@ class _AppShellState extends State<AppShell> {
         ]);
   }
 
-  /// The one open panel, or null. A single switch rather than five `if`s in
-  /// the Row so the F6 marker is applied in exactly one place — a panel that
-  /// grew its own `if` would quietly drop out of the rotation.
-  Widget? _openPanel(TreeNode? page) => switch (app.openPanel) {
+  Widget? _openPanel() => switch (app.openPanel) {
         SidePanelKind.planner => PlannerPanel(app: app),
-        SidePanelKind.outline => page == null ? null : _TocPanel(app: app),
-        SidePanelKind.links => page == null ? null : _LinksPanel(app: app),
-        SidePanelKind.tags => page == null ? null : _PageTagsPanel(app: app),
         null => null,
       };
 
@@ -1352,7 +1346,7 @@ class _AppShellState extends State<AppShell> {
       listenable: Listenable.merge([widget.app, _splitEditor]),
       builder: (context, _) {
         final page = app.nodes.where((n) => n.id == app.pageId).firstOrNull;
-        final panel = _openPanel(page);
+        final panel = _openPanel();
         if (app.writingMode) {
           final writingSurface = page == null
               ? _EmptyState(app: app)
@@ -2051,181 +2045,6 @@ class _PageHeader extends StatelessWidget {
             child: Text(page.title,
                 overflow: TextOverflow.ellipsis, style: crumbStyle),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Page outline (TEXT-10): the current page's headings, click to jump.
-///
-/// Deliberately derived from the Markdown rather than stored: a heading IS
-/// `# text` in a text block, so an outline that could disagree with the page
-/// would be a second source of truth for no gain.
-class _TocPanel extends StatelessWidget {
-  const _TocPanel({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = app.pageOutline();
-    return SidePanel(
-      title: SidePanelKind.outline.label,
-      actions: _pageOverviewActions(context, app),
-      icon: Icons.toc,
-      onClose: app.closePanel,
-      child: items.isEmpty
-          ? const PanelEmpty(
-              headline: 'No headings on this page.',
-              body: 'Start a line with # to make a heading — the outline '
-                  'follows the page, so there is nothing separate to keep up '
-                  'to date.',
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 8),
-              itemCount: items.length,
-              itemBuilder: (_, i) {
-                final it = items[i];
-                return InkWell(
-                  onTap: () => app.jumpToBlock(it.blockId),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        12.0 + (it.level - 1) * 14.0, 5, 12, 5),
-                    child: Text(
-                      it.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: it.level == 1 ? 13 : 12,
-                        fontWeight:
-                            it.level == 1 ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-    );
-  }
-}
-
-List<Widget> _pageOverviewActions(BuildContext context, AppState app) => [
-  for (final (kind, icon) in const [
-    (SidePanelKind.outline, Icons.toc),
-    (SidePanelKind.tags, Icons.label_outline),
-    (SidePanelKind.links, Icons.account_tree_outlined),
-  ])
-    IconButton(
-      icon: Icon(icon, size: OnoteIcon.sm),
-      tooltip: tr(context, kind.label),
-      isSelected: app.openPanel == kind,
-      onPressed: () => app.showPanel(kind),
-    ),
-];
-
-class _PageTagsPanel extends StatelessWidget {
-  const _PageTagsPanel({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final tags = app.allTags().where((item) => item.pageId == app.pageId).toList();
-    return SidePanel(
-      title: SidePanelKind.tags.label,
-      icon: Icons.label_outline,
-      actions: _pageOverviewActions(context, app),
-      onClose: app.closePanel,
-      child: tags.isEmpty
-          ? const PanelEmpty(headline: 'No tags on this page.', body: '')
-          : ListView(
-              children: [
-                for (final item in tags)
-                  ListTile(
-                    leading: Icon(item.tag.kind.icon, color: item.tag.kind.color),
-                    title: Text(item.text),
-                    subtitle: AppText(item.tag.label ?? item.tag.kind.label),
-                    onTap: () => app.jumpToBlock(item.blockId),
-                  ),
-              ],
-            ),
-    );
-  }
-}
-
-class _LinksPanel extends StatelessWidget {
-  const _LinksPanel({required this.app});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final backlinks = app.backlinksForCurrent();
-    final outgoing = app.outgoingLinksForCurrent();
-
-    Widget section(
-        String label, IconData icon, List<TreeNode> pages, String empty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                OnoteSpace.x5, OnoteSpace.x5, OnoteSpace.x5, OnoteSpace.x1),
-            child: Row(children: [
-              Icon(icon,
-                  size: OnoteIcon.sm, color: context.surfaces.textSecondary),
-              const SizedBox(width: OnoteSpace.x3),
-              Expanded(
-                child: Text(label.toUpperCase(),
-                    style: OnoteType.overline
-                        .copyWith(color: context.surfaces.textSecondary)),
-              ),
-              // A plain count, not a badge: a badge in a list header is
-              // decoration, and this number is never actionable (§7e).
-              Text('${pages.length}',
-                  style: OnoteType.caption
-                      .copyWith(color: context.surfaces.textSecondary)),
-            ]),
-          ),
-          if (pages.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              child: Text(empty,
-                  style: TextStyle(
-                      fontSize: 12, color: context.surfaces.textSecondary)),
-            )
-          else
-            for (final p in pages)
-              InkWell(
-                onTap: () => app.selectPage(p.id),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Row(children: [
-                    Icon(Icons.description_outlined,
-                        size: 16, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: Text(p.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13))),
-                  ]),
-                ),
-              ),
-        ],
-      );
-    }
-
-    return SidePanel(
-      title: SidePanelKind.links.label,
-      actions: _pageOverviewActions(context, app),
-      icon: Icons.account_tree_outlined,
-      onClose: app.closePanel,
-      child: ListView(
-        children: [
-          section('Linked from', Icons.call_received, backlinks,
-              'No pages link here yet.'),
-          const SizedBox(height: OnoteSpace.x4),
-          section('Links to', Icons.call_made, outgoing,
-              'This page links nowhere yet.'),
         ],
       ),
     );

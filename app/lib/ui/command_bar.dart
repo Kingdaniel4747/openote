@@ -453,14 +453,6 @@ class _CommandBarState extends State<CommandBar> {
                     const _SubjectBadge(
                         icon: Icons.functions, label: 'Equation'),
                   const Spacer(),
-                  if (constraints.maxWidth >= 800 && app.pageId != null)
-                    IconButton(
-                      icon: const Icon(Icons.toc, size: OnoteIcon.md),
-                      tooltip: tr(context, 'Page overview'),
-                      isSelected: AppState.pageOverviewViews.contains(app.openPanel),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: app.togglePageOverview,
-                    ),
                   if (WindowsWindowFrame.of(context)?.customChrome != true)
                     ..._utilityControls(context, scheme),
                 ],
@@ -509,10 +501,7 @@ class _CommandBarState extends State<CommandBar> {
                     : _tab == 2
                         ? _drawRow(context)
                         : _tab == 3
-                            ? PageFace(
-                                app: app,
-                                showOverview: constraints.maxWidth < 800,
-                              )
+                            ? PageFace(app: app)
                             : _homeRow(context),
               ),
             ),

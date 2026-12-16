@@ -111,10 +111,7 @@ enum TouchDrawing {
 /// An enum rather than five booleans, so "which panel is open" has exactly one
 /// answer and cannot be five contradictory ones.
 enum SidePanelKind {
-  planner('Planner'),
-  outline('Outline'),
-  tags('Tags'),
-  links('Links');
+  planner('Planner');
 
   const SidePanelKind(this.label);
 
@@ -1795,24 +1792,10 @@ class AppState extends ChangeNotifier
   /// The old `show*Panel` fields are now getters over this, so every existing
   /// call site keeps working and there is only one piece of state to be wrong.
   SidePanelKind? openPanel;
-  SidePanelKind _lastPageOverview = SidePanelKind.outline;
-  static const pageOverviewViews = [
-    SidePanelKind.outline, SidePanelKind.tags, SidePanelKind.links,
-  ];
-
-  void togglePageOverview() {
-    if (pageOverviewViews.contains(openPanel)) {
-      closePanel();
-    } else {
-      showPanel(_lastPageOverview);
-    }
-  }
-
   /// Open [kind], replacing whatever was there. Idempotent.
   void showPanel(SidePanelKind kind) {
     if (openPanel == kind) return;
     openPanel = kind;
-    if (pageOverviewViews.contains(kind)) _lastPageOverview = kind;
     notifyListeners();
   }
 
@@ -5487,90 +5470,6 @@ class AppState extends ChangeNotifier
   void purgeDeleted(String id) {
     _repo.purgeNode(notebookId!, id);
     notifyListeners();
-  }
-
-  // ── Backlinks (TEXT-8) ─────────────────────────────────────────────────
-
-  /// Page outline panel (TEXT-10).
-  bool get showTocPanel => openPanel == SidePanelKind.outline;
-
-  /// Headings on the current page, in reading order, for the outline panel.
-  ///
-  /// Cached on the same key as the links panel: without it, the panel rescans
-  /// every block's Markdown on each notify — i.e. per keystroke — which is the
-  /// exact cost the memoised navigator exists to avoid.
-  ({
-    String key,
-    List<({String blockId, int level, String text})> items
-  })? _tocCache;
-
-  List<({String blockId, int level, String text})> pageOutline() {
-    final key = '$pageId#$docRevision';
-    final cached = _tocCache;
-    if (cached != null && cached.key == key) return cached.items;
-    final items = <({String blockId, int level, String text})>[];
-    final ordered = [...blocks.where((b) => b.type == BlockType.text)]
-      ..sort((a, b) => a.y.compareTo(b.y));
-    for (final b in ordered) {
-      final text = b.content['text'];
-      if (text is! String) continue;
-      for (final line in text.split('\n')) {
-        final m = RegExp(r'^(#{1,3})\s+(.+)$').firstMatch(line.trimLeft());
-        if (m == null) continue;
-        items.add((
-          blockId: b.id,
-          level: m.group(1)!.length,
-          text: m.group(2)!.trim(),
-        ));
-      }
-    }
-    _tocCache = (key: key, items: items);
-    return items;
-  }
-
-  bool get showLinksPanel => openPanel == SidePanelKind.links;
-
-  // The links panel is rebuilt on every notify while it's open, and both of
-  // these are expensive: one is a synchronous SQLite query on the UI thread, the
-  // other scans every text block. Cache them against (page, docRevision,
-  // nodesRevision) so a keystroke doesn't re-run either.
-  ({String key, List<TreeNode> back, List<TreeNode> out})? _linkCache;
-  static final _outgoingLinkRe = RegExp(r'\[\[([^\]|]+)(?:\|([^\]]+))?\]\]');
-
-  void _ensureLinks() {
-    final key = '$pageId#$docRevision#$nodesRevision#${_dirty ? 1 : 0}';
-    if (_linkCache?.key == key) return;
-    final back = pageId == null
-        ? <TreeNode>[]
-        : _repo
-            .backlinkPageIds(notebookId!, pageId!)
-            .map(node)
-            .whereType<TreeNode>()
-            .toList();
-    // Outgoing: `[[Title|id]]` resolves by id, a bare `[[Title]]` by title —
-    // the panel used to ignore the bare form entirely.
-    final out = <String, TreeNode>{};
-    for (final b in blocks.where((b) => b.type == BlockType.text)) {
-      for (final m in _outgoingLinkRe.allMatches(
-        b.content['text'] as String? ?? '',
-      )) {
-        final target =
-            m.group(2) != null ? node(m.group(2)) : pageByTitle(m.group(1)!);
-        if (target != null) out[target.id] = target;
-      }
-    }
-    _linkCache = (key: key, back: back, out: out.values.toList());
-  }
-
-  List<TreeNode> backlinksForCurrent() {
-    _ensureLinks();
-    return _linkCache!.back;
-  }
-
-  /// Outgoing wiki-links found in the current page's text blocks.
-  List<TreeNode> outgoingLinksForCurrent() {
-    _ensureLinks();
-    return _linkCache!.out;
   }
 
   List<TreeNode> get pages =>

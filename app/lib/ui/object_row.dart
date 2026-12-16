@@ -176,10 +176,9 @@ class EquationFace extends StatelessWidget {
 ///
 /// These controls sit in the View tab because they change the current page.
 class PageFace extends StatelessWidget {
-  const PageFace({super.key, required this.app, this.showOverview = false});
+  const PageFace({super.key, required this.app});
 
   final AppState app;
-  final bool showOverview;
 
   @override
   Widget build(BuildContext context) {
@@ -196,15 +195,6 @@ class PageFace extends StatelessWidget {
             .length >
         1;
     return FixedToolbar(children: [
-      if (showOverview && app.pageId != null) ...[
-        CommandButton(
-          icon: Icons.toc,
-          label: 'Page overview',
-          selected: AppState.pageOverviewViews.contains(app.openPanel),
-          onPressed: app.togglePageOverview,
-        ),
-        const _Sep(),
-      ],
       bg('blank', Icons.crop_din, 'Blank'),
       bg('grid', Icons.grid_4x4, 'Grid'),
       bg('dotted', Icons.apps, 'Dotted'),

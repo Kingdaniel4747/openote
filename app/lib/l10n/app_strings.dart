@@ -171,8 +171,6 @@ const german = <String, String>{
   'More colours': 'Weitere Farben',
   'Use colour': 'Farbe verwenden',
   'Brightness': 'Helligkeit',
-  'Page overview': 'Seitenübersicht',
-  'No tags on this page.': 'Keine Tags auf dieser Seite.',
   'Export…': 'Exportieren …',
   'Paragraph style': 'Absatzstil',
   'Normal text': 'Normaler Text',

@@ -7,7 +7,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 
 | Nr | Was | Gebaut | Getestet | Notiz |
 |---|---|---|---|---|
-| 1 | Wortzahl komplett entfernt | | | |
+| 1 | Wortzahl komplett entfernt | ✔ 3beb7b2 | | |
 | 2 | Knopf „Seitenübersicht“ und seine Panels (Gliederung, Tags, Links) entfernt | | | |
 | 3 | „Zuletzt“ im Navigator entfernt, nur der Papierkorb bleibt unten | | | |
 | 4 | Eingeklappter Navigator: Seiten-Kacheln so groß wie eine Seitenzeile | | | |
