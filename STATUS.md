@@ -1,7 +1,7 @@
 # Status
 Stand: 16.12.2026
 ## Zuletzt gemacht
-- Branch `feat/sync-server` (von master): Stufe 2 gebaut. Rust-Server `rust/onote_server/` (Konten, 2FA, Sperre, seitenweiser Sync, Dateien, tägliches Backup auf zweites Volume, Wiederherstellen) mit Docker-Aufbau wie Vokora. App: Einstellungen ▸ Sync-Server, Sync-Wolke, Dreiwege-Zusammenführung. 17 Rust-Tests, 18 neue Flutter-Tests inkl. Ende-zu-Ende gegen den echten Server grün. Docker-Image noch nie gebaut (kein Docker lokal).
+- Branch `feat/sync-server` (von master): Stufe 2 gebaut. Rust-Server `rust/onote_server/` (Konten, 2FA, Sperre, seitenweiser Sync, Dateien, tägliches Backup auf zweites Volume, Wiederherstellen) mit Docker-Aufbau wie Vokora. App: Einstellungen ▸ Sync-Server, Sync-Wolke, Dreiwege-Zusammenführung. 17 Rust-Tests, 18 neue Flutter-Tests inkl. Ende-zu-Ende gegen den echten Server grün. 16.12.2026 von Daniel im Homelab geprüft: Image selbst gebaut, Anmeldung, Sync, Wiederherstellen aus dem Server (Test-Ordner) und Backup auf HDD funktionieren.
 - Die lokale Codex-MCP-Verbindung im laufenden Windows-Flutter-Build verifiziert. Codex hat eine isolierte Testseite erstellt, beschrieben und wieder ausgelesen. Ein echtes PDF mit Wertetabelle wurde auf derselben Seite per MCP importiert. Die vier MyHandwrite-Antworten, der Lösungsweg, die Formel und der Graph wurden im gerenderten Seitenausschnitt geprüft.
 - Lokaler MCP-Dienst startet mit Openote. Verbindung über die Einstellungen. Notizbuchübergreifendes Lesen und Bearbeiten mit Passcode-Schutz, gruppiertem Undo, PDF-Drucken und MyHandwrite. Flutter-Tests mit 2.722 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen. Zusätzlich in einer separaten Windows-Flutter-Instanz mit Wegwerfnotizen geprüft: notizbuchübergreifende Bearbeitung, Strg+Z, direkter und geerbter Passcode nach lokalem Entsperren sowie nativer PDFium-Ausschnitt mit MyHandwrite und Formel.
 - Strg+C und Strg+V für gemischte Kastenauswahlen zwischen Seiten geprüft, einschließlich einer neuen Seite mit fokussiertem Titel. Flutter-Tests mit 2.718 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen (203 Hinweise).
@@ -17,7 +17,7 @@ Stand: 16.12.2026
 - 12.12.2026: Release v0.8.127.
 
 ## Nächste Schritte
-- Sync-Server: Daniel startet ihn im Homelab (Anleitung rust/onote_server/README.md), meldet sich am Laptop an, prüft die Wolke, dann zweites Gerät, danach Nextcloud für den Ordner abschalten. Erst mit Wegwerf-Notizbüchern testen.
+- Sync-Server: noch offen ist der Test mit einem zweiten Gerät; danach echte Notizen anmelden und Nextcloud für den Ordner abschalten. Nächstes Vorhaben: Stufe 3 (Browser), erst brainstormen.
 - Daniel prüft Paket 1 in der App und trägt „Getestet“ in docs/paket-1.md ein. Den neuen Zuschnitt auf dem Handy und die übrigen Nachbesserungen prüfen.
 - Danach: Stufe 3 (Web/Handy-Ansicht) und übrige Vorhaben aus docs/ideen.md.
 - Restliche Geräteprüfungen aus TASKS.md („Als Nächstes“); Touch-Korrekturen vom 11.12. von Daniel am 12.12. geprüft, laufen
