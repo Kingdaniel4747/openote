@@ -6469,6 +6469,9 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Redraw the chrome after a change only it reads; not a document change.
+  void refreshChrome() => notifyListeners();
+
   bool get selectedAreLocked {
     final selected = blocks.where((b) => selectedIds.contains(b.id)).toList();
     return selected.isNotEmpty &&

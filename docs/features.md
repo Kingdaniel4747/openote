@@ -37,3 +37,4 @@
 - Auswahlrechteck nimmt nur, was mindestens zur Hälfte drin liegt (page_canvas.dart `marqueeCatches`)
 - Einstellungen ▸ Stift und Touch ▸ „Test öffnen“: zeigt, was Stift, Finger und Tasten melden (ui/pen_test_dialog.dart)
 - Handschrift-Format beschrieben in docs/handschrift-format.md (Test: app/test/ink_format_spec_test.dart)
+- Mathe-Kern von upstream: Auswerten mit mehreren Variablen (`v=u+a*t` fragt u, a, t ab), vorbefüllte Summe/Integral, Teil markieren + `(`/`[`/`{` umklammert, Screenreader liest Formeln, Fehler als Code + Satz in der Sprache des Lesers (math/substitute.dart, math/math_problem.dart, l10n/l10n.dart)

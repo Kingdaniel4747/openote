@@ -2,6 +2,7 @@
 Stand: 15.12.2026
 
 ## Zuletzt gemacht
+- 15.12.2026: Paket E1–E5 (Mathe von upstream): Auswerten mit mehreren Variablen, vorbefüllte Operatoren, Umklammern, Formeln für Screenreader, Graph-Fixes. Auswerten-Knopf + Formelleiste (E3) warten auf Start/Einfügen-Entscheid. A15 abgelehnt. 2717 Tests grün.
 - 15.12.2026: Paket D12–D16 (D14 war da): Stift- und Touch-Test, Finger-Verschieben bei Zoom korrigiert, Handschrift-Format dokumentiert. Bereich D fertig. 2651 Tests grün.
 - 15.12.2026: Paket D8–D11 (D13 war strenger da): Markieren in jeder Farbe, gesperrte PDF-Folien als Hintergrund + ganze PDF sperren, Auswahlrechteck nimmt nur Überdecktes. 2643 Tests grün.
 - 15.12.2026: Paket D3–D7 (D6 war da): Leertaste+Ziehen verschiebt, Lasso fängt Kästen und schweißt Handschrift nicht mehr zusammen, Strg+Umschalt+C tauscht letzte zwei Farben. 2632 Tests grün.
@@ -17,7 +18,6 @@ Stand: 15.12.2026
 - 15.12.2026: Eingeklappte Seiten/Gruppen bleiben nach Neustart eingeklappt (Workspace-Einstellungen `collapsedPages`/`collapsedGroups`). Abgleich mit Upstream läuft Punkt für Punkt: docs/upstream-abgleich.md
 - 15.12.2026: Sicherheitslücke geschlossen: SQL-Box kann per `ATTACH`/`VACUUM INTO` keine Dateien mehr anlegen (SQLite-Limit, sonst kein Lauf; `code/code_runner.dart`, Test in `code_runner_test.dart`). Idee aus Upstream icmric/openote 1.0.3. Branch `fix/sql-box-no-attach`
 - 12.12.2026: Release v0.8.127 veröffentlicht (alle Plattformen grün). Windows-Workflow installiert jetzt unzip vor dem Flutter-Setup
-- 11.12.2026: Veraltete Tests an heutiges Verhalten angepasst
 
 ## Nächste Schritte
 - Restliche Geräteprüfungen aus TASKS.md („Als Nächstes“); Touch-Korrekturen vom 11.12. von Daniel am 12.12. geprüft, laufen

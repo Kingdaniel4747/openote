@@ -49,6 +49,22 @@ import '../math/math_view.dart';
 import '../theme/tokens.dart';
 import 'shortcut_overlay.dart';
 
+/// A group's heading inside a door. The names moved out of [MathCat] upstream;
+/// this bar still shows them in English through [tr].
+extension MathCatTitle on MathCat {
+  String get title => switch (this) {
+        MathCat.structure => 'Build',
+        MathCat.common => 'Common',
+        MathCat.greek => 'Greek',
+        MathCat.compare => 'Compare',
+        MathCat.sets => 'Sets & logic',
+        MathCat.stats => 'Stats',
+        MathCat.geometry => 'Geometry',
+        MathCat.science => 'Science',
+        MathCat.functions => 'Functions',
+      };
+}
+
 /// The eight shapes that stay on the bar, in this order, forever.
 ///
 /// Chosen by what a year-10 to first-year student reaches for in an afternoon,

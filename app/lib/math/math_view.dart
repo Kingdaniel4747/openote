@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
+import '../l10n/l10n.dart';
 import '../theme/onote_theme.dart';
 import '../theme/tokens.dart';
 import 'latex_compat.dart';
@@ -100,7 +101,12 @@ class _OnoteMathState extends State<OnoteMath> {
     final key = (tex, textStyle, compact, fill);
     if (_built != null && _builtFor == key) return _built!;
     _builtFor = key;
-    return _built = Math.tex(
+    // A screen reader gets the source (E4): `Math.tex` paints glyph boxes
+    // and says nothing, so an equation was silence in the middle of a page.
+    return _built = Semantics(
+      label: L.of(context).mathSemanticLabel(tex),
+      excludeSemantics: true,
+      child: Math.tex(
         renderableLatex(tex, answerFill: fill),
         textStyle: textStyle,
         // Display style, wherever it sits. A fraction is the same size in a
@@ -110,10 +116,11 @@ class _OnoteMathState extends State<OnoteMath> {
         mathStyle: MathStyle.display,
         onErrorFallback: (e) => MathSourceFallback(
           tex: tex,
-          note: mathDisplayProblem(e),
+          note: mathDisplayProblem(L.of(context), e),
           compact: compact,
         ),
-      );
+      ),
+    );
   }
 }
 

@@ -34,6 +34,7 @@ import 'package:flutter/material.dart' show Colors, SizedBox, TextStyle;
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../math/substitute.dart';
 import '../canvas/ink_painter.dart' show colorFromHex;
 import '../math/latex_compat.dart';
 import '../media/pdf_pages.dart';
@@ -1243,10 +1244,11 @@ pw.Widget? _graphWidget(Block b, double h) {
 /// word — this is the one place that string is actually built, and the one
 /// a test can check directly.
 @visibleForTesting
-String substituteLine(String latex, String value) {
-  if (value.isEmpty) return latex;
-  final outcome = substituteInto(graphSourceFromLatex(latex), value);
-  return '$latex   (${outcome.variable} = $value → ${outcome.result.display})';
+String substituteLine(Map<String, dynamic> content) {
+  final latex = (content['latex'] as String? ?? '').trim();
+  final at = substituteProjection(content);
+  if (at == null) return latex;
+  return '$latex   (${at.given} → ${at.answer})';
 }
 
 /// A substitute block, as plain text: the equation, and — once a value has
@@ -1256,8 +1258,7 @@ String substituteLine(String latex, String value) {
 pw.Widget? _substituteWidget(Block b) {
   final latex = b.content['latex'] as String? ?? '';
   if (latex.isEmpty) return null;
-  final value = (b.content['value'] as String? ?? '').trim();
-  return pw.Text(substituteLine(latex, value),
+  return pw.Text(substituteLine(b.content),
       style: const pw.TextStyle(fontSize: 10));
 }
 

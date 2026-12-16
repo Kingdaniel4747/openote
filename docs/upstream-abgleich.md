@@ -19,7 +19,7 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [-] A12 Verschollenes Bild wird gefunden, wenn ein Cloud-Ordner es umbenannt hat (Bytes geprüft, nichts gelöscht) — übersprungen: Bilder liegen bei uns im Container, kein Sync
 - [-] A13 Bild, das noch nachkommt, erscheint, sobald es da ist; Warnung verschwindet von selbst — übersprungen: kein getrenntes Nachladen bei uns
 - [x] A14 Importiertes Bild behält sein echtes Format – 15.12.2026 (OneNote-Import erkennt JPEG/GIF/WebP/BMP/TIFF an den Bytes: `imageMimeOf` in export/onenote_import.dart)
-- [~] A15 Frühere Versionen einer Seite ansehen/wiederherstellen (braucht Verlauf – bei uns entfernt, eigener Ansatz nötig) — vorerst zurückgestellt (15.12.2026)
+- [-] A15 Frühere Versionen einer Seite ansehen/wiederherstellen — Daniel will keinen Seitenverlauf (15.12.2026)
 - [-] A16 Backups: ein Schalter pro Notizbuch in „Dateien und Speicher“ — übersprungen (15.12.2026), manuelle ZIP-Backups bleiben
 - [-] A17 Notizbücher zusammenführen (eins in ein anderes, als Gruppe oder lose Abschnitte, ein Strg+Z) — übersprungen (15.12.2026)
 - [-] A18 Mehrere OneNote-Notizbücher auf einmal importieren — abgelehnt (15.12.2026), die Mehrfachauswahl im Original gehört zum Microsoft-Import aus A20
@@ -79,11 +79,11 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] D16 Handschrift-Format als Spezifikation dokumentiert – 15.12.2026: docs/handschrift-format.md mit Byte-Beispiel, das ein Test gegen den Encoder prüft
 
 ## E. Mathe
-- [ ] E1 Werte in Formeln mit mehreren Variablen einsetzen; Auswerten-Knopf in der Formelleiste
-- [ ] E2 Große Operatoren vorbefüllt; Symbol mit mehreren Kürzeln; Teil markieren + `(`/`[`/`{` umklammert
-- [ ] E3 Formelleiste logisch sortiert, passt in jedes Fenster
-- [ ] E4 Screenreader liest Gleichungen vor
-- [ ] E5 Graph-Fehler behoben („a graph that had opinions“)
+- [x] E1 Werte in Formeln mit mehreren Variablen einsetzen; Auswerten-Knopf in der Formelleiste — Einsetzen übernommen; der Knopf bleibt im „Mehr“-Menü, bis E3 steht (in der Zeile wäre die Leiste 1354 px breit, kleinstes Fenster 1280)
+- [x] E2 Große Operatoren vorbefüllt; Symbol mit mehreren Kürzeln; Teil markieren + `(`/`[`/`{` umklammert
+- [~] E3 Formelleiste logisch sortiert, passt in jedes Fenster — braucht upstreams neues Knopfsystem; wartet auf die Entscheidung zu Start/Einfügen (15.12.2026)
+- [x] E4 Screenreader liest Gleichungen vor
+- [x] E5 Graph-Fehler behoben („a graph that had opinions“)
 
 ## F. Oberfläche & Einstellungen
 - [ ] F1 Design „Midnight“, neuer Farbwähler (ohne RGB-Regler)

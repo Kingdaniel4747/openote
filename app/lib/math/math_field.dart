@@ -18,6 +18,8 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/focus_claim.dart';
+import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import 'answer_menu.dart';
 import 'math_editor.dart';
@@ -25,6 +27,7 @@ import 'math_hit.dart';
 import 'math_inventory.dart';
 import 'math_tree.dart';
 import 'math_view.dart';
+import '../ui/toast.dart';
 
 /// Which way the caret left the equation, so the caller can put it back into
 /// the sentence on the correct side.
@@ -98,8 +101,8 @@ class MathFieldState extends State<MathField> {
   }
 
   @override
-  void didUpdateWidget(MathField oldWidget) {
-    super.didUpdateWidget(oldWidget);
+  void didUpdateWidget(MathField old) {
+    super.didUpdateWidget(old);
     // **A different equation means a different baseline.** The inline host
     // mounts this field under a persistent GlobalKey and swaps the tree
     // underneath it in one synchronous call, so no frame is built in
@@ -107,7 +110,7 @@ class MathFieldState extends State<MathField> {
     // survives. The new equation's first edit was then compared against the
     // old one's LaTeX and, when the two matched (the same worked line twice
     // in a sentence), suppressed: the screen changed and the note did not.
-    if (!identical(oldWidget.editor, widget.editor)) {
+    if (!identical(old.editor, widget.editor)) {
       _committed = _e.latex;
       // The SAME State surviving into a DIFFERENT equation is also how a
       // click that closes one inline equation and immediately opens another
@@ -215,10 +218,9 @@ class MathFieldState extends State<MathField> {
       // the object row offers "Write the LaTeX by hand" the whole time an
       // equation is open. This used to send people to the Maths TAB, which
       // has not existed since the object row replaced it.
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-        content: Text("That maths couldn't be read, so nothing was changed. "
-            "It's still on your clipboard."),
-        duration: Duration(seconds: 4),
+      ScaffoldMessenger.maybeOf(context)?.showToast(SnackBar(
+        content: Text(L.of(context).mathPasteUnreadable),
+        duration: const Duration(seconds: 4),
       ));
       return;
     }
@@ -654,9 +656,21 @@ class MathFieldState extends State<MathField> {
     // type anything right off the bat". The text editor claims focus the same
     // way and for the same reason: the host decides THAT a block is being
     // edited, but the field only exists after this build.
+    //
+    // **And only when the keyboard is actually free** — see
+    // [keyboardIsGoingSpare]. This runs after every build, which makes it a
+    // standing claim rather than the one-off it reads as, and an equation
+    // held the keyboard against a click into any field outside its own
+    // block: *"if im in a maths equation (any maths equation, even one not
+    // linked to that evaluator) it still has the same issue, it will
+    // highlight the box and move the caret in while i click, but then
+    // imedietley bring it back to the equation like i never even clicked
+    // it."*
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_focus.hasFocus) _focus.requestFocus();
+        if (mounted && !_focus.hasFocus && keyboardIsGoingSpare(_focus)) {
+          _focus.requestFocus();
+        }
       });
     }
 
@@ -694,8 +708,8 @@ class MathFieldState extends State<MathField> {
       // is honest and it is SOMETHING - the field was a bare Focus that
       // announced nothing at all. A spoken-maths walk of the tree is the
       // real fix, recorded in the roadmap.
-      label: 'Equation',
-      value: _e.isEmpty ? 'empty' : _e.latex,
+      label: L.of(context).insertEquation,
+      value: _e.isEmpty ? L.of(context).mathEmpty : _e.latex,
       textField: true,
       child: Focus(
       focusNode: _focus,

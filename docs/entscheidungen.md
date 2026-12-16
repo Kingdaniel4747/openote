@@ -19,3 +19,5 @@
 - Farbige Markierung als `{{=RRGGBB text}}` wie upstream, `==x==` bleibt Gelb: alte Notizen unverändert, Markdown-Export schreibt `==x==` (D8, 15.12.2026).
 - Nur gesperrte Folien verhalten sich wie Hintergrund; ungesperrte PDF-Folien bleiben per Ziehen verschiebbar, weil sie bei uns standardmäßig ungesperrt importiert werden (D9/D10, 15.12.2026).
 - Stift: Stillhalten nach einer Linie/Form macht sie perfekt, Stillhalten ohne Strich tut nichts, Radieren nur per Seitenknopf; Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).
+- Mathe-Dateien 1:1 von upstream übernommen; deren Übersetzungsaufrufe (`L.of`) laufen über einen kleinen Adapter auf unser `tr()` (l10n/l10n.dart) statt upstreams generierter Übersetzung (E1–E5, 15.12.2026).
+- Graph zoomt weiter nur mit Umschalt+Mausrad; Strg+Rad und Rad gehören der Seite (unsere Regel, gegen upstream behalten, 15.12.2026).
