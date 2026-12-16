@@ -85,5 +85,28 @@ Folge: Im WLAN kann eine Webseite auf Android und iPhone den Scanner beim Fotogr
 
 **Vorhanden:** Rust-Merge für Seiten (`mergeMirrors`, `pageHash` in core/onote_ffi.dart), Android-Scanner mit Kopplung, Vokora (React + Docker, Repo Dokumente\GitHub\Vokora).
 
+## Schlachtplan (Daniel, 16.12.2026)
+Ziel: ein Lernsystem ohne Handy-App. Am Rechner notieren, unterwegs lernen und lesen, die KI füllt Vokabeln per MCP ein.
+
+**Stufe 1: Scanner-Webseite statt Android-App (für alle, ohne Server)**
+- QR-Code in Openote führt zur Webseite (siehe oben). Dort: Kamera-Foto oder Galerie, mehrere Seiten, **Zuschneiden direkt auf dem Handy** (vier Ecken ziehen, entzerren), dann senden.
+- Danach die **Android-App komplett löschen**: Ordner `scanner/`, APK-Job im Release-Workflow, Doku, AGENTS-Regel „Scanner bleibt im Repo“, Entscheidung „Android nur Scanner“.
+- Desktop-App läuft auf Windows, macOS und Linux.
+
+**Stufe 2: Sync-Server für Homelabber (Docker)**
+- Ersetzt Nextcloud für den Openote-Ordner. Nur geänderte Seiten, kein Dauer-Mitlesen. Sync-Wolke oben rechts.
+- Konten: Admin über `.env`, der Admin legt weitere Nutzer an (Admin = normales Konto mit Extra-Rechten). Starkes Passwort, Schutz gegen Durchprobieren, 2FA, nur https.
+- Der Server speichert alles und ist damit gleichzeitig das Backup.
+
+**Stufe 3: Openote im Browser vom Server**
+- Am Rechner (z. B. unter Linux ohne Installation): Openote fast vollständig, inklusive Bearbeiten. Ausgeblendet wird, was im Browser nicht geht (Bildschirmausschnitt, MCP, lokale Dateien öffnen, …). Vorbild ist die Web-Demo von upstream: Flutter-Web-Build mit `*_web.dart`-Hälften und `core/capabilities.dart`, die Nicht-Funktionierendes ausgraut.
+- Auf dem Handy: vereinfachte Ansicht, Navigator eingeklappt, keine Werkzeugleiste, nur lesen und **Karteikarten lernen**, offline für zuletzt Geöffnetes.
+
+**Stufe 4: Karteikarten wie Vokora** in Openote: eigenes Fenster bzw. eigene Lernseite. Lernstand wird synchronisiert.
+
+**Stufe 5: MCP schreibt** (Punkt 6), z. B. „füge die Vokabeln dieser Seite als Karteikarten ein“.
+
+**Stufe 6 (zuletzt): einfaches Backup für Leute ohne Server**, z. B. automatisch als ZIP in einen Ordner wie OneDrive (kostenlos nur 5 GB, Daniel liegt bei fast 4 GB) oder über GitHub.
+
 ## 8. Eigene Ideen (später)
 - Eigene Lernkarten-Idee statt des Study-Panels von upstream (siehe Punkt 7).
