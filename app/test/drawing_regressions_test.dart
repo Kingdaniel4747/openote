@@ -186,6 +186,12 @@ void main() {
           t.getRect(find.byKey(const ValueKey('writing-toolbar')));
       expect(initialToolbar.center.dx, closeTo(700, 1));
       expect(initialToolbar.top, closeTo(8, 1));
+      expect(find.text('Pen'), findsOneWidget);
+      await t.tap(find.byTooltip('Pen  (P)'));
+      await t.pump();
+      expect(find.text('Pen width').hitTestable(), findsOneWidget);
+      expect(find.byKey(const ValueKey('ink-size')).hitTestable(),
+          findsOneWidget);
 
       await t.drag(
         find.byKey(const ValueKey('writing-toolbar-drag-handle')),

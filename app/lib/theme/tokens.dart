@@ -249,6 +249,7 @@ abstract final class OnoteSize {
   static const ribbon = 60.0;
   static const ribbonCompact = 44.0;
   static const ribbonLabelWidth = 1280.0;
+  static const inkSizeControl = 118.0;
 
   /// Menu row height (style guide §7a.1).
   static const menuRow = 36.0;

@@ -14,7 +14,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 5 | „+ Neue Seite“ direkt unter der letzten Seite | ✔ f00c964 | | |
 | 6 | Eckgriff sitzt außen auf der Ecke | ✔ cb55636 | | |
 | 7 | Ovale Seitengriffe mittig auf der Linie und deckend | ✔ 0729a40 | | |
-| 8 | Drehknopf in der Leiste weg, Eckgriff skaliert und dreht | | | |
+| 8 | Drehknopf in der Leiste weg, Eckgriff skaliert und dreht | ✔ d5b7d5a | | |
 | 9 | Schreibmodus-Leiste: alles sichtbar, Beschriftung unten | | | |
 | 10 | Schreibmodus-Leiste links (senkrecht): lesbar, nichts gequetscht | | | |
 | 11 | Kalender-Zähler zeigt keine dauerhafte „1“ mehr | | | |

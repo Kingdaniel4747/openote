@@ -346,10 +346,11 @@ class _CommandBarState extends State<CommandBar> {
     if (widget.drawOnly) {
       return Material(
         color: scheme.surface,
-        child: SingleChildScrollView(
-          scrollDirection:
-              widget.verticalDrawOnly ? Axis.vertical : Axis.horizontal,
-          child: _drawRow(context, vertical: widget.verticalDrawOnly),
+        child: RibbonLabels(
+          visible: !widget.verticalDrawOnly,
+          child: SingleChildScrollView(
+            child: _drawRow(context, vertical: widget.verticalDrawOnly),
+          ),
         ),
       );
     }
@@ -851,13 +852,44 @@ class _CommandBarState extends State<CommandBar> {
 
   Widget _drawRow(BuildContext context, {bool vertical = false}) {
     final scheme = Theme.of(context).colorScheme;
-    Widget toolButton(Tool t, IconData icon, String tip) => CommandButton(
+    final writingLabels = widget.drawOnly && !vertical;
+    Widget toolButton(Tool t, IconData icon, String tip, {String? shortLabel}) =>
+        CommandButton(
           icon: icon,
-          label: tip.split(RegExp(r'  \(| — ')).first,
+          label: writingLabels && shortLabel != null
+              ? shortLabel
+              : tip.split(RegExp(r'  \(| — ')).first,
           tooltip: tip,
           selected: app.tool == t,
           onPressed: () => app.setTool(t),
         );
+    Widget drawToggle(IconData icon, String label, String tip, bool selected,
+        VoidCallback onPressed, {Key? key}) {
+      if (writingLabels) {
+        return CommandButton(
+          key: key,
+          icon: icon,
+          label: label,
+          tooltip: tip,
+          selected: selected,
+          onPressed: onPressed,
+        );
+      }
+      return IconButton(
+        key: key,
+        icon: Icon(icon, size: OnoteIcon.sm),
+        tooltip: tr(context, tip),
+        isSelected: selected,
+        style: IconButton.styleFrom(
+          backgroundColor: selected
+              ? scheme.primary.withValues(alpha: OnoteAlpha.selected)
+              : null,
+          foregroundColor: selected ? scheme.primary : null,
+        ),
+        visualDensity: VisualDensity.compact,
+        onPressed: onPressed,
+      );
+    }
     // The swatches also appear with ink selected, so a lassoed diagram can be
     // recoloured without first re-picking the pen.
     final inkActive = app.tool == Tool.pen ||
@@ -917,7 +949,16 @@ class _CommandBarState extends State<CommandBar> {
               height: 118,
               child: RotatedBox(quarterTurns: 3, child: slider),
             )
-          : SizedBox(width: 118, child: slider);
+          : SizedBox(
+              width: OnoteSize.inkSizeControl,
+              child: writingLabels
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      slider,
+                      AppText(eraser ? 'Eraser size' : 'Pen width',
+                          style: OnoteType.small),
+                    ])
+                  : slider,
+            );
     }
 
     void useCustomColour(String value) {
@@ -947,7 +988,8 @@ class _CommandBarState extends State<CommandBar> {
     }
 
     final children = <Widget>[
-      toolButton(Tool.select, Icons.near_me_outlined, 'Select / move  (V)'),
+      toolButton(Tool.select, Icons.near_me_outlined, 'Select / move  (V)',
+          shortLabel: 'Select'),
       toolButton(Tool.pen, Icons.brush_outlined, 'Pen  (P)'),
       toolButton(Tool.ballpoint, Icons.edit, 'Ballpoint — constant width'),
       toolButton(
@@ -960,31 +1002,21 @@ class _CommandBarState extends State<CommandBar> {
         Icons.cleaning_services_outlined,
         'Eraser  (E)',
       ),
-      toolButton(Tool.lasso, Icons.gesture_outlined, 'Lasso-select ink'),
-      IconButton(
-        icon: const Icon(Icons.category_outlined, size: 18),
-        tooltip: 'Shape recognition — draw with the pen and hold',
-        isSelected: app.shapeRecognition,
-        style: IconButton.styleFrom(
-          backgroundColor: app.shapeRecognition
-              ? scheme.primary.withValues(alpha: .18)
-              : null,
-          foregroundColor: app.shapeRecognition ? scheme.primary : null,
-        ),
-        visualDensity: VisualDensity.compact,
-        onPressed: () => app.setShapeRecognition(!app.shapeRecognition),
+      toolButton(Tool.lasso, Icons.gesture_outlined, 'Lasso-select ink',
+          shortLabel: 'Lasso'),
+      drawToggle(
+        Icons.category_outlined,
+        'Shapes',
+        'Shape recognition — draw with the pen and hold',
+        app.shapeRecognition,
+        () => app.setShapeRecognition(!app.shapeRecognition),
       ),
-      IconButton(
-        icon: const Icon(Icons.straighten_outlined, size: 18),
-        tooltip: 'Ruler — drag the grip, pinch to resize or rotate',
-        isSelected: app.rulerVisible,
-        style: IconButton.styleFrom(
-          backgroundColor:
-              app.rulerVisible ? scheme.primary.withValues(alpha: .18) : null,
-          foregroundColor: app.rulerVisible ? scheme.primary : null,
-        ),
-        visualDensity: VisualDensity.compact,
-        onPressed: () => app.setRulerVisible(!app.rulerVisible),
+      drawToggle(
+        Icons.straighten_outlined,
+        'Ruler',
+        'Ruler — drag the grip, pinch to resize or rotate',
+        app.rulerVisible,
+        () => app.setRulerVisible(!app.rulerVisible),
       ),
       _Div(vertical: vertical),
       if (inkActive) ...[
@@ -1118,30 +1150,23 @@ class _CommandBarState extends State<CommandBar> {
                   ),
                 ),
               ),
-              IconButton(
-                key: const ValueKey('pen-eyedropper'),
-                tooltip: app.inkEyedropperActive
+              drawToggle(
+                Icons.colorize_outlined,
+                'Sample',
+                app.inkEyedropperActive
                     ? 'Cancel colour sampler'
                     : 'Pick a colour from the page',
-                visualDensity: VisualDensity.compact,
-                isSelected: app.inkEyedropperActive,
-                style: IconButton.styleFrom(
-                  backgroundColor: app.inkEyedropperActive
-                      ? scheme.primary.withValues(alpha: .18)
-                      : null,
-                  foregroundColor:
-                      app.inkEyedropperActive ? scheme.primary : null,
-                ),
-                icon: const Icon(Icons.colorize_outlined, size: 19),
-                onPressed: () =>
-                    app.setInkEyedropperActive(!app.inkEyedropperActive),
+                app.inkEyedropperActive,
+                () => app.setInkEyedropperActive(!app.inkEyedropperActive),
+                key: const ValueKey('pen-eyedropper'),
               ),
-              IconButton(
+              drawToggle(
+                Icons.palette_outlined,
+                'Mix',
+                'Mix a custom colour',
+                false,
+                pickCustomColour,
                 key: const ValueKey('pen-colour-picker'),
-                tooltip: tr(context, 'Mix a custom colour'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.palette_outlined, size: 19),
-                onPressed: pickCustomColour,
               ),
             ],
           ),
@@ -1221,9 +1246,14 @@ class _CommandBarState extends State<CommandBar> {
       gap(12),
       gap(),
     ];
-    return vertical
-        ? Column(mainAxisSize: MainAxisSize.min, children: children)
-        : FixedToolbar(children: children);
+    if (vertical) {
+      return Column(mainAxisSize: MainAxisSize.min, children: children);
+    }
+    if (writingLabels) {
+      return Wrap(crossAxisAlignment: WrapCrossAlignment.center,
+          children: children);
+    }
+    return FixedToolbar(children: children);
   }
 }
 

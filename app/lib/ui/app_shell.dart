@@ -1364,8 +1364,11 @@ class _AppShellState extends State<AppShell> {
               resizeToAvoidBottomInset: false,
               body: LayoutBuilder(
                 builder: (context, constraints) {
-                  final horizontalWidth = math.min(
-                      1100.0, math.max(220.0, constraints.maxWidth - 32));
+                  final horizontalWidth = (constraints.maxWidth -
+                          2 * OnoteSpace.x4)
+                      .clamp(0.0, OnoteSize.ribbonLabelWidth);
+                  final horizontalMaxHeight = math.min(
+                      3 * OnoteSize.ribbon, constraints.maxHeight / 2);
                   final dockedVertical =
                       _writingToolbarDock != _WritingToolbarDock.floating;
                   final vertical =
@@ -1377,7 +1380,7 @@ class _AppShellState extends State<AppShell> {
                   final toolbarWidth = vertical ? 56.0 : horizontalWidth;
                   final toolbarHeight = vertical
                       ? math.min(760.0, constraints.maxHeight - 16)
-                      : 48.0;
+                      : horizontalMaxHeight;
                   const edgeZone = 42.0;
                   const cornerZone = 88.0;
                   const undockDistance = 44.0;
@@ -1407,7 +1410,7 @@ class _AppShellState extends State<AppShell> {
 
                   bool isCorner(double y) =>
                       y <= cornerZone ||
-                      y + 48 >= constraints.maxHeight - cornerZone;
+                      y + OnoteSize.ribbon >= constraints.maxHeight - cornerZone;
 
                   _WritingToolbarDock? dockAt(Offset position) {
                     // Corners are explicitly a floating state. This avoids a
@@ -1527,7 +1530,11 @@ class _AppShellState extends State<AppShell> {
                             duration: Duration.zero,
                             curve: Curves.easeOutCubic,
                             width: toolbarWidth,
-                            height: toolbarHeight,
+                            height: vertical ? toolbarHeight : null,
+                            constraints: BoxConstraints(
+                                maxHeight: vertical
+                                    ? toolbarHeight
+                                    : horizontalMaxHeight),
                             child: Flex(
                                 direction:
                                     vertical ? Axis.vertical : Axis.horizontal,
@@ -1558,7 +1565,7 @@ class _AppShellState extends State<AppShell> {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Leave writing mode',
+                                    tooltip: tr(context, 'Leave writing mode'),
                                     icon: const Icon(Icons.close_fullscreen,
                                         size: 19),
                                     onPressed: () => app.setWritingMode(false),
