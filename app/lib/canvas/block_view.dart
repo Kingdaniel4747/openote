@@ -76,6 +76,8 @@ double? autoWidthEdgeCap({
 /// box means every piece of chrome has a non-negative offset and is fully
 /// hit-testable, while the content still paints at exactly (b.x, b.y).
 const double _kChromePad = 8;
+const double _kCornerHandle = 14;
+const double _kCornerPad = _kCornerHandle;
 
 /// Height of the move bar — the strip above the content that is the ONLY place
 /// a drag moves the container. OneNote's model, and the reason for it is that
@@ -324,7 +326,7 @@ class _BlockViewState extends State<BlockView> {
   /// Is [global] over the chrome ring rather than the block's content?
   ///
   /// The content sits inside the same padding the build method applies —
-  /// `fromLTRB(_kChromePad, _kBarH, _kChromePad, _kChromePad)` — so anything
+  /// reserved around the move bar and handles, so anything
   /// outside that rectangle is the bar, a handle, or hit-padding. Derived from
   /// the geometry rather than tracked with a flag per control, so a chrome
   /// element added later is covered without anyone remembering to.
@@ -335,8 +337,8 @@ class _BlockViewState extends State<BlockView> {
     final s = box.size;
     return local.dy < _kBarH ||
         local.dx < _kChromePad ||
-        local.dx > s.width - _kChromePad ||
-        local.dy > s.height - _kChromePad;
+        local.dx > s.width - _kCornerPad ||
+        local.dy > s.height - _kCornerPad;
   }
 
   void _pointerDown(PointerDownEvent e) {
@@ -1135,7 +1137,8 @@ class _BlockViewState extends State<BlockView> {
       child: Transform.rotate(
         angle: radians,
         // The content centre lies below the centre of the asymmetric chrome.
-        origin: const Offset(0, (_kBarH - _kChromePad) / 2),
+        origin: const Offset((_kChromePad - _kCornerPad) / 2,
+            (_kBarH - _kCornerPad) / 2),
         child: IgnorePointer(
           ignoring: inkToolActive,
           // Raw pointer stream: claims the pointer so the canvas ignores it, and
@@ -1158,8 +1161,8 @@ class _BlockViewState extends State<BlockView> {
                   padding: const EdgeInsets.fromLTRB(
                     _kChromePad,
                     _kBarH,
-                    _kChromePad,
-                    _kChromePad,
+                    _kCornerPad,
+                    _kCornerPad,
                   ),
                   child: _MeasureSize(
                     onChange: (size) {
@@ -1181,7 +1184,7 @@ class _BlockViewState extends State<BlockView> {
                 if (showChrome)
                   Positioned(
                     left: 0,
-                    right: 0,
+                    right: _kCornerPad - _kChromePad,
                     top: 0,
                     height: _kBarH,
                     child: _moveBar(context,
@@ -1195,7 +1198,7 @@ class _BlockViewState extends State<BlockView> {
                 // not inside it, so the bar's move drag cannot swallow it.
                 if (showChrome && primary && b.type == BlockType.image)
                   Positioned(
-                    right: _kChromePad + 3 + 36,
+                    right: _kCornerPad + 3 + 36,
                     top: 0,
                     height: _kBarH,
                     child: Tooltip(
@@ -1225,9 +1228,9 @@ class _BlockViewState extends State<BlockView> {
                 // inside the box.
                 if (showResize) ...[
                   Positioned(
-                    right: 0,
+                    right: _kCornerPad - _kChromePad,
                     top: _kBarH,
-                    bottom: 0,
+                    bottom: _kCornerPad - _kChromePad,
                     width: _kChromePad + 6,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeLeftRight,
@@ -1267,8 +1270,8 @@ class _BlockViewState extends State<BlockView> {
                   if (_canResizeHeight) ...[
                     Positioned(
                       left: _kChromePad,
-                      right: _kChromePad + 12,
-                      bottom: 0,
+                      right: _kCornerPad + 12,
+                      bottom: _kCornerPad - _kChromePad,
                       height: _kChromePad + 6,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.resizeUpDown,
@@ -1297,33 +1300,33 @@ class _BlockViewState extends State<BlockView> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      right: 1,
-                      bottom: 1,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.resizeDownRight,
-                        child: GestureDetector(
-                          supportedDevices: devices,
-                          onPanUpdate: (d) =>
-                              _resizeBy(d, width: true, height: true),
-                          onPanDown: _grabHandle,
-                          onPanEnd: (_) {
-                            _resizeUndoPushed = false;
-                            _handleGrabbed = false;
-                          },
-                          onPanCancel: () => _handleGrabbed = false,
-                          child: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: handleColor,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                  ],
+                  Positioned(
+                    right: _kCornerPad - _kCornerHandle,
+                    bottom: _kCornerPad - _kCornerHandle,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.resizeDownRight,
+                      child: GestureDetector(
+                        supportedDevices: devices,
+                        onPanUpdate: (d) =>
+                            _resizeBy(d, width: true, height: _canResizeHeight),
+                        onPanDown: _grabHandle,
+                        onPanEnd: (_) {
+                          _resizeUndoPushed = false;
+                          _handleGrabbed = false;
+                        },
+                        onPanCancel: () => _handleGrabbed = false,
+                        child: Container(
+                          width: _kCornerHandle,
+                          height: _kCornerHandle,
+                          decoration: BoxDecoration(
+                            color: handleColor,
+                            borderRadius: BorderRadius.circular(3),
                           ),
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ],
             ),
