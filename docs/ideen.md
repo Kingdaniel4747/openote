@@ -75,6 +75,12 @@ Daniels Idee vom 16.12.2026, nur notiert. Erst brainstormen.
 iPhone (Safari 27.2, am 16.12.2026 getestet) verhält sich über http genauso: Kamera-Foto ✔ (1,9 MB in 0,2 s), Galerie mit mehreren Bildern ✔, Live-Kamera ✘, Service Worker ✘.
 Folge: Im WLAN kann eine Webseite auf Android und iPhone den Scanner beim Fotografieren und Hochladen ersetzen, aber nichts offline anbieten. Offline-Lernen geht nur über den eigenen Server mit https.
 
+**Entschieden (Daniel, 16.12.2026): Ohne Server braucht man keine Handy-App.** Die Scanner-App wird durch eine Webseite ersetzt, die Openote auf dem Laptop selbst ausliefert.
+- Ablauf: In Openote „Scannen“ öffnen. Openote zeigt einen QR-Code mit der aktuellen Adresse (`http://<IP>:27198/?t=<Token>`). Man scannt ihn mit der normalen Handy-Kamera, die Seite öffnet sich in Safari oder Chrome, man fotografiert oder wählt Bilder aus, und sie landen in Openote. Es wird nichts installiert und kein Lesezeichen gebraucht.
+- Die IP-Adresse wechselt je nach Netz, deshalb gibt es **jedes Mal einen frischen QR-Code**. Ein gespeichertes Lesezeichen würde ins Leere führen.
+- Fast alles ist schon da: `api/scanner_receiver.dart` (lauscht im WLAN, zufälliger Token im QR-Code, Größenlimit, läuft nur bei offenem Dialog, gibt keine Notizbuchdaten heraus). Neu wäre nur, dass er eine HTML-Seite ausliefert und der QR-Code einen http-Link enthält.
+- Grenzen: Schul- und öffentliche WLANs blockieren oft Verbindungen zwischen Geräten. Ausweg: Der Laptop geht in den Hotspot des Handys. Die Windows-Firewall fragt beim ersten Mal nach. Die Kantenerkennung von ML Kit entfällt, den Zuschnitt macht Openote am Laptop.
+
 **Widerspricht einer alten Entscheidung:** „Kein Benutzerkonto, kein Cloudserver“ (docs/entscheidungen.md). Das muss neu entschieden werden. Vorschlag: Der Server ist freiwillig und selbst gehostet, Openote läuft ohne ihn voll offline weiter.
 
 **Vorhanden:** Rust-Merge für Seiten (`mergeMirrors`, `pageHash` in core/onote_ffi.dart), Android-Scanner mit Kopplung, Vokora (React + Docker, Repo Dokumente\GitHub\Vokora).
