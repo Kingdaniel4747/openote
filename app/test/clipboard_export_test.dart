@@ -75,7 +75,10 @@ void main() {
 
     test('copying a box puts its words on the system clipboard (C9)', () async {
       final written = <(String, String)>[];
-      app.writeSystemClipboard = (plain, html) async => written.add((plain, html));
+      app.writeSystemClipboard = (plain, html, _) async {
+        written.add((plain, html));
+        return false;
+      };
       app.readSystemClipboardText = () async => written.lastOrNull?.$1;
       final box = _text('**moved**', 10, 10);
       app.blocks.add(box);
@@ -88,10 +91,27 @@ void main() {
           reason: 'a canvas Ctrl+V still pastes the box itself');
     });
 
+    test('a native block marker distinguishes subsequent external clipboard text',
+        () async {
+      String? marker;
+      app.writeSystemClipboard = (_, __, token) async {
+        marker = token;
+        return true;
+      };
+      final box = _text('same words', 10, 10);
+      app.blocks.add(box);
+      app.select(box.id);
+      app.copySelectedBlocks();
+      await app.waitForClipboardCopy();
+      expect(app.ownsBlockClipboard(marker), isTrue);
+      expect(app.ownsBlockClipboard(null), isFalse);
+      expect(await app.blockClipboardIsNewer('same words'), isFalse);
+    });
+
     test('Ctrl+V lands under the box last typed in, keeping the layout (C8)',
         () {
       app.readSystemClipboardText = () async => null;
-      app.writeSystemClipboard = (_, __) async {};
+      app.writeSystemClipboard = (_, __, ___) async => false;
       final a = _text('a', 100, 100)..h = 40;
       final b = _text('b', 140, 160);
       final typed = _text('typed', 300, 500)..h = 50;

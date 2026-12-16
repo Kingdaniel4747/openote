@@ -33,3 +33,5 @@
 - Der Release-Workflow verpackt Windows, macOS und Linux. Der Handy-Scanner ist ein Asset der Desktop-App (Paket 1, 16.12.2026).
 - Freie Objektbewegung mit immer aktiver Ausrichtung an Kanten und Maßen anderer Kästen. Das Hintergrundraster ist weiterhin eine Papieroption.
 - Eine bestätigte Handyaufnahme geht direkt in den Zuschnitt mit Ecklupe. Der Mehrfach-Picker öffnet die Dateiliste.
+- Passcodes gelten auch für den geplanten MCP-Editor. Eine lokal entsperrte Seite bleibt für den Client gesperrt, auch bei geerbtem Schutz (Daniel, 16.12.2026).
+- Die Systemzwischenablage markiert Openote-Kopien mit einer ID. Damit haben ausgewählte Kästen Vorrang vor altem Clipboard-Inhalt und ein später extern kopiertes Bild bleibt als solches einfügbar.

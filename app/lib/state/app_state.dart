@@ -3460,22 +3460,24 @@ class AppState extends ChangeNotifier
   // ── Block clipboard (internal, Ctrl+C/X/V when not typing) ────────────
 
   String? _blockClipboard;
-  bool get canPasteBlocks => _blockClipboard != null;
+  AppState get _clipboardOwner => _editorOwner ?? this;
+  bool get canPasteBlocks => _clipboardOwner._blockClipboard != null;
+
+  String? _blockClipboardToken;
+  bool ownsBlockClipboard(String? token) =>
+      token != null && token == _clipboardOwner._blockClipboardToken;
+
+  Future<void> waitForClipboardCopy() async {
+    await _clipboardOwner._clipboardWrite;
+  }
 
   /// The notebook the clipboard was filled in: its pictures, PDFs and files
   /// live there, so a paste elsewhere carries them across.
   String? _blockClipboardNotebook;
 
-  /// When the block clipboard was filled (ms since epoch), and what the
-  /// SYSTEM clipboard's plain text was at that same moment. Together they
-  /// let a canvas Ctrl+V answer "which clipboard is newer?" — the OS cannot
-  /// be asked when its text arrived, but if at paste time it still holds the
-  /// very text it held when the blocks were copied, that text is the OLDER
-  /// of the two. Without this, cutting an equation block and pressing Ctrl+V
-  /// resurrected the `$…$` its own Ctrl+C had left on the system clipboard
-  /// earlier, instead of bringing back the block just cut.
-  int _blockClipboardAt = 0;
-  Future<String?>? _systemTextWhenCopied;
+  Future<void>? _clipboardWrite;
+  String? _systemTextWhenCopied;
+  bool _clipboardMarked = false;
 
   /// Reads the system clipboard's plain text for the newer-clipboard check.
   /// A function field so tests can stand in a fake — the test harness has no
@@ -3501,22 +3503,27 @@ class AppState extends ChangeNotifier
   }
 
   void copySelectedBlocks() {
-    if (selectedIds.isEmpty) return;
     final copied = blocks.where((b) => selectedIds.contains(b.id)).toList();
-    _blockClipboard = jsonEncode([for (final b in copied) b.toJson()]);
-    _blockClipboardAt = DateTime.now().millisecondsSinceEpoch;
-    _blockClipboardNotebook = notebookId;
-    // Their words go on the system clipboard too (C9, C10): Markdown for
-    // another text box, HTML for Word and Google Docs.
+    if (copied.isEmpty) return;
+    final owner = _clipboardOwner;
+    final token = newId();
+    owner._blockClipboard = jsonEncode([for (final b in copied) b.toJson()]);
+    owner._blockClipboardToken = token;
+    owner._blockClipboardNotebook = notebookId;
+    owner._systemTextWhenCopied = null;
+    owner._clipboardMarked = false;
+
     final out = blocksForClipboard(copied);
-    // Kept as a Future rather than its value: Ctrl+X → Ctrl+V can land
-    // before a clipboard read completes, and the paste decision awaits the
-    // snapshot instead of racing it. Taken AFTER the write, so the blocks
-    // still count as the newer clipboard.
-    _systemTextWhenCopied = out.plain.isEmpty
-        ? readSystemClipboardText()
-        : writeSystemClipboard(out.plain, out.html)
-            .then((_) => readSystemClipboardText());
+    final previous = owner._clipboardWrite;
+    owner._clipboardWrite = () async {
+      await previous;
+      if (!ownsBlockClipboard(token)) return;
+      final written = await owner.writeSystemClipboard(out.plain, out.html, token);
+      final previousText = written ? null : await owner.readSystemClipboardText();
+      if (!ownsBlockClipboard(token)) return;
+      owner._clipboardMarked = written;
+      owner._systemTextWhenCopied = previousText;
+    }();
     notifyListeners();
   }
 
@@ -3531,35 +3538,35 @@ class AppState extends ChangeNotifier
   }
 
   @visibleForTesting
-  Future<void> Function(String plain, String html) writeSystemClipboard =
-      _systemWrite;
+  Future<bool> Function(String plain, String html, String token)
+      writeSystemClipboard = _systemWrite;
 
-  static Future<void> _systemWrite(String plain, String html) async {
+  static Future<bool> _systemWrite(String plain, String html, String token) async {
     try {
       final clipboard = SystemClipboard.instance;
-      if (clipboard == null) return;
+      if (clipboard == null) return false;
       final item = DataWriterItem()
-        ..add(Formats.htmlText(html))
-        ..add(Formats.plainText(plain));
+        ..add(blockClipboardFormat(Uint8List.fromList(utf8.encode(token))));
+      if (plain.isNotEmpty) {
+        item
+          ..add(Formats.htmlText(html))
+          ..add(Formats.plainText(plain));
+      }
       await clipboard.write([item]);
+      return true;
     } catch (_) {
-      // Copying blocks inside Openote must work even if the system refuses.
+      // The internal clipboard is still available if the OS clipboard is busy.
+      return false;
     }
   }
 
-  /// Should a canvas Ctrl+V paste OUR copied blocks instead of the plain
-  /// text the system clipboard offers right now?
-  ///
-  /// True only when the blocks are the newer of the two: the system still
-  /// holds exactly what it held when the blocks were copied, so nothing has
-  /// been copied since and a paste means the blocks. Text that differs from
-  /// the snapshot must have arrived AFTER the copy, and fresh text — like a
-  /// fresh screenshot — is what the person most recently chose, so it wins.
+  /// Legacy fallback for a platform that could not write the clipboard marker.
   Future<bool> blockClipboardIsNewer(String? systemTextNow) async {
-    if (_blockClipboard == null || _blockClipboardAt == 0) return false;
-    final snapshot = _systemTextWhenCopied;
-    if (snapshot == null) return false;
-    return systemTextNow == await snapshot;
+    await waitForClipboardCopy();
+    final owner = _clipboardOwner;
+    return canPasteBlocks &&
+        !owner._clipboardMarked &&
+        systemTextNow == owner._systemTextWhenCopied;
   }
 
   void cutSelectedBlocks() {
@@ -3568,7 +3575,7 @@ class AppState extends ChangeNotifier
   }
 
   void pasteBlocks({Offset? at}) {
-    final raw = _blockClipboard;
+    final raw = _clipboardOwner._blockClipboard;
     if (raw == null) return;
     pushUndo();
     _carryClipboardBlobs(raw);
@@ -3621,7 +3628,7 @@ class AppState extends ChangeNotifier
   /// so every reference stays valid. Best effort per blob: one that cannot be
   /// found stays as blank as it would have been.
   void _carryClipboardBlobs(String raw) {
-    final from = _blockClipboardNotebook;
+    final from = _clipboardOwner._blockClipboardNotebook;
     final to = notebookId;
     if (from == null || to == null || from == to) return;
     final wanted = <String, String>{}; // bare hash -> mime

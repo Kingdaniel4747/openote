@@ -40,7 +40,9 @@ Vorbild ist der Aufbau bei SolidCraft und den *Craft-Apps: kleine Befehle mit Su
 - Sie schreibt **neben die Aufgabe** (rechts daneben), Text in **Daniels Handschrift** (MyHandwrite). Mathe kommt als Formel in den Formel-Editor, zum Erklären mit Graphen.
 - **PDFs**: Ausfüllbare Lücken und Tabellen füllt sie in Handschrift, sonst schreibt sie daneben.
 - **Mitgelieferter Skill** mit Überblick, Bedienung und gutem Erklären. Dafür Ideen aus Daniels Lern-Skills im Brain übernehmen (z. B. teach).
-- Offen: Muss die KI Änderungen bestätigen lassen? Wie geht Strg+Z für KI-Schritte? Was gilt für geschützte Seiten (heute kein Zugriff)?
+- Dauerhaft lokaler, authentifizierter Dienst. Das Verbinden sitzt in den Einstellungen. Der Kopfbereich mit Copy for Chat, An/Aus und Seitenbereich entfällt. Notizbuchdaten werden bei Bedarf gelesen.
+- Zusammengehörige Bearbeitungen sollen einen gemeinsamen Strg+Z-Schritt ergeben.
+- Passcodegeschützte Seiten und Seiten mit geerbtem Schutz bleiben außerhalb des MCP-Zugriffs. Das gilt auch nach lokalem Entsperren in Openote.
 
 ## Stufe 6 (zuletzt): Backup ohne Server
 Für Klassenkameraden: automatisch als ZIP in einen Ordner wie OneDrive (kostenlos nur 5 GB, Daniel liegt bei fast 4 GB) oder über GitHub.

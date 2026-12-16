@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -19,6 +20,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 import '../editor/text_block_view.dart';
+import '../export/clipboard_export.dart';
 import '../export/csv_import.dart';
 import '../math/math_view.dart';
 import '../model/models.dart';
@@ -393,32 +395,37 @@ Block insertPastedText(AppState app, String text, Offset at) {
   return b;
 }
 
-/// What the system clipboard is offering, read WITHOUT inserting anything.
-///
-/// Exists for one decision: a canvas Ctrl+V has two clipboards to choose
-/// between — the system's and the app's own cut/copied blocks — and it must
-/// know what the system holds before letting either act. [pasteOntoCanvas]
-/// cannot answer that question, because by the time it has answered it has
-/// already pasted. Kinds mirror [pasteOntoCanvas]'s priority order exactly:
-/// a clipboard holding both an image and text reports the image, because
-/// that is what would paste.
-Future<({PasteResult kind, String? text})> probeClipboard() async {
-  final clipboard = SystemClipboard.instance;
-  if (clipboard == null) return (kind: PasteResult.nothing, text: null);
-  final reader = await clipboard.read();
-  for (final fmt in [Formats.png, Formats.jpeg, Formats.gif, Formats.webp]) {
-    if (reader.canProvide(fmt)) return (kind: PasteResult.image, text: null);
-  }
-  if (reader.canProvide(Formats.fileUri)) {
-    return (kind: PasteResult.files, text: null);
-  }
-  if (reader.canProvide(Formats.plainText)) {
-    final text = await reader.readValue(Formats.plainText);
-    if (text != null && text.trim().isNotEmpty) {
-      return (kind: PasteResult.text, text: text);
+typedef ClipboardProbe = ({PasteResult kind, String? text, String? blockToken});
+
+/// Inspect the current clipboard without inserting anything into the page.
+Future<ClipboardProbe> probeClipboard() async {
+  try {
+    final clipboard = SystemClipboard.instance;
+    if (clipboard == null) return (kind: PasteResult.nothing, text: null, blockToken: null);
+    final reader = await clipboard.read();
+    String? blockToken;
+    if (reader.canProvide(blockClipboardFormat)) {
+      final bytes = await reader.readValue(blockClipboardFormat);
+      if (bytes != null) blockToken = utf8.decode(bytes, allowMalformed: true);
     }
+    for (final fmt in [Formats.png, Formats.jpeg, Formats.gif, Formats.webp]) {
+      if (reader.canProvide(fmt)) {
+        return (kind: PasteResult.image, text: null, blockToken: blockToken);
+      }
+    }
+    if (reader.canProvide(Formats.fileUri)) {
+      return (kind: PasteResult.files, text: null, blockToken: blockToken);
+    }
+    if (reader.canProvide(Formats.plainText)) {
+      final text = await reader.readValue(Formats.plainText);
+      if (text != null && text.trim().isNotEmpty) {
+        return (kind: PasteResult.text, text: text, blockToken: blockToken);
+      }
+    }
+    return (kind: PasteResult.nothing, text: null, blockToken: blockToken);
+  } catch (_) {
+    return (kind: PasteResult.nothing, text: null, blockToken: null);
   }
-  return (kind: PasteResult.nothing, text: null);
 }
 
 /// The clipboard's image, if it holds one.

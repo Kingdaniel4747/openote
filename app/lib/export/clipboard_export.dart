@@ -1,5 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:super_clipboard/super_clipboard.dart' show CustomValueFormat;
+
 import '../markdown/md_syntax.dart';
 import '../model/models.dart';
+
+/// Identifies an Openote copy without putting the notebook data on the OS clipboard.
+const blockClipboardFormat = CustomValueFormat<Uint8List>(
+    applicationId: 'io.openote.block-clipboard');
 
 /// What copied blocks put on the system clipboard (C9, C10): their Markdown
 /// as plain text, so another Openote box takes them as written, and HTML, so

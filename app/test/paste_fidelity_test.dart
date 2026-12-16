@@ -3,14 +3,18 @@
 // dropped rotation and, worse, rawType + unknownFields: pasting a block a
 // newer build had written destroyed its type on the spot.
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:openote/canvas/media_drop.dart';
 
 import 'package:openote/core/ids.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
 import 'package:openote/store/repository.dart';
+import 'package:openote/ui/app_shell.dart';
 
 import 'support/sqlite.dart';
 
@@ -42,6 +46,65 @@ void main() {
     try {
       tmp.deleteSync(recursive: true);
     } catch (_) {}
+  });
+
+  testWidgets('Ctrl+C and Ctrl+V paste a mixed selection onto a new page',
+      (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    tester.view.physicalSize = const Size(1440, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final png = File('assets/icon/openote_icon.png').readAsBytesSync();
+    final preview = app.addBlob(png, 'image/png');
+    final pdf = app.addBlob(Uint8List.fromList('%PDF-test'.codeUnits), 'application/pdf');
+    final originals = [
+      app.addBlock(Block(type: BlockType.table, x: 100, y: 180, w: 200,
+          content: {'cells': [['Answer', '42']]})),
+      app.addBlock(Block(type: BlockType.image, x: 350, y: 180, w: 160, h: 120,
+          content: {'blob': 'sha256:$preview', 'mime': 'image/png'})),
+      app.addBlock(Block(type: BlockType.image, x: 350, y: 340, w: 160, h: 120,
+          content: {'blob': 'sha256:$preview', 'pdf': 'sha256:$pdf', 'page': 0})),
+    ];
+    final source = app.pageId;
+    String? marker;
+    app.writeSystemClipboard = (plain, html, token) async {
+      marker = token;
+      return true;
+    };
+    await tester.pumpWidget(MaterialApp(home: AppShell(
+      app: app,
+      readClipboard: () async =>
+          (kind: PasteResult.image, text: null, blockToken: marker),
+    )));
+    await tester.pumpAndSettle();
+    app.selectMany(originals.map((b) => b.id));
+    await tester.pump();
+
+    Future<void> chord(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await chord(LogicalKeyboardKey.keyC);
+    expect(app.ownsBlockClipboard(marker), isTrue);
+    await tester.runAsync(app.addPage);
+    await tester.pumpAndSettle();
+    expect(app.pageId, isNot(source));
+    expect(app.titleEditing, isTrue);
+    expect(app.blocks, isEmpty);
+    await chord(LogicalKeyboardKey.keyV);
+
+    expect(app.blocks.map((b) => b.type), [BlockType.table, BlockType.image, BlockType.image]);
+    expect(app.blocks.first.content['cells'], [['Answer', '42']]);
+    expect(app.blocks.last.content['pdf'], 'sha256:$pdf');
+    expect(app.blocks[1].content['blob'], 'sha256:$preview');
+    expect(app.blocks.map((b) => b.id), isNot(contains(anyOf(originals.map((b) => b.id)))));
+    expect(app.node(app.pageId)?.title, 'Untitled page');
+    expect(app.titleEditing, isFalse);
+    app.cancelPendingSave();
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('a picture pasted into another notebook brings its bytes', () async {

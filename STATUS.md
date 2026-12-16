@@ -1,6 +1,8 @@
 # Status
 Stand: 16.12.2026
 ## Zuletzt gemacht
+- Strg+C und Strg+V für gemischte Kastenauswahlen zwischen Seiten geprüft, einschließlich einer neuen Seite mit fokussiertem Titel. Flutter-Tests mit 2.718 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen (203 Hinweise).
+- Daniel bestätigt für den geplanten MCP-Editor, dass passcodegeschützte Seiten auch nach lokalem Entsperren gesperrt bleiben.
 - Feinschliff nach Daniels Test. Seitenkacheln mit Abstand, Seitengriffe auf Strichmitte, ein Eckgriff für Skalieren und Drehen. Schreibleiste oben gekürzt und links mit drei Farbspalten.
 - Objekt-Raster durch dauerhaft aktive Kanten- und Größenhilfen ersetzt. Kamerafotos öffnen direkt den Zuschnitt mit Lupe. Browser-Ende-zu-Ende-Test und beide Schreibleisten-Screenshots geprüft.
 - Flutter-Testlauf mit 2.716 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen (202 Hinweise).
@@ -14,7 +16,7 @@ Stand: 16.12.2026
 - 12.12.2026: Release v0.8.127.
 
 ## Nächste Schritte
-- Daniel prüft Paket 1 in der App und trägt „Getestet“ in docs/paket-1.md ein. Den neuen Zuschnitt auf dem Handy und die übrigen Nachbesserungen prüfen. Den MCP-Umbau zuerst mit Daniel planen.
+- Daniel prüft Paket 1 in der App und trägt „Getestet“ in docs/paket-1.md ein. Den neuen Zuschnitt auf dem Handy und die übrigen Nachbesserungen prüfen. Anschließend den bestätigten MCP-Plan in docs/ideen.md als eigenen Umbau umsetzen.
 - Danach: Server/Sync, Web, Karteikarten, MCP (docs/ideen.md)
 - Restliche Geräteprüfungen aus TASKS.md („Als Nächstes“); Touch-Korrekturen vom 11.12. von Daniel am 12.12. geprüft, laufen
 - Auf GitHub 3–5 Issues als „good first issue“ markieren

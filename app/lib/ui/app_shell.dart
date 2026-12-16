@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart' show HitTestResult;
 
 import '../canvas/media_drop.dart';
 import '../canvas/page_canvas.dart';
+import '../canvas/page_title_view.dart';
 import '../canvas/windows_pen_buttons.dart';
 import '../canvas/writing_touch_guard.dart';
 import '../math/math_field.dart';
@@ -43,7 +44,14 @@ import '../theme/tokens.dart';
 /// that made those letters untypeable. Here we detect whether a text field is
 /// focused and, if so, handle only Escape and let every other key through.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.app});
+  const AppShell({
+    super.key,
+    required this.app,
+    this.readClipboard = probeClipboard,
+  });
+
+  @visibleForTesting
+  final Future<ClipboardProbe> Function() readClipboard;
   final AppState app;
 
   @override
@@ -601,6 +609,18 @@ class _AppShellState extends State<AppShell> {
     // While typing: allow only formatting accelerators; everything else
     // flows to the field untouched.
     if (editable) {
+      // A newly created page focuses its blank title. Pasting a block there
+      // should fill the page, while ordinary clipboard text still names it.
+      if (ctrl && !shift && k == LogicalKeyboardKey.keyV &&
+          app.canPasteBlocks && !_routeOnTop) {
+        final focus = FocusManager.instance.primaryFocus?.context;
+        final title = focus?.findAncestorWidgetOfExactType<PageTitleView>();
+        final field = focus?.findAncestorStateOfType<EditableTextState>();
+        if (title != null && field != null && field.widget.controller.text.isEmpty) {
+          unawaited(_pasteFromSystemOrBlocks(titleField: field));
+          return true;
+        }
+      }
       // Ctrl+Y redoes in any text field, as everywhere on Windows; Flutter
       // only knows Ctrl+Shift+Z (C15).
       if (ctrl && !shift && k == LogicalKeyboardKey.keyY && !_mathFieldFocused()) {
@@ -704,12 +724,6 @@ class _AppShellState extends State<AppShell> {
         return true;
       }
       if (k == LogicalKeyboardKey.keyV) {
-        // System clipboard first (an image from a screenshot tool), our own
-        // block clipboard second. The reverse order would make Ctrl+V paste a
-        // stale block instead of the screenshot just taken — and copying a
-        // block is far rarer than copying an image from elsewhere. The one
-        // exception lives in _pasteFromSystemOrBlocks: plain text that is
-        // OLDER than the blocks loses to them.
         _pasteFromSystemOrBlocks();
         return true;
       }
@@ -1258,39 +1272,53 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Ctrl+V on the canvas: system clipboard media if there is any, else our
-  /// own copied blocks.
-  Future<void> _pasteFromSystemOrBlocks() async {
-    // Under the box last typed in (C8); the page's middle when there is none.
-    // Right-click ▸ Paste puts it at the pointer instead.
-    final at = app.pastePointUnderLastEdited() ??
-        app.canvas.screenToPage(Offset(
-            app.canvas.viewport.width / 2, app.canvas.viewport.height / 2));
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // Images and files keep first claim — a screenshot just taken must beat
-    // a block copied minutes ago (the comment at the Ctrl+V key handler).
-    // But when the system offers ONLY plain text, that text can be the OLDER
-    // of the two: cutting an equation block and pasting used to resurrect
-    // the `$…$` its own Ctrl+C had left on the system clipboard, instead of
-    // the block just cut. So look before pasting, and let the newer
-    // clipboard win.
-    final probe = await probeClipboard();
-    if (probe.kind == PasteResult.text &&
-        await app.blockClipboardIsNewer(probe.text)) {
-      app.pasteBlocks(at: app.pastePointUnderLastEdited());
+  Future<void> _pasteFromSystemOrBlocks({EditableTextState? titleField}) async {
+    final destination = app;
+    final page = destination.pageId;
+    final notebook = destination.notebookId;
+    await destination.waitForClipboardCopy();
+    final probe = await widget.readClipboard();
+    final useBlocks = destination.ownsBlockClipboard(probe.blockToken) ||
+        (probe.kind == PasteResult.text &&
+            await destination.blockClipboardIsNewer(probe.text)) ||
+        (probe.kind == PasteResult.nothing && destination.canPasteBlocks);
+    if (!mounted || !identical(app, destination) || _routeOnTop ||
+        page == null || destination.pageId != page ||
+        destination.notebookId != notebook || destination.isLocked(page)) {
       return;
     }
-    if (!mounted) return;
-    final result =
-        probe.kind == PasteResult.image || probe.kind == PasteResult.files
-            ? await runTransfer(context, 'Import', (progress) async {
-                final result = await pasteOntoCanvas(app, at, dark: dark);
-                progress.update(done: result == PasteResult.nothing ? 0 : 1);
-                return result;
-              })
-            : await pasteOntoCanvas(app, at, dark: dark);
-    if (result == PasteResult.nothing && app.canPasteBlocks) {
-      app.pasteBlocks(at: app.pastePointUnderLastEdited());
+    if (titleField != null &&
+        (!titleField.mounted || !titleField.widget.focusNode.hasFocus)) {
+      return;
+    }
+
+    if (useBlocks) {
+      if (titleField != null) _canvasFocus.requestFocus();
+      destination.pasteBlocks(at: destination.pastePointUnderLastEdited());
+      return;
+    }
+    if (titleField != null) {
+      await titleField.pasteText(SelectionChangedCause.keyboard);
+      return;
+    }
+
+    final at = destination.pastePointUnderLastEdited() ??
+        destination.canvas.screenToPage(Offset(destination.canvas.viewport.width / 2,
+            destination.canvas.viewport.height / 2));
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (probe.kind == PasteResult.image || probe.kind == PasteResult.files) {
+      final result = await runTransfer(context, 'Import', (progress) async {
+        final result = await pasteOntoCanvas(destination, at, dark: dark);
+        progress.update(done: result == PasteResult.nothing ? 0 : 1);
+        return result;
+      });
+      if (result == PasteResult.nothing && mounted && identical(app, destination) &&
+          destination.pageId == page && destination.notebookId == notebook &&
+          !destination.isLocked(page)) {
+        destination.pasteBlocks(at: destination.pastePointUnderLastEdited());
+      }
+    } else if (probe.text case final text?) {
+      insertPastedText(destination, text, at);
     }
   }
 

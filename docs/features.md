@@ -22,7 +22,7 @@
 - Links zeigen im Editor nur ihre Wörter; Strg+K setzt, ändert oder entfernt einen Link (ui/link_dialog.dart, `AppState.linkAtCaret/setLink`)
 - Tabellen: Klick in eine Zelle setzt dort den Cursor, Tab in der letzten Zelle fügt eine Zeile an, Rechtsklick fügt Zeilen/Spalten ein oder löscht sie, Spaltenränder lassen sich jederzeit ziehen (editor/table_block_view.dart)
 - Strg+V auf der Seite landet unter dem zuletzt bearbeiteten Kasten (`AppState.pastePointUnderLastEdited`)
-- Blöcke kopieren legt Markdown und HTML in die Zwischenablage: in einen anderen Kasten oder nach Word/Google Docs einfügbar (export/clipboard_export.dart)
+- Strg+C und Strg+V kopieren ausgewählte Kästen als Openote-Objekte auf eine andere Seite. Das gilt auch für gemischte Auswahlen und neue Seiten mit fokussiertem Titel. Markdown und HTML bleiben für Text und andere Programme in der Zwischenablage (`ui/app_shell.dart`, `state/app_state.dart`, `export/clipboard_export.dart`).
 - Bild im Text: Rücktaste/Entf daneben löscht es ganz, Rechtsklick ▸ „Bild speichern unter…“ (editor/live_markdown_controller.dart `imageAwareDelete`)
 - SVG-Dateien werden beim Einfügen als Bild übernommen (canvas/media_drop.dart `svgToPng`)
 - Gruppieren: Strg+G / Strg+Umschalt+G oder Rechtsklick; Gruppe steht in `content['group']` (AppState.groupSelected)

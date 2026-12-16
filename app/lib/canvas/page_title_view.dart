@@ -45,7 +45,18 @@ class _PageTitleViewState extends State<PageTitleView> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_commitOnBlur);
+  }
+
+  void _commitOnBlur() {
+    if (!_focus.hasFocus && _editing) _commit();
+  }
+
+  @override
   void dispose() {
+    _focus.removeListener(_commitOnBlur);
     // Commit any in-flight title before teardown. Navigation that isn't a
     // pointer-blur (wiki-link tap, find jump) disposes this widget mid-edit;
     // without this the typed title would be lost — the same "commit on
