@@ -1385,11 +1385,16 @@ class _AppShellState extends State<AppShell> {
                       : horizontalHeight;
                   if (!vertical) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted || !app.writingMode ||
+                      if (!mounted ||
+                          !app.writingMode ||
                           _writingToolbarDock != _WritingToolbarDock.floating ||
-                          _writingToolbarFloatingVertical) return;
-                      final height = _writingToolbarGeometry.currentContext?.size?.height;
-                      if (height != null && height != _writingToolbarHorizontalHeight) {
+                          _writingToolbarFloatingVertical) {
+                        return;
+                      }
+                      final height =
+                          _writingToolbarGeometry.currentContext?.size?.height;
+                      if (height != null &&
+                          height != _writingToolbarHorizontalHeight) {
                         setState(() => _writingToolbarHorizontalHeight = height);
                       }
                     });
