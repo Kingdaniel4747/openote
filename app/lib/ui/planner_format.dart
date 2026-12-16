@@ -7,9 +7,6 @@
 /// drift that makes an app feel unfinished.
 library;
 
-import '../planner/agenda.dart';
-import '../study/study_stats.dart' show daysBetween;
-
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -36,20 +33,3 @@ String formatDayCompact(DateTime d, DateTime now) {
 /// off by one on the two days a year the clocks change.
 bool daysEqual(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// How far off a row is, in the fewest words that place it.
-///
-/// [relativeWhen] from the agenda model for anything inside a fortnight, and a
-/// **date** beyond it. That cut-off is where counting stops helping: "in 6
-/// days" is instantly meaningful and "in 213 days" is a number you have to do
-/// arithmetic on to use, about an exam whose actual date — 12 Mar — is the
-/// thing you were trying to find out.
-///
-/// Past dates keep the relative phrasing much longer, because "3 weeks ago" and
-/// "yesterday" are the difference between a task to abandon and one to do this
-/// evening, and an overdue row has no date printed beside it.
-String plannerWhen(DatedItem it, DateTime now) {
-  final days = daysBetween(now, it.when);
-  if (days > 14) return formatDayCompact(it.when, now);
-  return relativeWhen(it, now);
-}

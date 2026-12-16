@@ -974,33 +974,6 @@ Future<void> importOneNoteSectionWithFeedback(
   }
 }
 
-/// Import a folder of Markdown (Obsidian-style) as a new section.
-Future<void> importMarkdownWithFeedback(
-  ScaffoldMessengerState messenger,
-  AppState app,
-) async {
-  int? count;
-  try {
-    count = await runTransfer(messenger.context, 'Import Markdown',
-        (progress) async {
-      progress.update(total: 0, unit: 'pages', detail: 'Reading the folder…');
-      return importMarkdownFolder(app,
-          onBatchProgress: (done, total) =>
-              progress.update(done: done, total: total));
-    });
-  } catch (e) {
-    _say(messenger, "That folder couldn't be imported: $e", seconds: 8);
-    return;
-  }
-  if (count == null) return;
-  _say(
-    messenger,
-    count == 0
-        ? 'No Markdown files found in that folder.'
-        : 'Imported $count page${count == 1 ? '' : 's'}.',
-  );
-}
-
 /// Show a snackbar through a messenger that cannot go stale.
 void _say(ScaffoldMessengerState m, String msg, {int seconds = 4}) =>
     m.showToast(

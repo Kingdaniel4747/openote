@@ -687,12 +687,6 @@ class PlannerState extends ChangeNotifier {
     }
   }
 
-  /// Tick a task off (or back on) from the planner.
-  ///
-  /// Only tasks: an exam or a lecture is not something you complete, and a
-  /// checkbox on one would be a promise the model cannot keep.
-  bool canComplete(DatedItem it) => it.kind == DatedKind.task;
-
   // ── The reminder timer ───────────────────────────────────────────────
   //
   // Openote owns the schedule (v0.5 §1). One timer, re-armed from the store's

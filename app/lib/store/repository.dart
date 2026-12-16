@@ -568,28 +568,6 @@ class Repository {
     return _enqueueWorkspaceWrite();
   }
 
-  /// Write the registry NOW and bring the `.bak` copy in line with it.
-  ///
-  /// For a caller that has just REMOVED a secret from the settings (the
-  /// interrupted setting migration). The ordinary atomic write
-  /// keeps the PREVIOUS file as `workspace.json.bak` — which, right after a
-  /// scrub, is precisely the copy still carrying the secret. Copying the
-  /// freshly written file over the backup keeps the recovery path intact and
-  /// leaves the secret in no file this class writes.
-  Future<void> flushSettingsScrub() async {
-    await _saveNow();
-    // A read-only registry (written by a newer build) is never rewritten, so
-    // nothing was scrubbed and the backup must not be touched either.
-    if (registryReadOnly != null || _disposed) return;
-    try {
-      final target = _workspaceFile;
-      if (target.existsSync()) await target.copy('${target.path}.bak');
-    } catch (_) {
-      // The live registry is already clean; a backup that could not be
-      // refreshed is replaced by the next routine write anyway.
-    }
-  }
-
   Future<void> _saveWorkspace() async {
     if (_disposed) return; // the workspace may no longer exist
     _writePending = false;
@@ -961,17 +939,6 @@ class Repository {
   String? rawPageJsonForTest(String notebookId, String pageId) =>
       _db(notebookId).select('SELECT json FROM page_mirror WHERE page_id=?',
           [pageId]).firstOrNull?['json'] as String?;
-
-  /// How many bytes of JSON the page mirror holds for [pageId].
-  ///
-  /// Measured in SQLite rather than in Dart: `LENGTH(json)` on a 3 MB row is
-  /// free, and pulling the string out to call `.length` on it is not.
-  int pageJsonBytes(String notebookId, String pageId) =>
-      (_db(notebookId).select(
-              'SELECT LENGTH(json) AS n FROM page_mirror WHERE page_id=?',
-              [pageId]).firstOrNull?['n'] as num?)
-          ?.toInt() ??
-      0;
 
   /// Write page JSON straight into the mirror, bypassing every projection.
   ///
@@ -1822,21 +1789,6 @@ class Repository {
           r['page_id'] as String
       ];
 
-  /// Pages that still hold their handwriting as inline JSON stroke arrays.
-  ///
-  /// A SQL prefilter, for the reason spelled out above [pageIdsWithTags]:
-  /// decoding all 328 pages of a real notebook to discover that 215 have no ink
-  /// is most of the work for none of the win. `"strokes":[{` is deliberately
-  /// narrower than `"strokes"` — it excludes an empty array and excludes an
-  /// already-converted page, so the conversion is re-runnable and a second run
-  /// finds nothing.
-  List<String> pageIdsWithInlineInk(String notebookId) => [
-        for (final r in _db(notebookId).select(
-            'SELECT page_id FROM page_mirror WHERE json LIKE ?',
-            const [r'%"strokes":[{%']))
-          r['page_id'] as String
-      ];
-
   /// Every block id in [notebookId], from the raw JSON, without decoding it.
   ///
   /// `jsonEncode` writes a block's identity as exactly `"id":"<uuid>"`, so a
@@ -1918,11 +1870,6 @@ class Repository {
         [hash, bytes, mime, bytes.length, nowMs()]);
     return hash;
   }
-
-  @visibleForTesting
-  String putContainerBlobForTest(
-          String notebookId, Uint8List bytes, String mime) =>
-      putBlob(notebookId, bytes, mime);
 
   Uint8List? getBlob(String notebookId, String hash) {
     final present = containerBlob(notebookId, hash);

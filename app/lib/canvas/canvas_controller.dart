@@ -290,13 +290,6 @@ class CanvasController extends ChangeNotifier {
     );
   }
 
-  /// Apply the page boundary once after a gesture has finished, rather than
-  /// during every pinch sample where it would move content away from fingers.
-  void settleToPage() {
-    clampToPage();
-    notifyListeners();
-  }
-
   /// Release the top/left pull with a short, contained spring. It never runs
   /// during a pinch transform, so the stable finger-anchored zoom path cannot
   /// be affected by the visual affordance.

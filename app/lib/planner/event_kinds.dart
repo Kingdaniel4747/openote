@@ -285,16 +285,6 @@ class EventAlertRules {
   /// Minutes of warning for [kind], or null when it is off.
   int? leadFor(EventKind kind) => _lead[kind];
 
-  EventAlertRules withLead(EventKind kind, int? minutes) {
-    final next = Map<EventKind, int>.from(_lead);
-    if (minutes == null) {
-      next.remove(kind);
-    } else {
-      next[kind] = minutes;
-    }
-    return EventAlertRules(next);
-  }
-
   /// The longest lead time set for anything, or null when nothing is on.
   /// The scheduler uses it to know how far ahead it needs to look.
   int? get maxLead =>

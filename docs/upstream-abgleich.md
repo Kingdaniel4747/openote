@@ -1,8 +1,35 @@
 # Abgleich mit Upstream (icmric/openote)
 
-Gemeinsamer Stand bis 22.08.2026 (Commit ee0fa22). Verglichen mit upstream v1.0.3 (02.12.2026).
-Ablauf: Punkt für Punkt, Daniel sagt Ja/Nein, dann wird gebaut. Vorher jeweils prüfen, ob es bei uns schon da ist.
+**Status: abgeschlossen am 16.12.2026, veröffentlicht als v0.8.128.**
+Gemeinsamer Stand bis 22.08.2026 (Commit ee0fa22). Verglichen mit upstream **v1.0.3 (02.12.2026, Commit 4beb706)**.
 Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war schon da · `[~]` zurückgestellt
+
+## Nächster Abgleich: so geht's
+1. Upstream klonen, nur Änderungen **nach 4beb706** ansehen (`git log 4beb706..`, Release-Notes ab v1.0.3).
+2. Jeden Punkt gegen „Fest bei uns“ unten prüfen: Was dort steht, wird nicht neu gefragt.
+3. Neue Punkte als eigener Abschnitt (z. B. „Abgleich 2“) mit derselben Markierung anhängen. Daniel sagt Ja/Nein, dann bauen.
+4. Nur Funktion und Aussehen nachbauen, keinen Code blind kopieren (Ausnahme Mathe, siehe entscheidungen.md).
+
+## Fest bei uns (nicht wieder anbieten)
+- **Kein Sync von upstream.** Git/Drive/Geräte-Sync, Gerätename, Merge-Dialog, Backup-Schalter, Git-Beitreten. Daniel plant einen eigenen Sync-Ansatz (docs/ideen.md). Der Rust-Merge (`onote_core_merge`, `mergeMirrors` in core/onote_ffi.dart) bleibt dafür liegen.
+- **Keine Lernkarten / kein Study-Panel.** Daniel hat eine eigene Idee.
+- **Kein Notizbuch-Baum links.** Das Bücherverzeichnis (Notizbuch-Verwaltung) bleibt, der Navigator zeigt nur das gewählte Notizbuch.
+- **Kein Seitenverlauf** (frühere Versionen), keine automatischen Backups; ZIP-Backups von Hand bleiben.
+- **Keine Microsoft-Anmeldung**: OneNote-Import nur lokal aus .one/.onepkg.
+- **Keine Willkommenstour**, keine Web-Demo, kein Harper (eigene Rechtschreibprüfung bleibt).
+- **Tabellen und Bilder bleiben eigene Kästen**, nicht Teil eines Absatzes.
+- **Formelleiste als Zusatzzeile** unter der Werkzeugleiste, nicht in der Leiste.
+- **Stift**: Stillhalten = perfekte Linie/Form, Radieren nur per Seitenknopf, Finger zeichnet in „Automatisch“ nie.
+- **MCP gehört uns**: eigener Ansatz (heute lesend, geplant: volle Bedienung, docs/ideen.md), nicht der KI-Dialog von upstream.
+- **Nur bei uns**: MyHandwrite (Beta), Splitscreen, Scanner-Kopplung, eigenes Windows-Fenster, Bücherverzeichnis.
+
+## Gesehen, noch nicht entschieden
+Upstream hat das, bei uns gibt es nichts Gleiches. Beim nächsten Abgleich fragen.
+- Text-Prüfung als Panel: alle Fehler als Liste, „Alle beheben“, Haken/Kreuz pro Fehler (ui/review_panel.dart, hängt an Harper)
+- Handy-Layout: schmale Kopfleiste, Navigator als Schublade (ui/phone_shell.dart)
+- Ein Export-Dialog für Seite/Abschnitt/Gruppe/Notizbuch mit Format-Karten (ui/export_dialog.dart); bei uns Export-Menü
+- Theme-Galerie mit Vorschaubildern in den Einstellungen (ui/theme_gallery.dart)
+- Kalender: Prüfungsdatum direkt am Abschnitt (ui/exam_date.dart), Einstellungen „Vor dem Unterricht erinnern“ (ui/event_alert_dialog.dart), Kalender-Zähler nur für heute/überfällig
 
 ## A. Daten & Speichern (Kern)
 - [x] A1 SQL-Box kann keine Dateien schreiben (ATTACH/VACUUM INTO gesperrt) – 15.12.2026
@@ -89,7 +116,7 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 - [x] F1 „Midnight“ und Farbwähler mit Farbrad, Helligkeit und Hex-Eingabe. Farben können zur Werkzeugleiste hinzugefügt werden.
 - [x] F2 Oberflächengröße von 75 bis 200 %, abhängig von der Fenstergröße. Die Notizfläche verwendet die Schriftgrößen der Notiz.
 - [=] F3 Einstellungen zeigen die Gruppen links und den Inhalt rechts, bei wenig Platz mit Gruppenauswahl.
-- [x] F4 Tab „Seite“, Wortzahl mit Details und gemeinsame Seitenübersicht für Gliederung, Tags und Links. Rückgängig und Wiederholen waren bereits in der Tableiste.
+- [x] F4 Tab „Seite“, Wortzahl mit Details und gemeinsame Seitenübersicht für Gliederung, Tags und Links. **Daniel 16.12.2026: Wortzahl und Seitenübersicht fliegen wieder raus** (docs/ideen.md). Rückgängig und Wiederholen waren bereits in der Tableiste.
 - [x] F5 Gemeinsames Exportfenster im Rechtsklickmenü für die angeklickte Seite.
 - [x] F6 Kurze Meldungen schließen nach höchstens fünf Sekunden. Bedienungshilfen können sie offen halten.
 - [x] F7 Werkzeugleistenknöpfe nutzen die Höhe der Leiste und zeigen den Klickzeiger.
@@ -103,8 +130,8 @@ Markierung: `[ ]` offen · `[x]` übernommen · `[-]` abgelehnt · `[=]` war sch
 
 Die Tabs verwenden kompakte Symbolknöpfe bei wenig Platz. Start bündelt Absatzstile und Formatierung. Einfügen gruppiert Formel, Tabelle, Code und Board. Text-, Code- und Bildkästen zeigen beim Darüberfahren den Rahmen mit Verschiebeleiste und Größenänderung. Die Leiste sieht aus wie im Original: ein Umriss mit dem Kasten, Griff in der Mitte, Drehen (Bilder), Duplizieren und Löschen rechts, auch bei Tabellen und Datei-Karten (16.12.2026). Start-Tab sieht aus und funktioniert wie im Original, eigener Code: Felder für Format, Schrift, Größe; Symbolknöpfe ohne Namen; Farb-Split-Knöpfe; Tag-Menü am Ende; Inline-Code-Knopf entfällt wie im Original (16.12.2026).
 
-## G. Bei uns bewusst entfernt oder anders (nur zur Info)
+## G. Bei uns bewusst entfernt oder anders
 - [-] G1 Lernkarten neu, Study-Panel, Wiederholungen (PRODUCT.md: entfernt)
 - [-] G2 Sync, Google Drive, Geräte-Identität, SSH-Schlüssel, Freigegebene Ordner (Sync bei uns entfernt)
-- [-] G3 KI-Helfer darf Seiten ändern (bei uns MCP nur lesend)
+- [-] G3 KI-Helfer von upstream (bei uns eigener MCP-Weg, siehe „Fest bei uns“)
 - [-] G4 Web-Demo im Browser

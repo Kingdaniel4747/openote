@@ -25,27 +25,6 @@ String nodeKindWire(NodeKind kind) => switch (kind) {
       NodeKind.page => 'page',
     };
 
-/// [nodeKindWire]'s inverse, or **null** for a spelling this build does not
-/// know.
-///
-/// **Both spellings are accepted, for ever.** Every log written before the fix
-/// contains `sectionGroup`, and §4.1 of the v0.17 plan is absolute that nothing
-/// rewrites a log line — so dropping the old word would silently re-break the
-/// exact six nodes per notebook this fix exists to repair.
-///
-/// **Null rather than a `page` fallback.** The old
-/// `orElse: () => NodeKind.page` turned anything it did not recognise into a
-/// page, and a page is not a neutral default: it has a `page_mirror` foreign
-/// key, a `level`, and completely different semantics from a section group. A
-/// future kind would have been flattened into a page on every older device
-/// that read the log, permanently.
-NodeKind? nodeKindFromWire(String wire) => switch (wire) {
-      'section_group' || 'sectionGroup' => NodeKind.sectionGroup,
-      'section' => NodeKind.section,
-      'page' => NodeKind.page,
-      _ => null,
-    };
-
 class TreeNode {
   TreeNode({
     String? id,

@@ -1830,9 +1830,6 @@ class AppState extends ChangeNotifier
   bool get showPlannerPanel => openPanel == SidePanelKind.planner;
   void togglePlannerPanel() => togglePanel(SidePanelKind.planner);
 
-  /// Open the planner (idempotent) from its summary in the sidebar.
-  void openPlanner() => showPanel(SidePanelKind.planner);
-
   // ── Recently visited pages ────────────────────────────────────
   //
   // Keys are '<notebookId>:<pageId>'. Settings are WORKSPACE-scoped, so a bare
@@ -5496,7 +5493,6 @@ class AppState extends ChangeNotifier
 
   /// Page outline panel (TEXT-10).
   bool get showTocPanel => openPanel == SidePanelKind.outline;
-  void toggleTocPanel() => togglePanel(SidePanelKind.outline);
 
   /// Headings on the current page, in reading order, for the outline panel.
   ///
@@ -5533,7 +5529,6 @@ class AppState extends ChangeNotifier
   }
 
   bool get showLinksPanel => openPanel == SidePanelKind.links;
-  void toggleLinksPanel() => togglePanel(SidePanelKind.links);
 
   // The links panel is rebuilt on every notify while it's open, and both of
   // these are expensive: one is a synchronous SQLite query on the UI thread, the

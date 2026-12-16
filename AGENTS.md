@@ -9,6 +9,7 @@ Nur lesen, was die Aufgabe braucht. Der aktuelle Code ist die technische Wahrhei
 - Stand & nächste Schritte: STATUS.md
 - Features (Überblick): docs/features.md · Bedienregeln und entfernte Funktionen im Detail: PRODUCT.md
 - Entscheidungen: docs/entscheidungen.md
+- Wünsche/Backlog (noch nicht gebaut): docs/ideen.md · Abgleich mit Upstream und was fest bleibt: docs/upstream-abgleich.md
 - Design (nur bei UI): DESIGN.md
 - Architektur: ARCHITECTURE.md · Stolperstellen (zuerst bei Windows-Buildproblemen): LEARNINGS.md
 - Offene Geräteprüfungen und Release-Notizen: TASKS.md

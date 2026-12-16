@@ -25,3 +25,6 @@
 - Verschiebeleiste im Aussehen von upstream, aber 30 px hoch statt 16 px und unsere Größengriffe behalten; Drehknopf sitzt in der Leiste statt in der Ecke (Daniel, 16.12.2026).
 - Start-Tab von upstream nur nachgebaut, nicht kopiert: gleiche Funktionen und Optik, aber mit unseren Funktionen und `FixedToolbar` (Daniel, 16.12.2026). Fälligkeitsdatum für Tags nicht übernommen.
 - Formelleiste bleibt Zusatzzeile unter der Werkzeugleiste (nicht wie upstream in der Leiste); im Schreibmodus schwebt sie unten über der Seite, damit nichts springt (Daniel, 16.12.2026).
+- Upstream-Abgleich gegen v1.0.3 (4beb706) abgeschlossen; der nächste Abgleich sieht nur Änderungen danach an und fragt nichts aus „Fest bei uns“ neu (16.12.2026).
+- Rust-Merge für Seiten (`mergeMirrors`) bleibt trotz fehlendem Sync, weil Daniel einen eigenen Sync plant (16.12.2026).
+- Wünsche werden erst in docs/ideen.md gesammelt und im neuen Chat brainstormt, bevor gebaut wird (Daniel, 16.12.2026).

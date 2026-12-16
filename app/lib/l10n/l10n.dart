@@ -81,7 +81,6 @@ class L {
   String mathMissing(Object mark) => _f('Missing {mark}.', {'mark': mark});
   String mathNeedsBrackets(Object name) => _f('{name} needs brackets, such as {name}(a, b).', {'name': name});
   String mathNeedsNumbers(Object name, Object count) => _f('{name} needs {count} numbers.', {'name': name, 'count': count});
-  String mathNoButton(Object more, Object writeLatex) => _f('No button for that yet. You can write anything from {more} ▸ {writeLatex}.', {'more': more, 'writeLatex': writeLatex});
   String get mathNoValue => _t('No value');
   String get mathNotInEquation => _t('Not in this equation');
   String get mathNothingToGraph => _t('Nothing to graph yet.');
@@ -93,7 +92,6 @@ class L {
   String get mathRadians => _t('Radians. Click for degrees.');
   String get mathRadiansName => _t('Radians');
   String get mathResetView => _t('Reset the view');
-  String mathSearchFirst(Object enter) => _f('{enter} picks the first match', {'enter': enter});
   String get mathSearchHint => _t('Search, such as “not equal” or “theta”');
   String get mathStartWithY => _t('Start it with y = to graph it.');
   static const _mathSymbolName = <String, String>{
@@ -283,7 +281,6 @@ class L {
   String get mathTipSets => _t('Membership, subsets, number sets and logic');
   String get mathTipShapes => _t('Indices, roots, brackets, matrices and accents');
   String get mathTipSubjects => _t('Geometry, statistics and science');
-  String mathTips(Object space) => _f('1/2 makes a fraction · \\sqrt \\sum \\theta · = then {space} works it out · Tab goes to the next box', {'space': space});
   String get mathTooDeep => _t('Too many brackets inside each other.');
   String mathUnexpected(Object text) => _f('Openote didn’t expect “{text}” here.', {'text': text});
   String mathUnknownCommand(Object command) => _f('Openote doesn’t know {command} yet. The maths is saved exactly as written.', {'command': command});
