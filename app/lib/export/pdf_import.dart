@@ -120,15 +120,18 @@ Future<PdfImportResult> importPdfFile(
 }
 
 /// Import a PDF already received in memory, such as a phone scan.
+///
+/// [pairedPage] binds a phone upload to the page that opened the QR dialog.
 Future<PdfImportResult> importPdfBytes(
   AppState app,
   Uint8List bytes,
   String displayName, {
   PdfPlacement placement = PdfPlacement.currentPage,
   void Function(int done, int total)? onProgress,
+  ({String notebookId, String pageId})? pairedPage,
 }) =>
     app.runMediaImport(() => _importPdfBytes(app, bytes, displayName,
-        placement: placement, onProgress: onProgress));
+        placement: placement, onProgress: onProgress, pairedPage: pairedPage));
 
 Future<PdfImportResult> _importPdfBytes(
   AppState app,
@@ -136,7 +139,19 @@ Future<PdfImportResult> _importPdfBytes(
   String displayName, {
   PdfPlacement placement = PdfPlacement.currentPage,
   void Function(int done, int total)? onProgress,
+  ({String notebookId, String pageId})? pairedPage,
 }) async {
+  void checkPairedPage() {
+    if (pairedPage != null &&
+        (placement != PdfPlacement.currentPage ||
+            app.notebookId != pairedPage.notebookId ||
+            app.pageId != pairedPage.pageId ||
+            app.notebookIsReadOnly(pairedPage.notebookId))) {
+      throw StateError('The paired page cannot accept this PDF.');
+    }
+  }
+
+  checkPairedPage();
   final nb = app.notebookId;
   if (nb == null) return (pages: 0, sectionId: null, firstPageId: null);
   final separatePages = placement == PdfPlacement.pagePerSlide;
@@ -164,6 +179,10 @@ Future<PdfImportResult> _importPdfBytes(
     // only hashes, never a whole deck of PNGs or decoded images in memory.
     final previews =
         await preparePdfPreviews(app, nb, doc, onProgress: onProgress);
+    checkPairedPage();
+    if (pairedPage != null && app.pageProps.pdfOnly) {
+      app.setPdfEditorView(false);
+    }
     final title =
         displayName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
 
@@ -187,7 +206,8 @@ Future<PdfImportResult> _importPdfBytes(
         : app.addBlob(bytes, 'application/pdf');
 
     if (placement == PdfPlacement.currentPage) {
-      return await _importOntoCurrentPage(app, doc, pdfHash, previews);
+      return await _importOntoCurrentPage(app, doc, pdfHash, previews,
+          yieldBetweenSlides: pairedPage == null);
     }
     if (placement == PdfPlacement.pdfOnly) {
       return await _importIntoPdfPage(app, doc, pdfHash, previews);
@@ -345,8 +365,9 @@ Future<PdfImportResult> _importOntoCurrentPage(
   AppState app,
   PdfDocument doc,
   String pdfHash,
-  List<String> previews,
-) async {
+  List<String> previews, {
+  required bool yieldBetweenSlides,
+}) async {
   final total = doc.pages.length;
   app.pushUndo();
   Block? first;
@@ -368,10 +389,11 @@ Future<PdfImportResult> _importOntoCurrentPage(
     );
     first ??= block;
     made++;
-    // Text extraction is quick, but the loop still yields so a 200-slide
-    // deck never freezes input — and a REAL delay, for the same Windows
-    // message-loop reason as always.
-    await Future<void>.delayed(const Duration(milliseconds: 2));
+    // A desktop import can yield between slides. After the QR target has
+    // been checked, a paired batch goes onto it in one synchronous step.
+    if (yieldBetweenSlides) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
   }
   // Bring the result into view — the slides land below everything already on
   // the page, which on a page with content means off screen.

@@ -224,6 +224,36 @@ void main() {
     }
   });
 
+  test('a phone PDF does not change a different open page', () async {
+    if (!initSqliteForTests()) return markTestSkipped('sqlite unavailable');
+    final temporary = Directory.systemTemp.createTempSync('onote_scan_pdf_target_');
+    final repo = await Repository.openAt(temporary);
+    final notebook = await repo.createNotebook('School');
+    final app = AppState(repo)..notebookId = notebook.id;
+    addTearDown(() {
+      app.dispose();
+      repo.dispose();
+      temporary.deleteSync(recursive: true);
+    });
+    app.reloadNodes();
+    final paired = app.nodes.firstWhere((node) => node.kind == NodeKind.page);
+    await app.selectPage(paired.id);
+    await app.addPage();
+    final current = app.pageId;
+    expect(current, isNot(paired.id));
+    app.setPdfEditorView(true);
+
+    await expectLater(
+      importScannerUpload(app, notebookId: notebook.id, pageId: paired.id,
+          bytes: Uint8List(0), mime: 'application/pdf', filename: 'sheet.pdf'),
+      throwsStateError,
+    );
+    expect(app.pageId, current);
+    expect(app.pageProps.pdfOnly, isTrue);
+    expect(app.blocks, isEmpty);
+    expect(app.readPageOf(notebook.id, paired.id).blocks, isEmpty);
+  });
+
   test('phone pages form one aligned stack with equal gaps', () async {
     if (!initSqliteForTests()) return markTestSkipped('sqlite unavailable');
     final temporary = Directory.systemTemp.createTempSync('onote_scan_stack_');

@@ -18,14 +18,13 @@ Future<void> importScannerUpload(
   void Function(int done, int total)? onProgress,
 }) async {
   if (mime == 'application/pdf') {
-    // The printout importer works on the open canvas. The modal pairing
-    // window keeps that canvas in place during the import.
-    if (app.notebookId != notebookId || app.pageId != pageId ||
-        app.notebookIsReadOnly(notebookId)) {
-      throw StateError('The paired page cannot accept this PDF.');
-    }
-    if (app.pageProps.pdfOnly) app.setPdfEditorView(false);
-    final result = await importPdfBytes(app, bytes, filename, onProgress: onProgress);
+    final result = await importPdfBytes(
+      app,
+      bytes,
+      filename,
+      onProgress: onProgress,
+      pairedPage: (notebookId: notebookId, pageId: pageId),
+    );
     if (result.pages == 0) throw StateError('The PDF was not imported.');
   } else {
     await importPhoneFile(app, notebookId: notebookId, pageId: pageId,
