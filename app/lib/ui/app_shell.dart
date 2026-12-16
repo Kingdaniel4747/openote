@@ -1373,11 +1373,8 @@ class _AppShellState extends State<AppShell> {
                       _writingToolbarDock != _WritingToolbarDock.floating;
                   final vertical =
                       dockedVertical || _writingToolbarFloatingVertical;
-                  // A docked bar keeps the same 48px controls as its normal
-                  // horizontal form. Just a four-pixel breathing room remains
-                  // on either side: no wide, visually empty rail around thin
-                  // icons.
-                  final toolbarWidth = vertical ? 56.0 : horizontalWidth;
+                  final toolbarWidth =
+                      vertical ? OnoteSize.writingRail : horizontalWidth;
                   final toolbarHeight = vertical
                       ? math.min(760.0, constraints.maxHeight - 16)
                       : horizontalMaxHeight;

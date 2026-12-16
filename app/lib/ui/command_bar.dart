@@ -347,7 +347,7 @@ class _CommandBarState extends State<CommandBar> {
       return Material(
         color: scheme.surface,
         child: RibbonLabels(
-          visible: !widget.verticalDrawOnly,
+          visible: true,
           child: SingleChildScrollView(
             child: _drawRow(context, vertical: widget.verticalDrawOnly),
           ),
@@ -852,7 +852,7 @@ class _CommandBarState extends State<CommandBar> {
 
   Widget _drawRow(BuildContext context, {bool vertical = false}) {
     final scheme = Theme.of(context).colorScheme;
-    final writingLabels = widget.drawOnly && !vertical;
+    final writingLabels = widget.drawOnly;
     Widget toolButton(Tool t, IconData icon, String tip, {String? shortLabel}) =>
         CommandButton(
           icon: icon,
@@ -943,22 +943,16 @@ class _CommandBarState extends State<CommandBar> {
               : app.setInkSize(sizes[value.round()]),
         ),
       );
-      return vertical
-          ? SizedBox(
-              width: 48,
-              height: 118,
-              child: RotatedBox(quarterTurns: 3, child: slider),
-            )
-          : SizedBox(
-              width: OnoteSize.inkSizeControl,
-              child: writingLabels
-                  ? Column(mainAxisSize: MainAxisSize.min, children: [
-                      slider,
-                      AppText(eraser ? 'Eraser size' : 'Pen width',
-                          style: OnoteType.small),
-                    ])
-                  : slider,
-            );
+      return SizedBox(
+        width: OnoteSize.inkSizeControl,
+        child: writingLabels
+            ? Column(mainAxisSize: MainAxisSize.min, children: [
+                slider,
+                AppText(eraser ? 'Eraser size' : 'Pen width',
+                    style: OnoteType.small),
+              ])
+            : slider,
+      );
     }
 
     void useCustomColour(String value) {
@@ -986,6 +980,109 @@ class _CommandBarState extends State<CommandBar> {
       );
       if (picked != null) useCustomColour(picked);
     }
+
+    final swatches = <Widget>[
+      for (final (i, c) in colors.indexed
+          .where((entry) => app.toolbarPresetVisible(colourTool, entry.$1)))
+        Padding(
+          padding: vertical
+              ? const EdgeInsets.symmetric(vertical: 2)
+              : const EdgeInsets.symmetric(horizontal: 2),
+          child: InkWell(
+            key: ValueKey('ink-preset-$i'),
+            borderRadius: BorderRadius.circular(99),
+            onSecondaryTapDown: (details) async {
+              final remove = await showMenu<bool>(
+                context: context,
+                position:
+                    _colourMenuPosition(context, details.globalPosition),
+                items: const [
+                  PopupMenuItem(value: true, child: AppText('Remove colour'))
+                ],
+              );
+              if (remove == true) app.hideToolbarPreset(colourTool, i);
+            },
+            onTap: () {
+              app.setInkColor(i);
+              // With ink selected (typically just lassoed), a colour click
+              // recolours it rather than only arming the next stroke —
+              // recolouring after the fact is most of why you lasso a
+              // diagram (INK-7).
+              if (app.hasInkSelection) {
+                app.recolorSelectedInk(
+                  '#'
+                  '${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+                );
+              } else {
+                app.refresh();
+              }
+            },
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  key: ValueKey('pen-swatch-$i'),
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      width: 2,
+                      color: activeCustomColour == null && activeColour == i
+                          ? scheme.primary
+                          : i == 0 && colourTool != Tool.highlighter
+                              ? scheme.outline
+                              : Colors.transparent,
+                    ),
+                  ),
+                ),
+                if (i == 0 && colourTool != Tool.highlighter)
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: scheme.outline, width: 1),
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome,
+                        size: 5,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      // Pinned colours are explicitly added from the picker. Recent
+      // colours never appear here merely because they were sampled.
+      for (final hex in app.toolbarInkColorsFor(colourTool))
+        if (onoteColorFromHex(hex) case final custom?)
+          Padding(
+            padding: vertical
+                ? const EdgeInsets.symmetric(vertical: 2)
+                : const EdgeInsets.symmetric(horizontal: 2),
+            child: Tooltip(
+              message: 'Use colour / right-click to remove',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => useCustomColour(hex),
+                onSecondaryTapDown: (details) => _showToolbarColourMenu(
+                    context, details.globalPosition, colourTool, hex),
+                child: _toolbarColourDot(custom,
+                    active: activeCustomColour == hex,
+                    target: false,
+                    scheme: scheme),
+              ),
+            ),
+          ),
+    ];
 
     final children = <Widget>[
       toolButton(Tool.select, Icons.near_me_outlined, 'Select / move  (V)',
@@ -1020,108 +1117,10 @@ class _CommandBarState extends State<CommandBar> {
       ),
       _Div(vertical: vertical),
       if (inkActive) ...[
-        for (final (i, c) in colors.indexed
-            .where((entry) => app.toolbarPresetVisible(colourTool, entry.$1)))
-          Padding(
-            padding: vertical
-                ? const EdgeInsets.symmetric(vertical: 2)
-                : const EdgeInsets.symmetric(horizontal: 2),
-            child: InkWell(
-              key: ValueKey('ink-preset-$i'),
-              borderRadius: BorderRadius.circular(99),
-              onSecondaryTapDown: (details) async {
-                final remove = await showMenu<bool>(
-                  context: context,
-                  position:
-                      _colourMenuPosition(context, details.globalPosition),
-                  items: const [
-                    PopupMenuItem(value: true, child: AppText('Remove colour'))
-                  ],
-                );
-                if (remove == true) app.hideToolbarPreset(colourTool, i);
-              },
-              onTap: () {
-                app.setInkColor(i);
-                // With ink selected (typically just lassoed), a colour click
-                // recolours it rather than only arming the next stroke —
-                // recolouring after the fact is most of why you lasso a
-                // diagram (INK-7).
-                if (app.hasInkSelection) {
-                  app.recolorSelectedInk(
-                    '#'
-                    '${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
-                  );
-                } else {
-                  app.refresh();
-                }
-              },
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    key: ValueKey('pen-swatch-$i'),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        width: 2,
-                        color: activeCustomColour == null && activeColour == i
-                            ? scheme.primary
-                            : i == 0 && colourTool != Tool.highlighter
-                                ? scheme.outline
-                                : Colors.transparent,
-                      ),
-                    ),
-                  ),
-                  if (i == 0 && colourTool != Tool.highlighter)
-                    Positioned(
-                      right: -3,
-                      bottom: -3,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: scheme.outline, width: 1),
-                        ),
-                        child: Icon(
-                          Icons.auto_awesome,
-                          size: 5,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        // Pinned colours are explicitly added from the picker. Recent
-        // colours never appear here merely because they were sampled.
-        for (final hex in app.toolbarInkColorsFor(colourTool))
-          if (onoteColorFromHex(hex) case final custom?)
-            Padding(
-              padding: vertical
-                  ? const EdgeInsets.symmetric(vertical: 2)
-                  : const EdgeInsets.symmetric(horizontal: 2),
-              child: Tooltip(
-                message: 'Use colour / right-click to remove',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => useCustomColour(hex),
-                  onSecondaryTapDown: (details) => _showToolbarColourMenu(
-                      context, details.globalPosition, colourTool, hex),
-                  child: _toolbarColourDot(custom,
-                      active: activeCustomColour == hex,
-                      target: false,
-                      scheme: scheme),
-                ),
-              ),
-            ), // A quiet capsule separates "choose/mix/sample" from the fixed
-        // swatches. It deliberately has no corners and keeps the pipette
-        // immediately beside the mixer, where those two tools read as one.
+        if (vertical)
+          Wrap(alignment: WrapAlignment.center, children: swatches)
+        else
+          ...swatches,
         gap(20),
         Container(
           padding: const EdgeInsets.all(2),
@@ -1174,73 +1173,77 @@ class _CommandBarState extends State<CommandBar> {
         gap(6),
         sizeSlider(key: const ValueKey('ink-size')),
       ] else if (app.tool == Tool.eraser) ...[
-        SizedBox(
-          width: vertical ? 48 : null,
-          height: vertical ? 210 : 48,
-          child: RotatedBox(
-            quarterTurns: vertical ? 3 : 0,
+        if (vertical) ...[
+          drawToggle(Icons.crop_free, 'Area', 'Area',
+              app.eraserMode == EraserMode.area,
+              () => app.setEraserMode(EraserMode.area)),
+          drawToggle(Icons.gesture_outlined, 'Whole stroke', 'Whole stroke',
+              app.eraserMode == EraserMode.stroke,
+              () => app.setEraserMode(EraserMode.stroke)),
+        ] else
+          SizedBox(
+            height: OnoteSize.ribbon,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                InkWell(
-                  hoverColor: Colors.transparent,
-                  onTap: () => app.setEraserMode(EraserMode.area),
-                  child: SizedBox(
-                    width: 48,
-                    height: 44,
-                    child: Center(
-                        child: AnimatedDefaultTextStyle(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      style: OnoteType.uiStrong.copyWith(
-                        fontSize: app.eraserMode == EraserMode.area ? 14 : 13,
-                        height: app.eraserMode == EraserMode.area
-                            ? 18 / 14
-                            : 18 / 13,
-                        color: app.eraserMode == EraserMode.area
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                      child: const AppText('Area'),
-                    )),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    hoverColor: Colors.transparent,
+                    onTap: () => app.setEraserMode(EraserMode.area),
+                    child: SizedBox(
+                      width: 48,
+                      height: 44,
+                      child: Center(
+                          child: AnimatedDefaultTextStyle(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        style: OnoteType.uiStrong.copyWith(
+                          fontSize: app.eraserMode == EraserMode.area ? 14 : 13,
+                          height: app.eraserMode == EraserMode.area
+                              ? 18 / 14
+                              : 18 / 13,
+                          color: app.eraserMode == EraserMode.area
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        child: const AppText('Area'),
+                      )),
+                    ),
                   ),
-                ),
-                OnoteSwitch(
-                  key: const ValueKey('eraser-mode'),
-                  compact: true,
-                  value: app.eraserMode == EraserMode.stroke,
-                  onChanged: (value) => app.setEraserMode(
-                      value ? EraserMode.stroke : EraserMode.area),
-                ),
-                InkWell(
-                  hoverColor: Colors.transparent,
-                  onTap: () => app.setEraserMode(EraserMode.stroke),
-                  child: SizedBox(
-                    width: 106,
-                    height: 44,
-                    child: Center(
-                        child: AnimatedDefaultTextStyle(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      style: OnoteType.uiStrong.copyWith(
-                        fontSize: app.eraserMode == EraserMode.stroke ? 14 : 13,
-                        height: app.eraserMode == EraserMode.stroke
-                            ? 18 / 14
-                            : 18 / 13,
-                        color: app.eraserMode == EraserMode.stroke
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                      child: const AppText('Whole stroke'),
-                    )),
+                  OnoteSwitch(
+                    key: const ValueKey('eraser-mode'),
+                    compact: true,
+                    value: app.eraserMode == EraserMode.stroke,
+                    onChanged: (value) => app.setEraserMode(
+                        value ? EraserMode.stroke : EraserMode.area),
                   ),
-                ),
-              ],
+                  InkWell(
+                    hoverColor: Colors.transparent,
+                    onTap: () => app.setEraserMode(EraserMode.stroke),
+                    child: SizedBox(
+                      width: 106,
+                      height: 44,
+                      child: Center(
+                          child: AnimatedDefaultTextStyle(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        style: OnoteType.uiStrong.copyWith(
+                          fontSize: app.eraserMode == EraserMode.stroke ? 14 : 13,
+                          height: app.eraserMode == EraserMode.stroke
+                              ? 18 / 14
+                              : 18 / 13,
+                          color: app.eraserMode == EraserMode.stroke
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                        child: const AppText('Whole stroke'),
+                      )),
+                    ),
+                  ),
+                ],
             ),
           ),
-        ),
         sizeSlider(key: const ValueKey('eraser-size'), eraser: true),
       ],
       gap(12),

@@ -202,6 +202,9 @@ void main() {
           t.getRect(find.byKey(const ValueKey('writing-toolbar')));
       expect(dockedToolbar.left, closeTo(8, 1));
       expect(dockedToolbar.height, greaterThan(dockedToolbar.width));
+      final penLabel = find.text('Pen');
+      expect(penLabel.hitTestable(), findsOneWidget);
+      expect(t.getSize(penLabel).width, greaterThan(t.getSize(penLabel).height));
       expect(t.takeException(), isNull);
 
       await t.tap(find.byTooltip('Pen  (P)'));
