@@ -93,6 +93,8 @@ void main() {
           'read_page',
           'read_page_image',
           'create_page',
+          'create_notebook',
+          'read_pdf_region',
           'list_blocks',
           'edit_page',
           'undo_page_edit',

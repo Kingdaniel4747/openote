@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/api/learning_access.dart';
+import 'package:openote/api/pdf_region_text.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfPageRawText, PdfRect;
 import 'package:openote/export/pdf_vector_export.dart';
 import 'package:openote/ink/handwriting_profile.dart';
 import 'package:openote/model/tags.dart';
@@ -35,6 +37,7 @@ void main() {
   late AppState app;
   late LearningAccess access;
   Future<void> Function()? beforePdfPrepared;
+  Future<PdfRegionText> Function()? pdfText;
   late String first;
   late String second;
   Object? settings;
@@ -43,6 +46,7 @@ void main() {
   setUp(() async {
     if (!haveSqlite) return;
     beforePdfPrepared = null;
+    pdfText = null;
     directory = Directory.systemTemp.createTempSync('openote-learning-');
     repo = await Repository.openAt(directory);
     final notebook = await repo.createNotebook('Learning');
@@ -87,6 +91,14 @@ void main() {
         readSettings: () => settings,
         writeSettings: (value) => settings = value,
         renderSheet: (_, __, ___) async => Uint8List.fromList([1, 2, 3]),
+        extractPdfRegion: (bytes, block, region) async {
+          expect(bytes, [1, 2, 3]);
+          expect(block.content['page'], 0);
+          expect(region, const Rect.fromLTWH(70, 180, 400, 290));
+          return pdfText == null
+              ? (lines: const <PdfTextLine>[], truncated: false)
+              : await pdfText!();
+        },
         preparePdf: (bytes, hash,
             {required x, required y, required width}) async {
           expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
@@ -136,6 +148,145 @@ void main() {
         body(await access.call('list_pages', {'limit': 1}))['nextOffset'], 1);
     expect(body(await access.call('list_pages', {'offset': 1}))['pages'],
         hasLength(1));
+  });
+
+  test('one call creates a notebook with a named seed and usable revision',
+      () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await enable();
+    final selectedNotebook = app.notebookId;
+    await expectLater(
+        access.call('create_notebook', {
+          'title': 'Invalid seed',
+          'pageTitle': ' ',
+        }),
+        throwsFormatException);
+    expect(repo.notebooks.any((b) => b.title == 'Invalid seed'), isFalse);
+    final created = body(await access.call('create_notebook', {
+      'title': 'Exercises',
+      'sectionTitle': 'Linear functions',
+      'pageTitle': 'Worksheet',
+    }));
+    final nb = created['notebookId'] as String;
+    final tree = repo.loadNodes(nb);
+    expect(tree.map((n) => n.title),
+        unorderedEquals(['Linear functions', 'Worksheet']));
+    expect(tree.singleWhere((n) => n.id == created['pageId']).parentId,
+        created['sectionId']);
+    expect(app.notebookId, selectedNotebook);
+    expect(app.pageId, first);
+    final target = {'notebookId': nb, 'pageId': created['pageId']};
+    await access.call('edit_page', {
+      ...target,
+      'expectedRevision': created['revision'],
+      'operations': [
+        {'op': 'insert', 'type': 'text', 'x': 64, 'y': 120, 'text': 'Ready'}
+      ],
+    });
+    final page = body(await access.call('create_page', {
+      'notebookId': nb,
+      'sectionId': created['sectionId'],
+      'title': 'Follow-up',
+    }));
+    final followUp = body(await access.call('list_blocks', {
+      'notebookId': nb,
+      'pageId': page['pageId'],
+    }));
+    expect(page['revision'], followUp['revision']);
+  });
+
+  test('lookup can omit previews and reading one block omits its neighbours',
+      () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await enable();
+    final original = app.blocks.single;
+    app.blocks.add(Block(
+        type: BlockType.text,
+        x: 200,
+        y: 120,
+        content: {'text': 'Target block'}));
+    final compact = body(await access.call('list_pages', {'previews': false}));
+    expect((compact['pages'] as List).every((p) => !p.containsKey('preview')),
+        isTrue);
+    final focused =
+        body(await access.call('read_page', {'blockId': app.blocks.last.id}));
+    expect(focused['text'], contains('Target block'));
+    expect(focused['text'], isNot(contains(original.content['text'])));
+    // The page revision must not skip a block this client never read.
+    final whole = body(await access.call('read_page', {}));
+    final block = body(await access.call('read_page',
+        {'blockId': app.blocks.last.id, 'ifRevision': whole['revision']}));
+    expect(block['unchanged'], isNull);
+    expect(
+        body(await access.call('read_page', {
+          'blockId': app.blocks.last.id,
+          'ifRevision': block['textRevision'],
+        }))['unchanged'],
+        isTrue);
+    await expectLater(
+        access.call('read_page', {
+          'blockId': 'missing',
+          'ifRevision': focused['revision'],
+        }),
+        throwsFormatException);
+  });
+
+  test('PDF region text keeps characters outside the basic plane aligned', () {
+    // PDFium gives one box per character; an emoji is two UTF-16 units.
+    final raw = PdfPageRawText('a\u{1F600}b', const [
+      PdfRect(0, 10, 5, 0),
+      PdfRect(10, 10, 15, 0),
+      PdfRect(20, 10, 25, 0),
+    ]);
+    final read = pdfTextInRegion(raw, const Rect.fromLTRB(0, 0, 100, 20),
+        (r) => Rect.fromLTRB(r.left, 0, r.right, 10));
+    expect(read.lines.single.text, 'a\u{1F600}b');
+    expect(read.lines.single.bounds.right, 25);
+  });
+
+  test(
+      'PDF crop returns positions, gives a scan fallback, and revokes pending reads',
+      () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await enable();
+    final nb = app.notebookId!;
+    final hash =
+        app.importBlob(nb, Uint8List.fromList([1, 2, 3]), 'application/pdf');
+    final block = Block(
+        type: BlockType.image,
+        x: 64,
+        y: 120,
+        content: {'pdf': hash, 'page': 0});
+    app.blocks.add(block);
+    final args = {
+      'notebookId': nb,
+      'pageId': first,
+      'blockId': block.id,
+      'x': 70,
+      'y': 180,
+      'width': 400,
+      'height': 290
+    };
+    expect(
+        body(await access.call('read_pdf_region', args))['needsImage'], true);
+    const line = (text: '7', bounds: Rect.fromLTWH(121, 190, 8, 18));
+    pdfText = () async => (lines: [line], truncated: false);
+    final result = body(await access.call('read_pdf_region', args));
+    expect((result['lines'] as List).single,
+        {'text': '7', 'x': 121, 'y': 190, 'width': 8, 'height': 18});
+    final started = Completer<void>();
+    final waiting = Completer<PdfRegionText>();
+    pdfText = () {
+      started.complete();
+      return waiting.future;
+    };
+    final rejected = expectLater(
+        access.call('read_pdf_region', args), throwsFormatException);
+    await started.future;
+    app.protectNode(first, 'test-passcode', UnlockPolicy.session);
+    expect(app.unlockNode(first, 'test-passcode'), true);
+    waiting.complete((lines: [line], truncated: false));
+    await rejected;
   });
 
   test('creates, edits and undoes on another notebook without navigating',

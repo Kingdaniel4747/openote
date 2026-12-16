@@ -358,6 +358,23 @@ class AppState extends ChangeNotifier
     }
   }
 
+  Future<SeededNotebook> createLearningNotebook(
+      String title, String sectionTitle, String pageTitle) async {
+    if (_repo.registryReadOnly != null) {
+      throw const FormatException('The workspace registry is read-only.');
+    }
+    try {
+      final ref = await _repo.createSeededNotebook(title,
+          sectionTitle: sectionTitle, pageTitle: pageTitle);
+      if (!_disposed) notifyListeners();
+      return ref;
+    } on ArgumentError {
+      throw const FormatException('Invalid notebook title.');
+    } on StateError catch (error) {
+      throw FormatException(error.message);
+    }
+  }
+
   TreeNode createLearningPage(
       String nb, TreeNode section, String title, List<TreeNode> tree) {
     final last = tree

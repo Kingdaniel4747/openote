@@ -109,8 +109,17 @@ Future<Uint8List> buildPagePdf(AppState app, String pageId,
 /// Frozen input: asynchronous exports never borrow another notebook's blobs
 /// or a newly selected page. Also used by the read-only learning interface.
 class PdfPageSnapshot {
-  PdfPageSnapshot._(this.pageId, this.blocks, this.pageProps, this._nodes,
-      this._blobs, this.renderSizes, this._heights, this._bounds, this.region);
+  PdfPageSnapshot._(
+      this.pageId,
+      this.blocks,
+      this.pageProps,
+      this._nodes,
+      this._blobs,
+      this.renderSizes,
+      this._heights,
+      this._bounds,
+      this.region,
+      this.fitPdfToCanvas);
 
   factory PdfPageSnapshot.capture(AppState app, String pageId,
       {PageData? data,
@@ -118,6 +127,7 @@ class PdfPageSnapshot {
       Uint8List? Function(String)? sourceBlob,
       bool linkedTitles = true,
       bool expandCanvas = false,
+      bool fitPdfToCanvas = false,
       Rect? region}) {
     data ??= pageId == app.pageId
         ? PageData(app.blocks, app.pageProps)
@@ -174,7 +184,8 @@ class PdfPageSnapshot {
         Map.of(app.renderSizes),
         {for (final b in blocks) b.id: app.estimatedHeight(b)},
         {for (final b in blocks) b.id: app.blockVisualBounds(b)},
-        region);
+        region,
+        fitPdfToCanvas);
   }
 
   final String pageId;
@@ -186,6 +197,10 @@ class PdfPageSnapshot {
   final Map<String, double> _heights;
   final Map<String, Rect> _bounds;
   final Rect? region;
+
+  /// Draw PDF sheets like the canvas does (contain, top-left), so positions
+  /// read from a rendered region match the page. Exports keep `fill`.
+  final bool fitPdfToCanvas;
   Rect get contentBounds {
     var bounds = Rect.fromLTWH(
         0,
@@ -1072,8 +1087,12 @@ pw.Widget? _imageWidget(PdfPageSnapshot app, Block b, double h,
   final bytes = prerendered ?? (ref == null ? null : app.blob(ref));
   if (bytes != null) {
     try {
+      final contain = app.fitPdfToCanvas && b.content['pdf'] is String;
       image = pw.Image(pw.MemoryImage(bytes),
-          width: wPt, height: hPt, fit: pw.BoxFit.fill);
+          width: wPt,
+          height: hPt,
+          fit: contain ? pw.BoxFit.contain : pw.BoxFit.fill,
+          alignment: contain ? pw.Alignment.topLeft : pw.Alignment.center);
     } catch (_) {
       image = null;
     }

@@ -17,6 +17,7 @@ import '../state/app_state.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
 import 'mcp_server.dart';
 import 'page_edit.dart';
+import 'pdf_region_text.dart';
 
 typedef _Page = ({String notebook, TreeNode node});
 
@@ -26,13 +27,15 @@ class LearningAccess extends ChangeNotifier {
       {required this.readSettings,
       required this.writeSettings,
       this.renderSheet = renderLearningSheet,
-      this.preparePdf = pdfPrintoutBlocks});
+      this.preparePdf = pdfPrintoutBlocks,
+      this.extractPdfRegion = readPdfRegion});
   final AppState root;
   final Object? Function() readSettings;
   final void Function(Map<String, dynamic>) writeSettings;
   final Future<Uint8List> Function(PdfPageSnapshot, int, int) renderSheet;
   final Future<List<Block>> Function(Uint8List, String,
       {required double x, required double y, required double width}) preparePdf;
+  final Future<PdfRegionText> Function(Uint8List, Block, Rect) extractPdfRegion;
   bool running = false;
   String? error;
   int? port;
@@ -193,6 +196,20 @@ class LearningAccess extends ChangeNotifier {
     return value;
   }
 
+  static String _title(Object? value) {
+    final title = (value as String).trim();
+    if (title.isEmpty || title.length > 200) {
+      throw const FormatException('Title must contain 1..200 characters.');
+    }
+    return title;
+  }
+
+  static Rect _region(Map<String, dynamic> args) => Rect.fromLTWH(
+      _integer(args, 'x', 0, -1000000, 1000000).toDouble(),
+      _integer(args, 'y', 0, -1000000, 1000000).toDouble(),
+      _integer(args, 'width', 1000, 32, 2400).toDouble(),
+      _integer(args, 'height', 1000, 32, 2400).toDouble());
+
   static Map<String, dynamic> _text(Map<String, dynamic> data) => {
         'content': [
           {'type': 'text', 'text': jsonEncode(data)}
@@ -213,6 +230,7 @@ class LearningAccess extends ChangeNotifier {
       final type = (properties[entry.key] as Map)['type'];
       if ((type == 'string' && entry.value is! String) ||
           (type == 'integer' && entry.value is! int) ||
+          (type == 'boolean' && entry.value is! bool) ||
           (type == 'array' && entry.value is! List)) {
         throw FormatException('Invalid ${entry.key}.');
       }
@@ -221,12 +239,12 @@ class LearningAccess extends ChangeNotifier {
     final generation = _generation;
     final notebook = args['notebookId'] as String?;
     final pageId = args['pageId'] as String?;
-    void check(_Page page) {
+    _Page check(_Page page) {
       _requireRunning();
       if (generation != _generation) {
         throw const FormatException('MCP connection changed. Retry.');
       }
-      _page(page.notebook, page.node.id);
+      return _page(page.notebook, page.node.id);
     }
 
     switch (name) {
@@ -261,6 +279,19 @@ class LearningAccess extends ChangeNotifier {
                 {'sectionId': node.id, 'title': _short(node.title, 200)}
           ]
         });
+      case 'create_notebook':
+        final title = _title(args['title']);
+        final sectionTitle = _title(args['sectionTitle'] ?? 'Section 1');
+        final pageTitle = _title(args['pageTitle']);
+        final seed =
+            await root.createLearningNotebook(title, sectionTitle, pageTitle);
+        final target = check((notebook: seed.notebook.id, node: seed.page));
+        return _text({
+          'notebookId': seed.notebook.id,
+          'sectionId': seed.section.id,
+          'pageId': seed.page.id,
+          'revision': _revision(target.node, _data(target)),
+        });
       case 'create_page':
         final tree = _tree(notebook!);
         final byId = {for (final node in tree) node.id: node};
@@ -269,13 +300,14 @@ class LearningAccess extends ChangeNotifier {
             root.learningNodeProtected(notebook, section!.id, byId, tree)) {
           throw const FormatException('Section unavailable.');
         }
-        final title = (args['title'] as String).trim();
-        if (title.isEmpty || title.length > 200) {
-          throw const FormatException('Title must contain 1..200 characters.');
-        }
-        final page = root.createLearningPage(notebook, section, title, tree);
-        return _text(
-            {'notebookId': notebook, 'pageId': page.id, 'title': page.title});
+        final page = root.createLearningPage(
+            notebook, section, _title(args['title']), tree);
+        return _text({
+          'notebookId': notebook,
+          'pageId': page.id,
+          'title': page.title,
+          'revision': _revision(page, PageData([], PageProps())),
+        });
       case 'import_pdf':
         final page = _page(notebook, pageId);
         if (args['expectedRevision'] != _revision(page.node, _data(page))) {
@@ -325,6 +357,43 @@ class LearningAccess extends ChangeNotifier {
           'pdfBlocks': prepared.map(describeBlock).toList(),
           'undoAvailable':
               _undo.containsKey((current.notebook, current.node.id)),
+        });
+      case 'read_pdf_region':
+        final page = _page(notebook, pageId);
+        final data = _data(page);
+        final revision = _revision(page.node, data);
+        final block = data.blocks
+            .where((b) => b.id == args['blockId'] && b.type == BlockType.image)
+            .firstOrNull;
+        final ref = block?.content['pdf'];
+        if (block == null || ref is! String) {
+          throw const FormatException('PDF block unavailable.');
+        }
+        final region = _region(args);
+        final source = root.blobOf(page.notebook, ref);
+        if (source == null)
+          throw const FormatException('PDF source unavailable.');
+        final result = await extractPdfRegion(
+            source, Block.fromJson(block.toJson()), region);
+        final current = check(page);
+        if (_revision(current.node, _data(current)) != revision) {
+          throw const FormatException(
+              'Page changed during text extraction. Retry.');
+        }
+        return _text({
+          'revision': revision,
+          'lines': [
+            for (final line in result.lines)
+              {
+                'text': line.text,
+                'x': line.bounds.left.round(),
+                'y': line.bounds.top.round(),
+                'width': line.bounds.width.round(),
+                'height': line.bounds.height.round()
+              }
+          ],
+          if (result.truncated) 'truncated': true,
+          if (result.lines.isEmpty) 'needsImage': true,
         });
       case 'list_blocks':
       case 'edit_page':
@@ -383,18 +452,20 @@ class LearningAccess extends ChangeNotifier {
         final limit = _integer(args, 'limit', 20, 1, 30);
         final pages = _pages(notebook).toList();
         final selected = pages.skip(offset).take(limit);
+        final previews = args['previews'] != false;
         final results = <Map<String, dynamic>>[];
         for (final page in selected) {
           final node = page.node;
-          final data = _data(page);
-          final text = learningPageText(node.title, data.blocks);
+          final data = previews ? _data(page) : null;
           results.add({
             'pageId': node.id,
             'title': _short(node.title, 200),
             'notebookId': page.notebook,
             'sectionId': node.parentId,
-            'preview': _short(text, 220),
-            'hasVisuals': _visual(data.blocks)
+            if (data != null) ...{
+              'preview': _short(learningPageText(node.title, data.blocks), 220),
+              'hasVisuals': _visual(data.blocks),
+            }
           });
         }
         return _text({
@@ -444,11 +515,27 @@ class LearningAccess extends ChangeNotifier {
         if (name == 'read_page') {
           final offset = _integer(args, 'offset', 0, 0, 100000000);
           final limit = _integer(args, 'maxChars', 6000, 256, 12000);
-          if (offset == 0 && args['ifRevision'] == revision) {
-            return _text(
-                {'pageId': node.id, 'revision': revision, 'unchanged': true});
+          final blockId = args['blockId'];
+          final blocks = blockId == null
+              ? data.blocks
+              : data.blocks.where((b) => b.id == blockId).toList();
+          if (blocks.isEmpty && blockId != null) {
+            throw const FormatException('Block unavailable.');
           }
-          final text = learningPageText(node.title, data.blocks);
+          // A block has its own revision, so a page revision cannot skip it.
+          final textRevision = blockId == null
+              ? revision
+              : sha256Hex(utf8.encode('$revision:$blockId'));
+          if (offset == 0 && args['ifRevision'] == textRevision) {
+            return _text({
+              'pageId': node.id,
+              'revision': revision,
+              if (blockId != null) 'textRevision': textRevision,
+              'unchanged': true
+            });
+          }
+          final text =
+              learningPageText(blockId == null ? node.title : '', blocks);
           if (offset > text.length) {
             throw const FormatException('Offset outside page text.');
           }
@@ -458,11 +545,12 @@ class LearningAccess extends ChangeNotifier {
             'notebookId': page.notebook,
             'title': _short(node.title, 200),
             'revision': revision,
+            if (blockId != null) 'textRevision': textRevision,
             'text': text.substring(offset, end),
             'offset': offset,
             'nextOffset': end < text.length ? end : null,
             'totalChars': text.length,
-            'hasVisuals': _visual(data.blocks),
+            'hasVisuals': _visual(blocks),
             'note':
                 'Handwriting, pictures and diagrams require read_page_image.'
           });
@@ -476,11 +564,7 @@ class LearningAccess extends ChangeNotifier {
             throw const FormatException(
                 'Provide x, y, width and height together, without sheet.');
           }
-          region = Rect.fromLTWH(
-              _integer(args, 'x', 0, -1000000, 1000000).toDouble(),
-              _integer(args, 'y', 0, -1000000, 1000000).toDouble(),
-              _integer(args, 'width', 1000, 32, 2400).toDouble(),
-              _integer(args, 'height', 1000, 32, 2400).toDouble());
+          region = _region(args);
         }
         final key =
             '${page.notebook}:${node.id}:$revision:$sheet:$size:$region';
@@ -494,6 +578,7 @@ class LearningAccess extends ChangeNotifier {
             sourceBlob: (ref) => root.blobOf(page.notebook, ref),
             linkedTitles: false,
             expandCanvas: true,
+            fitPdfToCanvas: true,
             region: region);
         final count = snapshotSheetCount(snapshot);
         if (sheet >= count) {
@@ -606,6 +691,12 @@ class LearningAccess extends ChangeNotifier {
         _tool('list_sections', 'List accessible sections in a notebook.',
             {'notebookId': _string},
             required: ['notebookId']),
+        _tool(
+            'create_notebook',
+            'Create a notebook, its first section and page. Returns IDs and revision.',
+            {'title': _string, 'sectionTitle': _string, 'pageTitle': _string},
+            required: ['title', 'pageTitle'],
+            writes: true),
         _tool('create_page', 'Create a blank page in an accessible section.',
             {'notebookId': _string, 'sectionId': _string, 'title': _string},
             required: ['notebookId', 'sectionId', 'title'], writes: true),
@@ -662,11 +753,13 @@ class LearningAccess extends ChangeNotifier {
             },
             required: ['notebookId', 'pageId', 'expectedRevision'],
             writes: true),
-        _tool(
-            'list_pages',
-            'List accessible pages with short text previews. '
-                'Follow nextOffset across the workspace.',
-            {'notebookId': _string, 'offset': _int, 'limit': _int}),
+        _tool('list_pages',
+            'List accessible pages. Set previews false when looking up IDs.', {
+          'notebookId': _string,
+          'offset': _int,
+          'limit': _int,
+          'previews': {'type': 'boolean'}
+        }),
         _tool(
             'search_pages',
             'Search shared page titles and typed/PDF text. '
@@ -676,14 +769,37 @@ class LearningAccess extends ChangeNotifier {
         _tool(
             'read_page',
             'Read text, LaTeX, tables and extracted PDF text. '
-                'Defaults to the current page. Follow nextOffset; read images for visuals.',
+                'Use blockId for one block and ifRevision with its textRevision. Follow nextOffset.',
             {
               'notebookId': _string,
               'pageId': _string,
               'offset': _int,
               'maxChars': _int,
-              'ifRevision': _string
+              'ifRevision': _string,
+              'blockId': _string,
             }),
+        _tool(
+            'read_pdf_region',
+            'Read positioned text in one PDF block crop using canvas coordinates. '
+                'If needsImage, request the same crop with read_page_image.',
+            {
+              'notebookId': _string,
+              'pageId': _string,
+              'blockId': _string,
+              'x': _int,
+              'y': _int,
+              'width': _int,
+              'height': _int
+            },
+            required: [
+              'notebookId',
+              'pageId',
+              'blockId',
+              'x',
+              'y',
+              'width',
+              'height'
+            ]),
         _tool(
             'read_page_image',
             'Read one image sheet of a shared page, including '
@@ -739,7 +855,7 @@ bool _visual(List<Block> blocks) => blocks.any((b) =>
 /// Deliberately project readable content, never stroke arrays, blobs, unknown
 /// metadata or arbitrary local file paths into the language model's context.
 String learningPageText(String title, List<Block> blocks) {
-  final out = StringBuffer('# $title\n\n');
+  final out = title.isEmpty ? StringBuffer() : StringBuffer('# $title\n\n');
   final sorted = [...blocks]
     ..sort((a, b) => a.y == b.y ? a.x.compareTo(b.x) : a.y.compareTo(b.y));
   for (final b in sorted) {

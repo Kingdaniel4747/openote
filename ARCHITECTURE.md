@@ -301,7 +301,13 @@ validiert einen Stapel in einer Arbeitskopie und speichert über den vorhandenen
 SQLite-Schreibweg. PDF- und Ink-Blobs werden in derselben Transaktion wie ihre
 Seitenreferenzen veröffentlicht. Live-Ansichten übernehmen die gespeicherte
 Änderung samt Undo-Eintrag. Der MCP-Undo hält je Seite den letzten begrenzten
-Stapel im Speicher. `get_openote_guide` erklärt die Werkzeuge und Lernabläufe.
+Stapel im Speicher. `create_notebook` speichert Abschnitt und Startseite in
+einer Transaktion und liefert IDs und Revision. `read_page` kann einen
+einzelnen Block lesen. `read_pdf_region` extrahiert Text der ausgewählten
+PDF-Folie über PDFium und gibt Positionen in Seitenkoordinaten zurück. Nach
+der Extraktion werden Zugriff und Revision erneut geprüft. Bei Scans kann
+der Client stattdessen denselben Bildausschnitt anfordern. Der kompakte
+Lern-Skill wird über `get_openote_guide` geladen.
 
 ## Build und Abhängigkeiten
 

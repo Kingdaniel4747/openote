@@ -33,6 +33,20 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - Das Study-Panel von upstream wird nicht übernommen, Daniel hat eine eigene Idee.
 
 ## Stufe 5: MCP bedient Openote
+**Stand 16.12.2026: größtenteils vorgezogen und gebaut** (Commit 7ffaa0e plus Feinschliff, Details in docs/features.md):
+- MCP startet mit Openote, verbunden wird über die Einstellungen.
+- Lesen und Bearbeiten über alle Notizbücher, mit Passcode-Schutz und gebündeltem Strg+Z.
+- PDF-Import, MyHandwrite-Tinte, Formeln und Graphen.
+- Notizbuch und Startseite werden in einem Aufruf angelegt.
+- Einzelne Blöcke und PDF-Text mit Positionen lassen sich gezielt lesen, Bildausschnitte bleiben für Scans.
+- Mitgelieferte Anleitung über `get_openote_guide`.
+
+Noch offen:
+- Lernsitzungen fortsetzbar machen: Die KI notiert auf der Lernseite kurz, was sitzt, was offen ist und was als Nächstes kommt.
+- Vorher-nachher-Messung mit demselben Arbeitsblatt: Dauer, Anzahl Aufrufe, Datenmenge.
+- Karteikarten (Stufe 4).
+
+Ursprüngliche Wünsche:
 Vorbild ist der Aufbau bei SolidCraft und den *Craft-Apps: kleine Befehle mit Suche, gebündelte Schritte und ein Skill zum Nachschlagen.
 - **Immer an**, kein An/Aus-Schalter, nur „MCP verbinden“. Der eigene MCP-Bereich oben fällt weg.
 - Die KI kann **das ganze Programm bedienen**, nicht nur lesen: Seiten, Kästen, Text, Formeln, Graphen, Tabellen, Karteikarten (z. B. „füge die Vokabeln dieser Seite ein“).

@@ -189,9 +189,9 @@ with their own or an inherited passcode stay inaccessible after you unlock
 them in Openote. Keep the token private. Copy the configuration again when
 upgrading from the earlier read-only integration.
 
-A connected client can add notes, formulas, graphs, tables and flashcards.
+A connected client can create a notebook with its starting section and page in one request. It can also add notes, formulas, graphs, tables and flashcards.
 Use a configured MyHandwrite profile for personal pen strokes. The client can
-read page images and crops of scanned worksheets, place answers on the canvas
+read positioned text from a selected printed PDF region and use image crops for scans. It can place answers on the canvas
 and import supplied PDFs up to 8 MiB and 24 sheets. A batch produces one Undo
 entry on an open page. The client can also revert the most recent small batch
 while Openote is running, provided the page has not changed since that edit.

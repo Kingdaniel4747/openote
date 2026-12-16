@@ -36,6 +36,12 @@ import 'notebook_writer.dart';
 /// readable. New writes use the original local-only layout.
 const int workspaceFormat = 2;
 
+typedef SeededNotebook = ({
+  NotebookRef notebook,
+  TreeNode section,
+  TreeNode page
+});
+
 /// Workspace + notebook persistence. One SQLite Database handle per open
 /// .onote (File Format Spec §2); workspace.json registry per spec §7.
 class Repository {
@@ -753,24 +759,61 @@ class Repository {
 
   // ── Notebooks ──────────────────────────────────────────────────────────
 
-  Future<NotebookRef> createNotebook(String title) async {
+  final _creatingNotebookTitles = <String>{};
+
+  Future<NotebookRef> createNotebook(String title) async =>
+      (await createSeededNotebook(title,
+              sectionTitle: 'Section 1', pageTitle: 'Untitled page'))
+          .notebook;
+
+  Future<SeededNotebook> createSeededNotebook(String title,
+      {required String sectionTitle, required String pageTitle}) async {
     title = _validatedNotebookTitle(title);
+    final key = title.toLowerCase();
     _ensureNotebookTitleAvailable(title);
-    final id = newId();
-    final file = _newNotebookPath(title);
-    await Directory(p.dirname(file)).create(recursive: true);
-    final ref = NotebookRef(id: id, file: file, title: title);
-    notebooks.add(ref);
-    _open[id] = openOnote(file, notebookId: id, title: title);
-    // Seed a first section + page so the notebook is immediately usable.
-    final section =
-        upsertNode(id, TreeNode(kind: NodeKind.section, title: 'Section 1'));
-    upsertNode(
-        id,
-        TreeNode(
-            kind: NodeKind.page, parentId: section.id, title: 'Untitled page'));
-    await _saveNow();
-    return ref;
+    if (!_creatingNotebookTitles.add(key)) {
+      throw StateError('A notebook with this name is being created.');
+    }
+    try {
+      final id = newId();
+      final file = _newNotebookPath(title);
+      await Directory(p.dirname(file)).create(recursive: true);
+      final ref = NotebookRef(id: id, file: file, title: title);
+      final db = openOnote(file, notebookId: id, title: title);
+      final writer = NotebookWriter(db);
+      final section = TreeNode(kind: NodeKind.section, title: sectionTitle);
+      final page =
+          TreeNode(kind: NodeKind.page, parentId: section.id, title: pageTitle);
+      try {
+        writer.runInTransaction(() {
+          writer.upsertNode(section);
+          writer.upsertNode(page);
+        });
+      } catch (_) {
+        db.dispose();
+        rethrow;
+      }
+      notebooks.add(ref);
+      _open[id] = db;
+      try {
+        await _saveNow();
+      } catch (_) {
+        // Not in the registry: undo, so no half-made notebook stays visible.
+        notebooks.remove(ref);
+        _open.remove(id)?.dispose();
+        for (final suffix in ['', '-wal', '-shm', '-journal']) {
+          try {
+            File('$file$suffix').deleteSync();
+          } on FileSystemException {
+            // Keep the original storage error.
+          }
+        }
+        rethrow;
+      }
+      return (notebook: ref, section: section, page: page);
+    } finally {
+      _creatingNotebookTitles.remove(key);
+    }
   }
 
   Future<NotebookRef> createImportedNotebook(String title) =>
@@ -1153,7 +1196,8 @@ class Repository {
         ? Directory(p.dirname(ref.file))
             .listSync(recursive: true)
             .whereType<File>()
-        : [File(ref.file), File('${ref.file}-wal')].where((f) => f.existsSync());
+        : [File(ref.file), File('${ref.file}-wal')]
+            .where((f) => f.existsSync());
     for (final f in files) {
       final size = f.lengthSync();
       total += size;

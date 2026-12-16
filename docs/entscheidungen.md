@@ -37,3 +37,4 @@
 - Die Systemzwischenablage markiert Openote-Kopien mit einer ID. Damit haben ausgewählte Kästen Vorrang vor altem Clipboard-Inhalt und ein später extern kopiertes Bild bleibt als solches einfügbar.
 - MCP startet lokal mit Openote und lädt Notizbuchdaten auf Anfrage. Der Wechsel zu Schreibrechten erneuert bestehende Nur-Lese-Zugangsdaten. Die Verbindung liegt in den Einstellungen (16.12.2026).
 - MCP bearbeitet Seiten anhand einer Inhaltsrevision. Seitenänderungen und neue Blobs werden zusammen gespeichert. Paket-Undo ist an die unveränderte Folgerevision gebunden (16.12.2026).
+- Für MCP-Lernabläufe liefert die Neuanlage von Notizbuch und Startseite sofort IDs und Revision. PDF-Text wird lokal mit Positionen aus dem angeforderten Ausschnitt gelesen. Ein Bildausschnitt bleibt für Scans und optische Kontrolle verfügbar (16.12.2026).

@@ -1,7 +1,8 @@
 # Status
 Stand: 16.12.2026
 ## Zuletzt gemacht
-- Lokaler MCP-Dienst startet mit Openote. Verbindung über die Einstellungen. Notizbuchübergreifendes Lesen und Bearbeiten mit Passcode-Schutz, gruppiertem Undo, PDF-Drucken und MyHandwrite. Flutter-Tests mit 2.722 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen.
+- Die lokale Codex-MCP-Verbindung im laufenden Windows-Flutter-Build verifiziert. Codex hat eine isolierte Testseite erstellt, beschrieben und wieder ausgelesen. Ein echtes PDF mit Wertetabelle wurde auf derselben Seite per MCP importiert. Die vier MyHandwrite-Antworten, der Lösungsweg, die Formel und der Graph wurden im gerenderten Seitenausschnitt geprüft.
+- Lokaler MCP-Dienst startet mit Openote. Verbindung über die Einstellungen. Notizbuchübergreifendes Lesen und Bearbeiten mit Passcode-Schutz, gruppiertem Undo, PDF-Drucken und MyHandwrite. Flutter-Tests mit 2.722 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen. Zusätzlich in einer separaten Windows-Flutter-Instanz mit Wegwerfnotizen geprüft: notizbuchübergreifende Bearbeitung, Strg+Z, direkter und geerbter Passcode nach lokalem Entsperren sowie nativer PDFium-Ausschnitt mit MyHandwrite und Formel.
 - Strg+C und Strg+V für gemischte Kastenauswahlen zwischen Seiten geprüft, einschließlich einer neuen Seite mit fokussiertem Titel. Flutter-Tests mit 2.718 bestandenen und 20 übersprungenen Tests. Analyse ohne Fehler oder Warnungen (203 Hinweise).
 - Feinschliff nach Daniels Test. Seitenkacheln mit Abstand, Seitengriffe auf Strichmitte, ein Eckgriff für Skalieren und Drehen. Schreibleiste oben gekürzt und links mit drei Farbspalten.
 - Objekt-Raster durch dauerhaft aktive Kanten- und Größenhilfen ersetzt. Kamerafotos öffnen direkt den Zuschnitt mit Lupe. Browser-Ende-zu-Ende-Test und beide Schreibleisten-Screenshots geprüft.
@@ -17,7 +18,6 @@ Stand: 16.12.2026
 
 ## Nächste Schritte
 - Daniel prüft Paket 1 in der App und trägt „Getestet“ in docs/paket-1.md ein. Den neuen Zuschnitt auf dem Handy und die übrigen Nachbesserungen prüfen.
-- MCP im Desktop-Client prüfen. Verbindung nach dem Token-Wechsel neu kopieren. PDF-Rendering und Handschrift mit einem Testnotizbuch ausprobieren.
 - Danach: Server/Sync, Web und übrige Vorhaben aus docs/ideen.md.
 - Restliche Geräteprüfungen aus TASKS.md („Als Nächstes“); Touch-Korrekturen vom 11.12. von Daniel am 12.12. geprüft, laufen
 - Auf GitHub 3–5 Issues als „good first issue“ markieren
