@@ -1,5 +1,6 @@
 # Entscheidungen
-- Windows hat Vorrang (Stift und Touch auf Galaxy Book 360); Android nur Scanner.
+- Windows hat Vorrang für Stift und Touch auf dem Galaxy Book 360.
+- Handy-Scans laufen über einen kurzlebigen QR-Link im lokalen Netz. Der Datei- und Kamera-Picker im Browser funktioniert auf Android und iPhone und ersetzt die Scanner-App.
 - Kein Benutzerkonto, kein Cloudserver, kein eingebautes KI-Modell.
 - Bewusst entfernte Funktionen nicht wieder einbauen (Liste in PRODUCT.md).
 - Neue Funktionen und größere Umbauten nur auf konkreten Wunsch.
@@ -22,9 +23,11 @@
 - Mathe-Dateien 1:1 von upstream übernommen; deren Übersetzungsaufrufe (`L.of`) laufen über einen kleinen Adapter auf unser `tr()` (l10n/l10n.dart) statt upstreams generierter Übersetzung (E1–E5, 15.12.2026).
 - Graph zoomt weiter nur mit Umschalt+Mausrad; Strg+Rad und Rad gehören der Seite (unsere Regel, gegen upstream behalten, 15.12.2026).
 - Upstream-Oberfläche mit kompakten Symbolknöpfen übernommen. Export bleibt im Seitenmenü, Tabellen bleiben eigene Kästen und Sync, Harper sowie Willkommenstour wurden ausgelassen (16.12.2026).
-- Verschiebeleiste im Aussehen von upstream, aber 30 px hoch statt 16 px und unsere Größengriffe behalten; Drehknopf sitzt in der Leiste statt in der Ecke (Daniel, 16.12.2026).
+- Die 30 px hohe Verschiebeleiste behält Duplizieren und Löschen. Skalieren am Eckgriff und Drehen am schmalen Ring darum nutzen getrennte Trefferbereiche (Paket 1, 16.12.2026).
 - Start-Tab von upstream nur nachgebaut, nicht kopiert: gleiche Funktionen und Optik, aber mit unseren Funktionen und `FixedToolbar` (Daniel, 16.12.2026). Fälligkeitsdatum für Tags nicht übernommen.
 - Formelleiste bleibt Zusatzzeile unter der Werkzeugleiste (nicht wie upstream in der Leiste); im Schreibmodus schwebt sie unten über der Seite, damit nichts springt (Daniel, 16.12.2026).
 - Upstream-Abgleich gegen v1.0.3 (4beb706) abgeschlossen; der nächste Abgleich sieht nur Änderungen danach an und fragt nichts aus „Fest bei uns“ neu (16.12.2026).
 - Rust-Merge für Seiten (`mergeMirrors`) bleibt trotz fehlendem Sync, weil Daniel einen eigenen Sync plant (16.12.2026).
 - Wünsche werden erst in docs/ideen.md gesammelt und im neuen Chat brainstormt, bevor gebaut wird (Daniel, 16.12.2026).
+- Der Kalender-Zähler berücksichtigt offene Aufgaben und Prüfungen ab Fälligkeit sowie wartende Erinnerungen. Der Tageswechsel aktualisiert die Anzeige (Paket 1, 16.12.2026).
+- Der Release-Workflow verpackt Windows, macOS und Linux. Der Handy-Scanner ist ein Asset der Desktop-App (Paket 1, 16.12.2026).
