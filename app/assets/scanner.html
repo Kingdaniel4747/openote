@@ -218,13 +218,13 @@
           byId('pick-files').focus();
         });
         remove.setAttribute('aria-label', t('Remove ', 'Entfernen: ') + entry.file.name);
-        remove.disabled = busy;
+        remove.disabled = busy || entry.awaitingAck;
         row.append(name);
         const actions = document.createElement('div');
         actions.className = 'row-actions';
         if (entry.url) {
           const crop = action(t('Crop', 'Zuschneiden'), () => openCrop(entry));
-          crop.disabled = busy;
+          crop.disabled = busy || entry.awaitingAck;
           actions.append(crop);
         }
         actions.append(remove);
@@ -518,12 +518,14 @@
           }
           const filename = file.type === entry.mime ? entry.file.name :
             entry.file.name.replace(/\.[^.]*$/, '') + '.jpg';
+          entry.awaitingAck = true;
           const response = await request('/v1/scan', {
             'Content-Type': file.type,
             'X-Openote-Filename': encodeURIComponent(filename),
             'X-Openote-Upload-Id': entry.id,
           }, file);
           if (!response.ok) {
+            entry.awaitingAck = false;
             error = entry.file.name + ' · ' + failure(response.status);
             break;
           }
