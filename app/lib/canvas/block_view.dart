@@ -77,6 +77,7 @@ double? autoWidthEdgeCap({
 /// hit-testable, while the content still paints at exactly (b.x, b.y).
 const double _kChromePad = 8;
 const double _kCornerHandle = 14;
+const double _kEdgeHitHalfWidth = 7;
 const double _kCornerPad = _kCornerHandle;
 
 /// Height of the move bar — the strip above the content that is the ONLY place
@@ -952,7 +953,8 @@ class _BlockViewState extends State<BlockView> {
                     : (dark ? .08 : .05)),
         boxFill);
     // Handles belong to the outline they sit on.
-    final handleColor = selected || editing ? primaryColor : hoverFrame;
+    final handleColor =
+        (selected || editing ? primaryColor : hoverFrame).withValues(alpha: 1);
 
     const devices = {
       // Trackpad two-finger scrolls arrive as PointerPanZoom events, which
@@ -1228,10 +1230,10 @@ class _BlockViewState extends State<BlockView> {
                 // inside the box.
                 if (showResize) ...[
                   Positioned(
-                    right: _kCornerPad - _kChromePad,
+                    right: _kCornerPad - _kEdgeHitHalfWidth,
                     top: _kBarH,
-                    bottom: _kCornerPad - _kChromePad,
-                    width: _kChromePad + 6,
+                    bottom: _kCornerPad,
+                    width: 2 * _kEdgeHitHalfWidth,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.resizeLeftRight,
                       child: GestureDetector(
@@ -1263,16 +1265,16 @@ class _BlockViewState extends State<BlockView> {
                       ),
                     ),
                   ),
-                  // Bottom edge and corner (CANVAS-4). Only offered when the
+                  // Bottom edge (CANVAS-4). Only offered when the
                   // block has a real height to drive: an auto-height text box
                   // is sized by its content, and a handle that fought the text
                   // would be a control that appears not to work.
                   if (_canResizeHeight) ...[
                     Positioned(
                       left: _kChromePad,
-                      right: _kCornerPad + 12,
-                      bottom: _kCornerPad - _kChromePad,
-                      height: _kChromePad + 6,
+                      right: _kCornerPad,
+                      bottom: _kCornerPad - _kEdgeHitHalfWidth,
+                      height: 2 * _kEdgeHitHalfWidth,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.resizeUpDown,
                         child: GestureDetector(

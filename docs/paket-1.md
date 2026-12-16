@@ -12,7 +12,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 3 | „Zuletzt“ im Navigator entfernt, nur der Papierkorb bleibt unten | ✔ 3847dc3 | | |
 | 4 | Eingeklappter Navigator: Seiten-Kacheln so groß wie eine Seitenzeile | ✔ b6cf86c | | |
 | 5 | „+ Neue Seite“ direkt unter der letzten Seite | ✔ f00c964 | | |
-| 6 | Eckgriff sitzt außen auf der Ecke | | | |
+| 6 | Eckgriff sitzt außen auf der Ecke | ✔ cb55636 | | |
 | 7 | Ovale Seitengriffe mittig auf der Linie und deckend | | | |
 | 8 | Drehknopf in der Leiste weg, Eckgriff skaliert und dreht | | | |
 | 9 | Schreibmodus-Leiste: alles sichtbar, Beschriftung unten | | | |
