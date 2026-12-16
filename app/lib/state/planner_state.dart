@@ -711,6 +711,7 @@ class PlannerState extends ChangeNotifier {
   // times a day to answer "no" 86,399 of them.
 
   Timer? _timer;
+  String? _schedulerDay;
 
   /// Alerts that have come due and not yet been dealt with. The popup and the
   /// panel banner both read this; nothing else may mutate it.
@@ -765,6 +766,7 @@ class PlannerState extends ChangeNotifier {
   /// for the rest of the day. Anything already started is marked seen instead.
   void startScheduler({DateTime? now}) {
     final at = now ?? DateTime.now();
+    _schedulerDay = dayKey(at);
     final missed = reminders.missedWhileAway(at, staleAfter: Duration.zero);
     if (missed.isNotEmpty) {
       pendingAlerts.addAll(missed.map(_alertForReminder));
@@ -793,6 +795,10 @@ class PlannerState extends ChangeNotifier {
     var next = reminders.nextDueAt(now);
     final event = _nextEventAlertAt(now);
     if (event != null && (next == null || event.isBefore(next))) next = event;
+    if (_schedulerDay != null) {
+      final midnight = DateTime(now.year, now.month, now.day + 1);
+      if (next == null || midnight.isBefore(next)) next = midnight;
+    }
     if (next == null) return;
     // Clamped: a `Timer` with a multi-week duration is a long time to trust a
     // suspended laptop's clock, and re-checking hourly costs nothing. The
@@ -805,6 +811,9 @@ class PlannerState extends ChangeNotifier {
 
   void _tick() {
     final now = DateTime.now();
+    final day = dayKey(now);
+    final dayChanged = _schedulerDay != null && _schedulerDay != day;
+    if (dayChanged) _schedulerDay = day;
     var fired = false;
 
     final due = reminders.due(now);
@@ -830,7 +839,7 @@ class PlannerState extends ChangeNotifier {
     if (fired) _persistFired(now);
 
     _arm(now);
-    if (fired) notifyListeners();
+    if (fired || dayChanged) notifyListeners();
   }
 
   // ── Event alerts ─────────────────────────────────────────────────────

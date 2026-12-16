@@ -241,7 +241,7 @@ void main() {
     await app.addPage();
     final current = app.pageId;
     expect(current, isNot(paired.id));
-    app.setPdfEditorView(true);
+    app.pageProps.layout = 'pdf';
 
     await expectLater(
       importScannerUpload(app, notebookId: notebook.id, pageId: paired.id,

@@ -180,6 +180,8 @@ class _AppShellState extends State<AppShell> {
 
   Offset _writingToolbarOffset = Offset.zero;
   _WritingToolbarDock _writingToolbarDock = _WritingToolbarDock.floating;
+  final _writingToolbarGeometry = GlobalKey();
+  double? _writingToolbarHorizontalHeight;
   bool _writingToolbarPlaced = false;
   Offset? _writingToolbarDragStart;
   Offset? _writingToolbarDragOrigin;
@@ -1375,9 +1377,23 @@ class _AppShellState extends State<AppShell> {
                       dockedVertical || _writingToolbarFloatingVertical;
                   final toolbarWidth =
                       vertical ? OnoteSize.writingRail : horizontalWidth;
+                  final horizontalHeight = math.min(
+                      _writingToolbarHorizontalHeight ?? OnoteSize.ribbon,
+                      horizontalMaxHeight);
                   final toolbarHeight = vertical
                       ? math.min(760.0, constraints.maxHeight - 16)
-                      : horizontalMaxHeight;
+                      : horizontalHeight;
+                  if (!vertical) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted || !app.writingMode ||
+                          _writingToolbarDock != _WritingToolbarDock.floating ||
+                          _writingToolbarFloatingVertical) return;
+                      final height = _writingToolbarGeometry.currentContext?.size?.height;
+                      if (height != null && height != _writingToolbarHorizontalHeight) {
+                        setState(() => _writingToolbarHorizontalHeight = height);
+                      }
+                    });
+                  }
                   const edgeZone = 42.0;
                   const cornerZone = 88.0;
                   const undockDistance = 44.0;
@@ -1407,7 +1423,7 @@ class _AppShellState extends State<AppShell> {
 
                   bool isCorner(double y) =>
                       y <= cornerZone ||
-                      y + OnoteSize.ribbon >= constraints.maxHeight - cornerZone;
+                      y + horizontalHeight >= constraints.maxHeight - cornerZone;
 
                   _WritingToolbarDock? dockAt(Offset position) {
                     // Corners are explicitly a floating state. This avoids a
@@ -1524,6 +1540,7 @@ class _AppShellState extends State<AppShell> {
                           clipBehavior: Clip.antiAlias,
                           borderRadius: BorderRadius.circular(12),
                           child: AnimatedContainer(
+                            key: _writingToolbarGeometry,
                             duration: Duration.zero,
                             curve: Curves.easeOutCubic,
                             width: toolbarWidth,
@@ -1589,6 +1606,7 @@ class _AppShellState extends State<AppShell> {
           );
         }
         _writingToolbarPlaced = false;
+        _writingToolbarHorizontalHeight = null;
         _writingToolbarDock = _WritingToolbarDock.floating;
         _writingToolbarDragStart = null;
         _writingToolbarDragOrigin = null;
