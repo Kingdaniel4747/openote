@@ -16,7 +16,7 @@ Der bauende Chat trägt **Gebaut** ein (✔ plus Commit). Daniel testet in der A
 | 7 | Ovale Seitengriffe mittig auf der Linie und deckend | ✔ 0729a40 | | |
 | 8 | Drehknopf in der Leiste weg, Eckgriff skaliert und dreht | ✔ d5b7d5a | | |
 | 9 | Schreibmodus-Leiste: alles sichtbar, Beschriftung unten | ✔ ad06462 | | |
-| 10 | Schreibmodus-Leiste links (senkrecht): lesbar, nichts gequetscht | | | |
+| 10 | Schreibmodus-Leiste links (senkrecht): lesbar, nichts gequetscht | ✔ 1d809f9 | | |
 | 11 | Kalender-Zähler zeigt keine dauerhafte „1“ mehr | | | |
 | 12 | Einfügen ▸ Handy: QR-Code öffnet eine Webseite (Android und iPhone) | | | |
 | 13 | Webseite: Foto aufnehmen, mehrere Bilder/PDFs wählen | | | |

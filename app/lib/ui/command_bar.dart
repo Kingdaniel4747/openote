@@ -101,14 +101,13 @@ class _PlannerButton extends StatelessWidget {
   );
 
   Widget _buildButton(BuildContext context, Widget? child) {
-    final count = app.planner
-        .agenda()
-        .where((item) => !item.done && item.kind.name != 'event')
-        .length;
+    final (:count, :overdue) = app.planner.badge();
+    final scheme = Theme.of(context).colorScheme;
     return Stack(clipBehavior: Clip.none, children: [
       IconButton(
         icon: const Icon(Icons.calendar_month_outlined, size: 18),
-        tooltip: 'Hausaufgaben, To-dos und Klausuren',
+        tooltip: tr(context,
+            'Due today or overdue: tasks and exams, plus waiting reminders'),
         isSelected: app.showPlannerPanel,
         visualDensity: VisualDensity.compact,
         onPressed: app.togglePlannerPanel,
@@ -122,16 +121,16 @@ class _PlannerButton extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 14),
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
+                color: overdue ? scheme.error : scheme.primary,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text('$count',
+              child: Text(count > 9 ? '9+' : '$count',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 9,
                       height: 1,
                       fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onPrimary)),
+                      color: overdue ? scheme.onError : scheme.onPrimary)),
             ),
           ),
         ),

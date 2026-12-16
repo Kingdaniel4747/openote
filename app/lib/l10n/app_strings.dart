@@ -408,6 +408,11 @@ const german = <String, String>{
   'Paste': 'Einfügen',
   'Delete': 'Löschen',
   'Edit': 'Bearbeiten',
+  'Due today or overdue: tasks and exams, plus waiting reminders':
+      'Heute fällige oder überfällige Aufgaben und Klausuren sowie wartende Erinnerungen',
+  'Select': 'Auswahl',
+  'Lasso': 'Lasso',
+  'Shapes': 'Formen',
   'Pen width': 'Stiftdicke',
   'Eraser size': 'Radierergröße',
   'Sample': 'Pipette',

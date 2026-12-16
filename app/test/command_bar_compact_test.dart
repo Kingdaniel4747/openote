@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openote/model/models.dart';
 import 'package:openote/state/app_state.dart';
 import 'package:openote/store/repository.dart';
 import 'package:openote/ui/command_bar.dart';
@@ -134,22 +135,41 @@ void main() {
     app.cancelPendingSave();
   });
 
-  testWidgets('planner badge counts unfinished homework on every page',
+  testWidgets('planner badge counts due items and pending reminders',
       (tester) async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     await pump(tester, const Size(2600, 1200));
+    addTearDown(app.planner.dispose);
 
+    final now = DateTime.now();
+    final section = app.nodes.firstWhere((node) => node.kind == NodeKind.section);
     app.planner.reminders.add(
-      text: 'Finish worksheet',
-      at: DateTime.now().add(const Duration(days: 10)),
-      notebookId: app.notebookId,
-      pageId: app.pageId,
+      text: 'Future reminder',
+      at: now.add(const Duration(days: 10)),
     );
+    app.study.setExamDate(section.id, now.add(const Duration(days: 1)));
     await tester.pumpAndSettle();
+    expect(find.byTooltip(
+        'Due today or overdue: tasks and exams, plus waiting reminders'),
+        findsOneWidget);
+    expect(find.text('1'), findsNothing);
 
-    expect(
-        find.byTooltip('Hausaufgaben, To-dos und Klausuren'), findsOneWidget);
+    app.study.setExamDate(section.id, now);
+    await tester.pumpAndSettle();
+    expect(app.planner.badge(now: now), (count: 1, overdue: false));
     expect(find.text('1'), findsOneWidget);
+
+    app.study.setExamDate(section.id, now.subtract(const Duration(days: 2)));
+    for (var index = 0; index < 9; index++) {
+      app.planner.reminders.add(
+        text: 'Waiting reminder $index',
+        at: now.subtract(const Duration(minutes: 5)),
+      );
+    }
+    app.planner.startScheduler(now: now);
+    await tester.pumpAndSettle();
+    expect(app.planner.badge(now: now), (count: 10, overdue: true));
+    expect(find.text('9+'), findsOneWidget);
     app.planner.dispose();
     app.cancelPendingSave();
   });

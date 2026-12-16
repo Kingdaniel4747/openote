@@ -437,6 +437,23 @@ class PlannerState extends ChangeNotifier {
     return out;
   }
 
+  ({int count, bool overdue}) badge({DateTime? now}) {
+    final at = now ?? DateTime.now();
+    var count = pendingAlerts
+        .where((alert) => alert.source == AlertSource.reminder)
+        .length;
+    var overdue = false;
+    for (final item in agenda(now: at)) {
+      if (item.kind != DatedKind.task && item.kind != DatedKind.exam) continue;
+      final bucket = bucketFor(item, at);
+      if (bucket == AgendaBucket.overdue) overdue = true;
+      if (bucket == AgendaBucket.today || bucket == AgendaBucket.overdue) {
+        count++;
+      }
+    }
+    return (count: count, overdue: overdue);
+  }
+
   /// The agenda, bucketed and sorted — what the panel renders.
   List<AgendaSection> sections({DateTime? now}) =>
       groupAgenda(agenda(now: now), now ?? DateTime.now());
