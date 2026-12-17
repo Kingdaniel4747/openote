@@ -333,7 +333,12 @@ gespeicherte Anmeldung geht es zurück zur Anmeldeseite. Abmelden löscht die
 Marke und lädt neu. `ui/web_first_sign_in.dart` zeigt nur noch das Warten auf
 die ersten Notizbücher. Der Server setzt auf jede Antwort Schutz-Header
 (`api.rs` `protect`: CSP ohne Inline-Skripte, kein Einbetten, `nosniff`,
-`no-referrer`). Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
+`no-referrer`, alles nur von `'self'`). Der Browser lädt nichts von anderen
+Seiten: CI baut mit `flutter build web --no-web-resources-cdn` (CanvasKit liegt
+unter `/canvaskit/`) und legt die Ersatzschriften (Noto für Asien, Emoji,
+seltene Schriften), deren Pfade in `main.dart.js` stehen, unter `/noto/` ab;
+`flutter_bootstrap.js` setzt `fontFallbackBaseUrl: 'noto/'`. Bauen: `flutter
+build web --no-web-resources-cdn` in `app/` (CI in `server.yml`). Nie
 `flutter create --platforms=web`: das überschreibt die Desktop-Plugin-Listen.
 
 ## Handy-Scanner

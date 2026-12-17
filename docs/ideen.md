@@ -4,8 +4,7 @@ Stand: 16.12.2026. **Was jetzt gebaut wird, steht in docs/paket-1.md.** Hier ste
 Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web, Karteikarten, MCP, Backup.
 
 **Als Nächstes (Daniel, 17.12.2026), in dieser Reihenfolge, jeweils erst brainstormen:**
-1. Zwei kleine Sachen für die Browser-Ansicht:
-   - **100 % lokal:** Der Browser lädt nichts mehr von Google (Zeichenmotor CanvasKit und Ersatzschriften liegen heute auf gstatic.com). Alles kommt ins Image. Die Größe ist egal. Danach die CSP in `rust/onote_server/src/api.rs` auf `'self'` einschränken.
+1. Browser-Ansicht (100 % lokal ist erledigt, 17.12.2026):
    - **Hinweis „Als App installieren“** am Handy: wie man Openote auf den Startbildschirm legt.
 2. Stufe 3b: Bearbeiten im Browser.
 3. Stufe 4: Karteikarten/Vokabeln (zuletzt).

@@ -6,7 +6,10 @@
 _flutter.loader.load({
   onEntrypointLoaded: async function (engineInitializer) {
     await window.openoteReady;
-    const appRunner = await engineInitializer.initializeEngine();
+    const appRunner = await engineInitializer.initializeEngine({
+      // Fallback fonts come from this server (bundled by CI), not Google.
+      fontFallbackBaseUrl: 'noto/',
+    });
     await appRunner.runApp();
   },
 });
