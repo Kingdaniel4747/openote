@@ -1,6 +1,7 @@
 # Status
 Stand: 17.12.2026
 ## Zuletzt gemacht
+- 17.12.2026: Branch `feat/login-schlicht`: Anmeldeseite neu, „dunkel & schlicht“ (Daniels Wahl nach unslop-Befund): kein violettes Leuchten, kein Glas, Karte mit feiner Linie, Knopf hell/dunkel statt violett, Titel „Anmelden“. Lokal hell, dunkel und Handy geprüft. Dazu PR #15: Ersatzschriften im Image lesbar (auf Daniels Server kamen alle als 404).
 - 17.12.2026: Branch `feat/web-lokal`: Browser-Ansicht 100 % lokal. CI baut ohne CDN und packt alle 728 Ersatzschriften (37 MB) ins Image, CSP nur noch `'self'`. Lokal geprüft: Emoji und Chinesisch/Japanisch/Koreanisch werden gezeichnet, keine Anfrage an fremde Server. 19 Rust-Tests grün.
 - 17.12.2026: Browser-Ansicht (Stufe 3a, PR #12) von Daniel auf seinem Server getestet und in `master` gemergt; Image `:latest` aus `master` neu gebaut.
 - 17.12.2026: Browser-Anmeldung als echte HTML-Seite (Logo, Glas-Karte, große Felder, 2FA-Schritt, hell/dunkel): Bitwarden und Rechtsklick-Einfügen funktionieren, erscheint sofort. Server setzt Schutz-Header (CSP, kein Einbetten). Alter Service-Worker wird entfernt.
