@@ -1,13 +1,14 @@
 name: Sync server
 
-# Tests and builds the Docker image on every change to the server. The image is
-# only published when started by hand ("Run workflow").
+# Tests and builds the Docker image on every change to the server or the app
+# (the image serves the browser view). The image is only published when started
+# by hand ("Run workflow").
 on:
   pull_request:
-    paths: ['rust/onote_server/**', '.github/workflows/server.yml']
+    paths: ['rust/onote_server/**', 'app/lib/**', 'app/web/**', 'app/pubspec.*', '.github/workflows/server.yml']
   push:
     branches: [master]
-    paths: ['rust/onote_server/**', '.github/workflows/server.yml']
+    paths: ['rust/onote_server/**', 'app/lib/**', 'app/web/**', 'app/pubspec.*', '.github/workflows/server.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -28,6 +29,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.8
+          cache: true
+      - name: Build the browser view
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build web --release
+          # Pub get must not touch the desktop plugin lists (never run
+          # `flutter create --platforms=web`, which rewrites them).
+          git diff --exit-code -- windows linux macos
+      - name: Put it into the image, with gzip copies
+        run: |
+          cp -r ../../app/build/web/. web/
+          find web -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.json' \
+            -o -name '*.html' -o -name '*.css' -o -name '*.ttf' -o -name '*.otf' \) -exec gzip -k -9 {} \;
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         if: inputs.publish
