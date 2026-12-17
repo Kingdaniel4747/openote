@@ -89,19 +89,22 @@ class FakeApi implements SyncApi {
 }
 
 class Device implements SyncHost {
-  Device(this.dir, this.repo, FakeServer server) {
+  Device(this.dir, this.repo, FakeServer server, {bool sendChanges = true}) {
     sync = SyncService(repo, this,
-        stateDir: Directory('${dir.path}/state'), apiFactory: (_, __) => FakeApi(server));
+        stateDir: Directory('${dir.path}/state'),
+        apiFactory: (_, __) => FakeApi(server),
+        sendChanges: sendChanges);
   }
   final Directory dir;
   final Repository repo;
   late final SyncService sync;
   bool busy = false;
 
-  static Future<Device> open(FakeServer server) async {
+  /// [sendChanges] false is the browser view: it only reads.
+  static Future<Device> open(FakeServer server, {bool sendChanges = true}) async {
     final dir = Directory.systemTemp.createTempSync('onote_sync_');
     final repo = await Repository.openAt(Directory('${dir.path}/notes'));
-    final device = Device(dir, repo, server);
+    final device = Device(dir, repo, server, sendChanges: sendChanges);
     // Pretend we are signed in.
     device.sync.debugSignIn();
     return device;
@@ -215,6 +218,47 @@ void main() {
     expect(server.blobs[hash], png);
     await desktop.sync.syncNow();
     expect(desktop.repo.getBlob(s.nb, hash), png);
+  });
+
+  test('the browser view reads but never sends, and fetches pictures on demand', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final s = await seed();
+    final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 5, 6, 7, 8]);
+    final hash = laptop.repo.putBlob(s.nb, png, 'image/png');
+    laptop.repo.writePage(
+        s.nb,
+        s.page,
+        [
+          text('a', 'f(x)=x²', 1),
+          Block(id: 'img', type: BlockType.image, x: 40, y: 200, w: 100, h: 100, content: {'blob': 'sha256:$hash'})
+            ..updatedAt = 2,
+        ],
+        PageProps());
+    await laptop.sync.syncNow();
+
+    final browser = await Device.open(server, sendChanges: false);
+    addTearDown(browser.close);
+    await browser.sync.syncNow();
+    expect(browser.repo.readPage(s.nb, s.page).blocks.map((b) => b.id), ['a', 'img']);
+    // Only the page text came down; the picture waits until it is shown.
+    expect(browser.repo.getBlob(s.nb, hash), isNull);
+
+    // Whatever changes in the browser's store never reaches the server.
+    final before = server.rev;
+    browser.repo.writePage(s.nb, s.page, [text('a', 'browser', 9)], PageProps());
+    await browser.repo.trashNotebook(s.nb);
+    await browser.sync.syncNow();
+    expect(server.rev, before);
+
+    final browser2 = await Device.open(server, sendChanges: false);
+    addTearDown(browser2.close);
+    await browser2.sync.syncNow();
+    var arrived = 0;
+    browser2.sync.fetchFile(s.nb, 'sha256:$hash', () => arrived++);
+    browser2.sync.fetchFile(s.nb, 'sha256:$hash', () => arrived++); // asked once
+    await pumpEventQueue();
+    expect(browser2.repo.getBlob(s.nb, hash), png);
+    expect(arrived, 1);
   });
 
   test('a busy editor delays the change instead of losing it', () async {
