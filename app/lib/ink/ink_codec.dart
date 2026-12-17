@@ -39,6 +39,9 @@ import 'dart:io' show ZLibCodec;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' as archive;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../model/models.dart';
 
 /// The mime type these blobs are stored under, beside the container's images.
@@ -106,12 +109,16 @@ class _Reader {
     return d[_i++];
   }
 
+  // Plain arithmetic, no bit operators: in a browser Dart's `<<`, `>>>` and
+  // `^` work on 32 bits and come out unsigned, which turned every negative
+  // step of a stroke into a jump of four billion units.
   int uvar() {
-    var result = 0, shift = 0;
+    var result = 0, unit = 1, shift = 0;
     while (true) {
       final b = u8();
-      result |= (b & 0x7F) << shift;
+      result += (b & 0x7F) * unit;
       if (b < 0x80) return result;
+      unit *= 128;
       shift += 7;
       if (shift > 63) throw const FormatException('ink: varint too long');
     }
@@ -119,7 +126,8 @@ class _Reader {
 
   int svar() {
     final u = uvar();
-    return (u >>> 1) ^ -(u & 1);
+    final half = u ~/ 2;
+    return u.isOdd ? -half - 1 : half;
   }
 }
 
@@ -396,7 +404,13 @@ abstract final class InkCodec {
     final rest = Uint8List.sublistView(bytes, 6);
     return switch (method) {
       0 => (rest, version),
-      1 => (Uint8List.fromList(_zlib.decode(rest)), version),
+      // dart:io has no zlib in a browser; the pure-Dart one reads the same.
+      1 => (
+          Uint8List.fromList(kIsWeb
+              ? const archive.ZLibDecoder().decodeBytes(rest)
+              : _zlib.decode(rest)),
+          version
+        ),
       _ => throw FormatException('ink: unknown compression $method'),
     };
   }

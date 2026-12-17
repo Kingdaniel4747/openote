@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openote/ink/ink_storage.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/store/notebook_writer.dart' show sha256Hex;
 import 'package:openote/store/repository.dart';
@@ -267,6 +268,38 @@ void main() {
     browser2.sync.fetchFile('sha256:${'0' * 64}', (_) => missing++);
     await pumpEventQueue();
     expect(missing, 0);
+  });
+
+  test('the browser view brings handwriting along with its page, but not pictures', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final s = await seed();
+    final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9]);
+    final pic = laptop.repo.putBlob(s.nb, png, 'image/png');
+    final ink = InkStorage.persistAll([
+      Block(id: 'ink', type: BlockType.ink, x: 0, y: 0, w: 50, h: 50, content: {
+        'strokes': [
+          Stroke(tool: 'pen', colorHex: '#000000', size: 2, x: [0, 10], y: [0, 10], p: [.5, .5], t: [0, 8]).toJson()
+        ]
+      })
+        ..updatedAt = 1,
+    ], (bytes) => laptop.repo.putBlob(s.nb, bytes, 'application/octet-stream'));
+    laptop.repo.writePage(
+        s.nb,
+        s.page,
+        [
+          ...ink,
+          Block(id: 'img', type: BlockType.image, x: 0, y: 99, w: 9, h: 9, content: {'blob': 'sha256:$pic'})
+            ..updatedAt = 2,
+        ],
+        PageProps());
+    await laptop.sync.syncNow();
+
+    final browser = await Device.open(server, sendChanges: false);
+    addTearDown(browser.close);
+    await browser.sync.syncNow();
+    final strokes = browser.repo.readPage(s.nb, s.page).blocks.firstWhere((b) => b.id == 'ink').content['strokes'];
+    expect(strokes, hasLength(1));
+    expect(browser.repo.getBlob(s.nb, pic), isNull);
   });
 
   test('a busy editor delays the change instead of losing it', () async {

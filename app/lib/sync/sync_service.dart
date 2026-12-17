@@ -8,6 +8,7 @@ import 'package:sqlite3/common.dart';
 
 import '../store/sqlite_backend.dart';
 
+import '../ink/ink_storage.dart';
 import '../model/models.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
 import '../store/repository.dart';
@@ -447,17 +448,29 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> _fetchBlobs(String nb, String pageJson) async {
-    // The browser view fetches a file only when a page shows it
-    // ([fetchFile]), which spares a phone the whole library.
-    if (!sendChanges) return;
     final have = repo.syncBlobHashes(nb);
-    final want = _hashRe.allMatches(pageJson).map((m) => m.group(0)!).toSet().difference(have);
+    // The browser view fetches pictures only when a page shows them
+    // ([fetchFile]), which spares a phone the whole library. Handwriting is
+    // the exception: its strokes live in small files the page cannot be
+    // drawn without, so they come along with the page.
+    final source = sendChanges ? pageJson : _inkRefs(pageJson).join(' ');
+    final want = _hashRe.allMatches(source).map((m) => m.group(0)!).toSet().difference(have);
     for (final hash in want) {
       final bytes = await _api!.getBlob(hash);
-      if (bytes != null && sha256Hex(bytes) == hash) {
+      if (bytes != null && await fileHash(bytes) == hash) {
         _mute(() => repo.putSyncedBlob(nb, bytes));
       }
     }
+  }
+
+  static List<String> _inkRefs(String pageJson) {
+    final blocks = (jsonDecode(pageJson) as Map)['blocks'];
+    if (blocks is! List) return const [];
+    return [
+      for (final b in blocks)
+        if (b is Map && b['type'] == 'ink' && b['content'] is Map)
+          ...InkStorage.refsOf((b['content'] as Map).cast<String, dynamic>()),
+    ];
   }
 
   final _fetching = <String>{};

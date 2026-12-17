@@ -1765,10 +1765,19 @@ class Repository {
     //
     // A page with no ink pays nothing: `workingAll` returns the same list
     // object when it changed nothing.
-    return PageData(
-      InkStorage.workingAll(data.blocks, (h) => getBlob(notebookId, h)),
-      data.props,
-    );
+    final blocks =
+        InkStorage.workingAll(data.blocks, (h) => getBlob(notebookId, h));
+    if (kIsWeb) {
+      // Handwriting whose file has not arrived: draw the page without it
+      // instead of failing the whole page. Safe only because the browser
+      // view never saves; the apps keep the reference untouched.
+      for (final b in blocks) {
+        if (b.type == BlockType.ink && b.content[kStrokesKey] == null) {
+          b.content[kStrokesKey] = <dynamic>[];
+        }
+      }
+    }
+    return PageData(blocks, data.props);
   }
 
   static PageData _decodePage(String json) {
