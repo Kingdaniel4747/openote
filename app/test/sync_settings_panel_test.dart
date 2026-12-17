@@ -145,4 +145,30 @@ void main() {
     await sync.signOut();
     expect(SyncService.hasSavedSignIn(state), isFalse);
   });
+
+  test("the browser's sign-in page hands its sign-in to the app", () async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    final state = Directory('${tmp.path}/state');
+    SyncService.saveSignIn(state, server: 'https://notes.example.com/', user: 'daniel', admin: true, token: 't');
+    expect(SyncService.hasSavedSignIn(state), isTrue);
+    final repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+    String? usedToken;
+    String? usedUrl;
+    final sync = SyncService(repo, _Host(), stateDir: state, apiFactory: (url, token) {
+      usedUrl = url;
+      usedToken = token;
+      return _Api(url);
+    })..start();
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    expect(usedToken, 't');
+    expect(usedUrl, 'https://notes.example.com');
+    expect(sync.user, 'daniel');
+    expect(sync.admin, isTrue);
+  });
 }

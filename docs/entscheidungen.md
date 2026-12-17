@@ -51,6 +51,8 @@
 - Im Browser leitet `IOOverrides` alle Dateizugriffe in ein Speicher-Dateisystem, das in IndexedDB gesichert wird; SQLite läuft als WebAssembly darauf. So bleibt der Speichercode unverändert (17.12.2026).
 - Browser lädt bei PDFs nur die Vorschaubilder, nie das Original-PDF, und hält Dateien nur im Speicher und Browser-Cache: Ein Schulbuch-PDF fror die Seite sonst 30 s ein (17.12.2026).
 - Browser holt Handschrift-Dateien gleich mit der Seite, Bilder erst beim Anzeigen: ohne Striche kann die Seite nicht gezeichnet werden, und die Dateien sind klein (17.12.2026).
+- Browser-Anmeldung ist eine HTML-Seite statt Flutter: nur echte Eingabefelder erkennen Passwortmanager zuverlässig, und die Seite steht sofort (Daniel, 17.12.2026).
+- Kein Flutter-Service-Worker mehr in der Browser-Ansicht: er lieferte alte App-Dateien aus; `boot.js` entfernt ihn (17.12.2026).
 - Konten verwaltet der Admin nur in der Browser-Ansicht; die App verweist dorthin. Ein Ort ist einfacher (Daniel, 17.12.2026).
 - Jedes Main release veröffentlicht das Server-Image mit derselben Version (`:X.Y.Z` und `:latest`), damit Server und Apps zusammenpassen (Daniel, 17.12.2026).
 - Browser ohne Anmeldung startet leer an der Anmeldeseite: übrige Bücher und Sync-Stand werden beim Start gelöscht (sie sind nur eine Kopie vom Server). Kein Löschen der ganzen IndexedDB, das hängt bei einem zweiten offenen Tab (17.12.2026).

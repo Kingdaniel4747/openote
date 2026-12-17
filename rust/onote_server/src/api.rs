@@ -67,6 +67,38 @@ fn admin(app: &App, headers: &HeaderMap) -> Result<User, ApiError> {
     Ok(u)
 }
 
+/// Content-Security-Policy for the browser view: only this server's own
+/// scripts (no inline ones), plus Flutter's engine and fallback fonts from
+/// Google's CDN, which the web build loads by default. WebAssembly (the
+/// engine, SQLite) needs 'wasm-unsafe-eval'; Flutter sets inline styles.
+const CSP: &str = "default-src 'self'; \
+    script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; \
+    style-src 'self' 'unsafe-inline'; \
+    img-src 'self' data: blob:; \
+    media-src 'self' blob:; \
+    font-src 'self' data: https://fonts.gstatic.com; \
+    connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; \
+    worker-src 'self' blob:; \
+    object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// Browser protections on every answer: no embedding in other sites (a
+/// hidden sign-in form under a fake page), no guessing of file types, no
+/// address leaking to other sites, no camera, microphone or location.
+async fn protect(mut res: Response) -> Response {
+    let h = res.headers_mut();
+    for (name, value) in [
+        (header::CONTENT_SECURITY_POLICY, CSP),
+        (header::X_FRAME_OPTIONS, "DENY"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::HeaderName::from_static("permissions-policy"), "camera=(), microphone=(), geolocation=()"),
+        (header::HeaderName::from_static("cross-origin-opener-policy"), "same-origin"),
+    ] {
+        h.entry(name).or_insert(header::HeaderValue::from_static(value));
+    }
+    res
+}
+
 pub fn router(app: Shared) -> Router {
     Router::new()
         .route("/api/health", get(|| async { Json(json!({ "ok": true, "version": env!("CARGO_PKG_VERSION"), "api": 1 })) }))
@@ -88,6 +120,7 @@ pub fn router(app: Shared) -> Router {
         .route("/api/v1/admin/users/{name}/reset-2fa", post(users_reset_totp))
         .route("/api/v1/admin/backup", post(backup_now))
         .fallback(crate::web::serve)
+        .layer(axum::middleware::map_response(protect))
         .with_state(app)
 }
 
@@ -476,6 +509,21 @@ mod tests {
         let (s, b) = call(app, "POST", "/api/v1/login", None, Body::from(r#"{"user":"anna","password":"correct horse battery"}"#)).await;
         assert_eq!(s, StatusCode::OK);
         serde_json::from_slice::<Value>(&b).unwrap()["token"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn every_answer_carries_the_browser_protections() {
+        let app = app();
+        for uri in ["/api/health", "/api/v1/changes", "/"] {
+            let res = router(app.clone()).oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
+            let h = res.headers();
+            assert_eq!(h[header::X_FRAME_OPTIONS], "DENY", "{uri}");
+            assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
+            assert_eq!(h[header::REFERRER_POLICY], "no-referrer", "{uri}");
+            let csp = h[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
+            assert!(!csp.contains("'unsafe-eval'") && !csp.contains("script-src 'self' 'unsafe-inline'"), "{csp}");
+        }
     }
 
     #[tokio::test]

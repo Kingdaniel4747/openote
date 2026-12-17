@@ -58,11 +58,43 @@ String _fingerprint(File f) {
   return '${s.size}:${s.modified.microsecondsSinceEpoch}';
 }
 
+/// The sign-in made on the page before the app started (web/login.js), taken
+/// once: the token does not stay in the page.
+({String server, String user, bool admin, String token})? takeBrowserSignIn() {
+  final handed = _handedSignIn;
+  if (handed == null) return null;
+  _clearHandedSignIn();
+  final server = handed.server?.toDart;
+  final user = handed.user?.toDart;
+  final token = handed.token?.toDart;
+  if (server == null || user == null || token == null) return null;
+  return (server: server, user: user, admin: handed.admin?.toDart ?? false, token: token);
+}
+
+extension type _HandedSignIn(JSObject _) implements JSObject {
+  external JSString? get server;
+  external JSString? get user;
+  external JSBoolean? get admin;
+  external JSString? get token;
+}
+
+@JS('openoteSignIn')
+external _HandedSignIn? get _handedSignIn;
+
+@JS('openoteClearSignIn')
+external void _clearHandedSignIn();
+
+/// Tells the page (web/boot.js) to start the app straight away next time
+/// instead of showing the sign-in page.
+void markBrowserSignedIn() => web.window.localStorage.setItem(_signedInKey, '1');
+
+const _signedInKey = 'openote.signedIn';
+
 /// Signing out in the browser: the signed-out state is stored, then the page
-/// starts again. Signed out, it drops the notebooks left in the browser and
-/// shows the sign-in (main.dart), so a different account can sign in.
-/// Nothing is lost; it is all a copy of what is on the server.
+/// starts again at the sign-in page. The next sign-in drops what is left of
+/// this account (main.dart). Nothing is lost; it is a copy of the server.
 Future<void> forgetBrowserStorage() async {
+  web.window.localStorage.removeItem(_signedInKey);
   while (_persisting) {
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }

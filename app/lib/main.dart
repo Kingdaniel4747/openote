@@ -159,17 +159,28 @@ class _OpenoteBootState extends State<OpenoteBoot> {
         await VideoPlayback.probe();
       }
       await initSqlite();
-      if (kIsWeb && !SyncService.hasSavedSignIn(Directory(_browserSyncDir))) {
-        // Signed out: notebooks left in the browser belong to whoever was
-        // signed in before. They are only a copy of the server; drop them,
-        // and what was synced of them, so the sign-in comes first and the
-        // next one fetches everything again.
-        for (final left in [
-          await Repository.resolveWorkspaceDir(),
-          Directory(_browserSyncDir),
-        ]) {
-          if (left.existsSync()) left.deleteSync(recursive: true);
+      if (kIsWeb) {
+        // The page signs in before the app starts (web/login.js).
+        final handed = takeBrowserSignIn();
+        final syncDir = Directory(_browserSyncDir);
+        if (handed != null || !SyncService.hasSavedSignIn(syncDir)) {
+          // Notebooks left in the browser belong to whoever was signed in
+          // before. They are only a copy of the server; drop them, and what
+          // was synced of them, so the next sign-in fetches everything again.
+          for (final left in [await Repository.resolveWorkspaceDir(), syncDir]) {
+            if (left.existsSync()) left.deleteSync(recursive: true);
+          }
         }
+        if (handed == null && !SyncService.hasSavedSignIn(syncDir)) {
+          // Signed out (or the sign-in ran out): back to the sign-in page.
+          await forgetBrowserStorage();
+          return;
+        }
+        if (handed != null) {
+          SyncService.saveSignIn(syncDir,
+              server: handed.server, user: handed.user, admin: handed.admin, token: handed.token);
+        }
+        markBrowserSignedIn();
       }
       final repo = await Repository.open();
       if (kIsWeb && repo.notebooks.isEmpty) await _firstSyncInBrowser(repo);

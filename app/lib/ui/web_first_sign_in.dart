@@ -25,7 +25,7 @@ class WebFirstSignIn extends StatelessWidget {
                   const AppText('Openote', style: OnoteType.title),
                   const SizedBox(height: OnoteSpace.x4),
                   const AppText(
-                      'Sign in to read your notebooks. The browser view only reads: changes are made in the Openote app.'),
+                      'Your notebooks are on their way from the server. The browser view only reads: changes are made in the Openote app.'),
                   const SizedBox(height: OnoteSpace.x6),
                   SyncSettingsPanel(sync: sync, compact: true),
                   ListenableBuilder(

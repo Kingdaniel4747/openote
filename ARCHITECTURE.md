@@ -319,9 +319,21 @@ kleinen Strichdateien holt der Sync mit der Seite; fehlt beim Öffnen doch eine,
 holt `AppState._fetchMissingInk` sie nach und liest die Seite neu. `InkCodec` entpackt im Browser
 mit `archive` statt `dart:io` und liest Varints ohne Bit-Operatoren (dart2js
 rechnet die auf 32 Bit und ohne Vorzeichen). Die Prüfsumme rechnet
-`crypto.subtle` (`sync/file_hash_web.dart`), damit die Anzeige nicht stockt. Ohne Notizbuch zeigt `main.dart` zuerst
-die Anmeldung (`ui/web_first_sign_in.dart`), die Server-Adresse ist die
-eigene. Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
+`crypto.subtle` (`sync/file_hash_web.dart`), damit die Anzeige nicht stockt.
+
+Anmeldung: eine echte HTML-Seite (`web/index.html`, `web/boot.js`,
+`web/login.css`), kein Flutter, damit Passwortmanager und Einfügen per
+Rechtsklick funktionieren und sie sofort erscheint. `web/flutter_bootstrap.js`
+lädt die App im Hintergrund und startet sie erst, wenn `boot.js`
+`window.openoteReady` freigibt: sofort, wenn `localStorage['openote.signedIn']`
+steht, sonst nach der Anmeldung über `/api/v1/login`. Das Ergebnis liegt kurz
+in `window.openoteSignIn`; `main.dart` holt es mit `takeBrowserSignIn`, löscht
+übrige Bücher und Sync-Stand und speichert es (`SyncService.saveSignIn`). Ohne
+gespeicherte Anmeldung geht es zurück zur Anmeldeseite. Abmelden löscht die
+Marke und lädt neu. `ui/web_first_sign_in.dart` zeigt nur noch das Warten auf
+die ersten Notizbücher. Der Server setzt auf jede Antwort Schutz-Header
+(`api.rs` `protect`: CSP ohne Inline-Skripte, kein Einbetten, `nosniff`,
+`no-referrer`). Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
 `flutter create --platforms=web`: das überschreibt die Desktop-Plugin-Listen.
 
 ## Handy-Scanner

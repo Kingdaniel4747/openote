@@ -555,8 +555,6 @@ const german = <String, String>{
       'Dokumente\\Openote Test statt deiner Notizen verwenden.',
   'Restart Openote to switch folders.':
       'Starte Openote neu, um den Ordner zu wechseln.',
-  'Sign in to read your notebooks. The browser view only reads: changes are made in the Openote app.':
-      'Melde dich an, um deine Notizbücher zu lesen. Im Browser kannst du nur lesen, Änderungen machst du in der Openote-App.',
   'There are no notebooks on this server yet. Sign in with the Openote app first and sync your notes.':
       'Auf diesem Server gibt es noch keine Notizbücher. Melde dich zuerst in der Openote-App an und synchronisiere deine Notizen.',
   'Running code is only available in the desktop app.':
@@ -619,6 +617,8 @@ const german = <String, String>{
       'und melde dich als Admin an.',
   'The browser view is updated with the server: run docker compose pull, then docker compose up -d.':
       'Die Browser-Ansicht wird mit dem Server aktualisiert: docker compose pull, danach docker compose up -d.',
+  'Your notebooks are on their way from the server. The browser view only reads: changes are made in the Openote app.':
+      'Deine Notizbücher kommen vom Server. Im Browser kannst du nur lesen, Änderungen machst du in der Openote-App.',
   'Users on this server':
       'Nutzer auf diesem Server',
   'Remove user and their synced notes':

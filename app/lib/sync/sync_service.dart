@@ -86,18 +86,39 @@ class SyncService extends ChangeNotifier {
 
   // ── Local state (outside the notes folder, so no file-sync client sees it) ─
 
-  CommonDatabase get _db => _state ??= () {
-        stateDir.createSync(recursive: true);
-        final db = openSqliteFile(p.join(stateDir.path, 'sync-state.db'));
-        db.execute('''
-          PRAGMA journal_mode=WAL;
-          CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-          CREATE TABLE IF NOT EXISTS items (
-            notebook TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
-            local TEXT NOT NULL, server TEXT NOT NULL, mrev INTEGER,
-            PRIMARY KEY (notebook, kind, id));''');
-        return db;
-      }();
+  CommonDatabase get _db => _state ??= _openState(stateDir);
+
+  static CommonDatabase _openState(Directory stateDir) {
+    stateDir.createSync(recursive: true);
+    final db = openSqliteFile(p.join(stateDir.path, 'sync-state.db'));
+    db.execute('''
+      PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS items (
+        notebook TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
+        local TEXT NOT NULL, server TEXT NOT NULL, mrev INTEGER,
+        PRIMARY KEY (notebook, kind, id));''');
+    return db;
+  }
+
+  /// Stores a sign-in made outside the app (the browser view's sign-in page),
+  /// so [start] picks it up. [stateDir] should be fresh: nothing synced yet.
+  static void saveSignIn(Directory stateDir,
+      {required String server, required String user, required bool admin, required String token}) {
+    final db = _openState(stateDir);
+    try {
+      for (final (key, value) in [
+        ('server', server.trim().replaceFirst(RegExp(r'/+$'), '')),
+        ('user', user),
+        ('admin', '$admin'),
+        ('token', token),
+      ]) {
+        db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', [key, value]);
+      }
+    } finally {
+      db.dispose();
+    }
+  }
 
   String? _meta(String key) =>
       _db.select('SELECT value FROM meta WHERE key=?', [key]).firstOrNull?['value'] as String?;
