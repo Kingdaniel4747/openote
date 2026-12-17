@@ -10,6 +10,10 @@ Vor dem nächsten manuellen Hauptrelease die folgenden Punkte durch die dann akt
 sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 <!-- release-notes:start -->
+- Eigener Sync-Server (optional, selbst gehostet per Docker): Einstellungen ▸
+  Sync-Server meldet an, mit Zwei-Faktor-Schutz. Seiten werden einzeln
+  abgeglichen; bei gleichzeitigen Änderungen entsteht eine Konfliktkopie statt
+  eines Überschreibens. Die Sync-Wolke neben Suche und Kalender zeigt den Stand.
 - Handy-Scan ohne App: Einfügen ▸ Handy zeigt einen QR-Code. Man scannt ihn
   mit der normalen Kamera, Android und iPhone öffnen eine Webseite. Dort
   fotografiert man oder wählt Bilder und PDFs, schneidet mit vier Ecken zu und
