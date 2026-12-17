@@ -1,15 +1,14 @@
 # Status
 Stand: 17.12.2026
 ## Zuletzt gemacht
-- 17.12.2026 (Abend): Browser-Ansicht 100 % lokal (PR #14, #15): Zeichenmotor und alle 728 Ersatzschriften im Image, CSP nur `'self'`. Anmeldeseite „dunkel & schlicht“ statt KI-Look (PR #16). Alles gemergt, Image `:latest` neu gebaut. **Daniels Test auf seinem Server steht aus** (Anmeldeseite, keine Anfragen an Google, Konsole ohne „Roboto not found“).
+- 17.12.2026 (Abend): Browser-Ansicht 100 % lokal (PR #14, #15): Zeichenmotor und alle 728 Ersatzschriften im Image, CSP nur `'self'`. Anmeldeseite „dunkel & schlicht“ statt KI-Look (PR #16). Alles gemergt. **Release v0.8.130** (Windows, macOS, Linux, Server-Image `:0.8.130` und `:latest`).
 - 17.12.2026: Browser-Ansicht (Stufe 3a, PR #12) gebaut, schnell gemacht (nur Vorschaubilder, kein Original-PDF), Handschrift im Browser repariert, Anmeldung als HTML-Seite (Passwortmanager, 2FA), Einstellungen aufgeräumt, Kontoverwaltung nur im Browser. Von Daniel auf seinem Server getestet.
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.). Jedes Main release baut das Server-Image als `:latest` und `:X.Y.Z`.
 ## Nächste Schritte
 Reihenfolge laut Daniel (17.12.2026 abends):
-1. Daniel testet das neue Image. Klappt es: dieser Abschnitt ist fertig. Klappt es nicht: Konsole/Netzwerk-Screenshot → Fehler beheben.
-2. Stufe 4: Karteikarten/Vokabeln, erst gründlich brainstormen (Ideen: docs/ideen.md „Stufe 4“). Daniel ist das wichtiger als Bearbeiten.
-3. Stufe 3b: Bearbeiten im Browser, erst brainstormen (Konflikte, offline Bearbeitetes, Werkzeuge).
-4. Hinweis „Als App installieren“ am Handy: noch offen, Daniel fragen, ob er ihn noch will.
+1. Stufe 4: Karteikarten/Vokabeln, erst gründlich brainstormen (Ideen: docs/ideen.md „Stufe 4“). Daniel ist das wichtiger als Bearbeiten.
+2. Stufe 3b: Bearbeiten im Browser, erst brainstormen (Konflikte, offline Bearbeitetes, Werkzeuge).
+3. Hinweis „Als App installieren“ am Handy: noch offen, Daniel fragen, ob er ihn noch will.
 - Daneben: Sync-Server mit zweitem Gerät, dann echte Notizen anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.
 
 ## Offene Probleme
