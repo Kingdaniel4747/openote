@@ -533,14 +533,44 @@ class AppState extends ChangeNotifier
     final nb = notebookId;
     if (nb == null) return null;
     final bytes = _repo.getBlob(nb, hash);
-    if (bytes == null && readOnly) {
-      sync?.fetchFile(nb, hash, () {
-        if (_disposed) return;
-        filesArrived++;
-        notifyListeners();
-      });
+    if (bytes != null || !readOnly) return bytes;
+    final key = hash.startsWith('sha256:') ? hash.substring(7) : hash;
+    final held = _downloaded.remove(key);
+    if (held != null) return _downloaded[key] = held; // newest again
+    sync?.fetchFile(hash, (bytes) {
+      if (_disposed) return;
+      _downloaded[key] = bytes;
+      _downloadedBytes += bytes.length;
+      while (_downloadedBytes > _maxDownloadedBytes && _downloaded.length > 1) {
+        final oldest = _downloaded.keys.first;
+        _downloadedBytes -= _downloaded.remove(oldest)!.length;
+      }
+      filesArrived++;
+      notifyListeners();
+    });
+    return null;
+  }
+
+  /// Files the browser view downloaded, oldest first. Only in memory: a
+  /// reload gets them back from the browser's cache, not the network.
+  final _downloaded = <String, Uint8List>{};
+  int _downloadedBytes = 0;
+  static const _maxDownloadedBytes = 96 * 1024 * 1024;
+
+  /// Asks for the previews of the next few pages of the same PDF, so
+  /// scrolling through a book in the browser finds them already there.
+  void prefetchPdfPages(String pdf, int page) {
+    if (!readOnly) return;
+    for (final b in blocks) {
+      final next = (b.content['page'] as num?)?.toInt() ?? -1;
+      final preview = b.content['blob'];
+      if (b.content['pdf'] == pdf &&
+          next > page &&
+          next <= page + 3 &&
+          preview is String) {
+        blob(preview);
+      }
     }
-    return bytes;
   }
 
   Uint8List? blobOf(String nb, String hash) => _repo.getBlob(nb, hash);

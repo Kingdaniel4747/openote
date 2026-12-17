@@ -11,6 +11,7 @@ import '../store/sqlite_backend.dart';
 import '../model/models.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
 import '../store/repository.dart';
+import 'file_hash.dart';
 import 'sync_api.dart';
 import 'sync_merge.dart';
 
@@ -461,21 +462,23 @@ class SyncService extends ChangeNotifier {
 
   final _fetching = <String>{};
 
-  /// Downloads one file of [nb] in the background and calls [done] once it is
-  /// stored. Each file is asked for once per session.
-  void fetchFile(String nb, String hash, void Function() done) {
+  /// Downloads one file in the background and hands it to [done]. It is not
+  /// stored: copying every picture into the browser's notebook file made each
+  /// save rewrite megabytes, and the browser's own cache keeps the download.
+  /// A file is asked for once while its download runs.
+  void fetchFile(String hash, void Function(Uint8List bytes) done) {
     final id = _hashRe.firstMatch(hash)?.group(0);
     final api = _api;
-    if (id == null || api == null || !_fetching.add('$nb/$id')) return;
+    if (id == null || api == null || !_fetching.add(id)) return;
     unawaited(() async {
       try {
         final bytes = await api.getBlob(id);
-        if (bytes != null && sha256Hex(bytes) == id) {
-          _mute(() => repo.putSyncedBlob(nb, bytes));
-          done();
-        }
+        // Not on the server: asking again this session will not change that.
+        if (bytes == null || await fileHash(bytes) != id) return;
+        _fetching.remove(id); // may be evicted from memory and asked again
+        done(bytes);
       } catch (e) {
-        _fetching.remove('$nb/$id'); // try again next time it is shown
+        _fetching.remove(id); // try again next time it is shown
         debugPrint('sync: could not fetch file $id: $e');
       }
     }());

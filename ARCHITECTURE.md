@@ -308,8 +308,14 @@ bleibt `Repository` unverändert.
 
 `AppState.readOnly` ist im Browser wahr: nichts wird gespeichert, der
 `SyncService` läuft mit `sendChanges: false` und sendet nie. Er holt nur
-Seitentexte; Bilder und PDFs holt `SyncService.fetchFile`, sobald
-`AppState.blob` sie nicht findet. Ohne Notizbuch zeigt `main.dart` zuerst
+Seitentexte; Bilder holt `SyncService.fetchFile`, sobald `AppState.blob` sie
+nicht findet. Sie bleiben nur im Arbeitsspeicher (`AppState._downloaded`,
+höchstens 96 MB) und im HTTP-Cache des Browsers (der Server schickt
+`Cache-Control: immutable`), nie in der Notizbuch-Datei: sonst schreibt jede
+Sicherung Megabytes neu. Bei PDF-Seiten zeigt der Browser nur die gespeicherte
+Vorschau (`ImageBlockView`) und lädt die nächsten drei vorab; das Original-PDF
+lädt er nie, auch nicht für schärferes Zoomen. Die Prüfsumme rechnet
+`crypto.subtle` (`sync/file_hash_web.dart`), damit die Anzeige nicht stockt. Ohne Notizbuch zeigt `main.dart` zuerst
 die Anmeldung (`ui/web_first_sign_in.dart`), die Server-Adresse ist die
 eigene. Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
 `flutter create --platforms=web`: das überschreibt die Desktop-Plugin-Listen.

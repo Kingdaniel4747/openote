@@ -49,4 +49,5 @@
 - 17.12.2026: `server.yml` darf als einziger Workflow bei Push/PR laufen (Servertests); das Image wird weiterhin nur von Hand veröffentlicht. Der Release-Test prüft das.
 - Browser-Ansicht mit Flutter Web statt eigener Web-Seite: eine Codebasis, Seiten sehen aus wie in der App (Daniel, 17.12.2026).
 - Im Browser leitet `IOOverrides` alle Dateizugriffe in ein Speicher-Dateisystem, das in IndexedDB gesichert wird; SQLite läuft als WebAssembly darauf. So bleibt der Speichercode unverändert (17.12.2026).
+- Browser lädt bei PDFs nur die Vorschaubilder, nie das Original-PDF, und hält Dateien nur im Speicher und Browser-Cache: Ein Schulbuch-PDF fror die Seite sonst 30 s ein (17.12.2026).
 - Der Browser sendet nie etwas an den Server: ein unvollständiger Browserspeicher darf dort nichts löschen. Bearbeiten im Browser erst mit Stufe 3b (17.12.2026).

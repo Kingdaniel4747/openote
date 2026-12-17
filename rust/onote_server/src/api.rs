@@ -349,7 +349,12 @@ async fn blob_get(State(app): State<Shared>, headers: HeaderMap, Path(hash): Pat
         .map_err(|_| err(StatusCode::NOT_FOUND, "not_found", "No such file."))?;
     let len = file.metadata().await.map_err(internal)?.len();
     Ok((
-        [(header::CONTENT_TYPE, "application/octet-stream".to_string()), (header::CONTENT_LENGTH, len.to_string())],
+        [
+            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (header::CONTENT_LENGTH, len.to_string()),
+            // Named by its hash, so it never changes: the browser view may keep it.
+            (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+        ],
         Body::from_stream(tokio_util::io::ReaderStream::new(file)),
     )
         .into_response())

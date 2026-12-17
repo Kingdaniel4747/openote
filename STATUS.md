@@ -1,6 +1,7 @@
 # Status
 Stand: 17.12.2026
 ## Zuletzt gemacht
+- 17.12.2026: Browser-Ansicht schnell gemacht (Daniels Test mit echten Schulbüchern: leere/graue Seiten, Ruckeln). Ursache: Browser lud das ganze Original-PDF und kopierte jede Datei in die Notizbuch-Datei. Jetzt nur Vorschaubilder, vorab die nächsten 3, Dateien nur im Speicher und Browser-Cache. Lokal mit 3×40-MB-Büchern gemessen: größter Hänger 127 ms statt 30 s, Handyformat ohne PDF-Download.
 - 17.12.2026: Branch `feat/web-view`: Stufe 3a gebaut, die Browser-Ansicht (Flutter Web, nur lesen). Der Sync-Server liefert Openote unter `/` aus. Anmelden im Browser, Notizbücher lesen, Bilder/PDFs bei Bedarf, bleibt nach Neuladen erhalten, Handy-Layout (Liste oder Seite), App-Icons. Docker-Image baut die Web-App in CI mit. Lokal im Browser gegen den Testserver geprüft (Desktop- und Handyformat). Flutter-Tests 2.749 bestanden, 20 übersprungen; Analyse ohne Fehler/Warnungen; 18 Rust-Tests grün.
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.).
 - 16.12.2026: Sync-Server (Stufe 2) von Daniel im Homelab geprüft: Anmeldung, Sync, Wiederherstellen (Test-Ordner), Backup auf HDD. Image auf ghcr.io veröffentlicht.
@@ -16,7 +17,7 @@ Stand: 17.12.2026
 - Auf GitHub 3–5 Issues als „good first issue“ markieren.
 
 ## Offene Probleme
-- Browser: Kalender, Code ausführen und Videos gibt es dort nicht; PDF-Seiten und große Notizbücher am echten Handy noch ungeprüft.
+- Browser: Kalender, Code ausführen und Videos gibt es dort nicht. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App geöffnet wurde. Echte Schulbücher am Handy nach der Reparatur noch ungeprüft.
 - `media_import_layout_test` („picked images continue the phone scan stack“) schlägt selten in der Gesamtsuite fehl, einzeln grün: wackelig.
 - Lokales Flutter 3.50.3, CI baut mit 3.44.8 (Web-Build in CI noch nicht gelaufen).
 - macOS-Pakete nur ad-hoc signiert.

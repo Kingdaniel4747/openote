@@ -420,6 +420,8 @@ const german = <String, String>{
   'Opening PDF…': 'PDF wird geöffnet…',
   'PDF page unavailable. Re-import the PDF.':
       'PDF-Seite nicht verfügbar. PDF erneut importieren.',
+  'No preview yet. Open this page once in the Openote app.':
+      'Noch keine Vorschau. Öffne diese Seite einmal in der Openote-App.',
   'PDF loading failed or timed out. Please retry.':
       'PDF konnte nicht geladen werden. Bitte erneut versuchen.',
   'PDF editor (pages only)': 'PDF-Bearbeitung (nur Seiten)',

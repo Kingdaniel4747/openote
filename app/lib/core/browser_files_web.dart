@@ -245,8 +245,8 @@ abstract final class _Store {
   static Future<Map<String, Uint8List>> loadAll() async {
     try {
       final store = await _table_('readonly');
-      final keys = await _await<JSArray<JSAny?>>(store.getAllKeys());
-      final values = await _await<JSArray<JSAny?>>(store.getAll());
+      final keys = (await _await<JSArray<JSAny?>>(store.getAllKeys())).toDart;
+      final values = (await _await<JSArray<JSAny?>>(store.getAll())).toDart;
       return {
         for (var i = 0; i < keys.length; i++)
           (keys[i] as JSString).toDart: (values[i] as JSUint8Array).toDart,

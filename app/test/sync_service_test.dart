@@ -253,12 +253,20 @@ void main() {
     final browser2 = await Device.open(server, sendChanges: false);
     addTearDown(browser2.close);
     await browser2.sync.syncNow();
-    var arrived = 0;
-    browser2.sync.fetchFile(s.nb, 'sha256:$hash', () => arrived++);
-    browser2.sync.fetchFile(s.nb, 'sha256:$hash', () => arrived++); // asked once
+    final arrived = <Uint8List>[];
+    browser2.sync.fetchFile('sha256:$hash', arrived.add);
+    browser2.sync.fetchFile('sha256:$hash', arrived.add); // asked once
     await pumpEventQueue();
-    expect(browser2.repo.getBlob(s.nb, hash), png);
-    expect(arrived, 1);
+    expect(arrived, [png]);
+    // Handed over, not copied into the browser's notebook file.
+    expect(browser2.repo.getBlob(s.nb, hash), isNull);
+    // A file the server does not have is not asked for again and again.
+    var missing = 0;
+    browser2.sync.fetchFile('sha256:${'0' * 64}', (_) => missing++);
+    await pumpEventQueue();
+    browser2.sync.fetchFile('sha256:${'0' * 64}', (_) => missing++);
+    await pumpEventQueue();
+    expect(missing, 0);
   });
 
   test('a busy editor delays the change instead of losing it', () async {
