@@ -120,6 +120,20 @@ class SyncService extends ChangeNotifier {
 
   // ── Lifecycle ─────────────────────────────────────────────────────────
 
+  /// Whether a sign-in is stored in [stateDir], without starting anything.
+  static bool hasSavedSignIn(Directory stateDir) {
+    final file = File(p.join(stateDir.path, 'sync-state.db'));
+    if (!file.existsSync()) return false;
+    final db = openSqliteFile(file.path);
+    try {
+      return db.select("SELECT 1 FROM meta WHERE key='token'").isNotEmpty;
+    } catch (_) {
+      return false;
+    } finally {
+      db.dispose();
+    }
+  }
+
   /// Restores a saved sign-in and starts syncing.
   void start() {
     serverUrl = _meta('server');

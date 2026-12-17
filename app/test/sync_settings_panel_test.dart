@@ -126,4 +126,23 @@ void main() {
     expect(find.textContaining('Manage users in the browser'), findsOneWidget);
     expect(find.text('Add user'), findsNothing);
   });
+
+  test('a sign-in is remembered until signing out (the browser starts at the sign-in then)', () async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    final state = Directory('${tmp.path}/state');
+    final repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+    final sync = SyncService(repo, _Host(), stateDir: state, apiFactory: (url, _) => _Api(url))..start();
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    expect(SyncService.hasSavedSignIn(state), isFalse);
+    await sync.signIn('https://notes.example.com', 'daniel', 'a long test password', code: '123456');
+    expect(SyncService.hasSavedSignIn(state), isTrue);
+    await sync.signOut();
+    expect(SyncService.hasSavedSignIn(state), isFalse);
+  });
 }

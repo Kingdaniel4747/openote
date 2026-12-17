@@ -58,20 +58,21 @@ String _fingerprint(File f) {
   return '${s.size}:${s.modified.microsecondsSinceEpoch}';
 }
 
-/// Signing out in the browser: everything stored for this site goes, and the
-/// page starts again at the sign-in, so a different account can sign in.
+/// Signing out in the browser: the signed-out state is stored, then the page
+/// starts again. Signed out, it drops the notebooks left in the browser and
+/// shows the sign-in (main.dart), so a different account can sign in.
 /// Nothing is lost; it is all a copy of what is on the server.
 Future<void> forgetBrowserStorage() async {
-  _forgotten = true;
-  await _Store.forget();
+  while (_persisting) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  await persistBrowserStorage();
   web.window.location.reload();
 }
 
-bool _forgotten = false;
-
 /// Copies every changed file to IndexedDB and forgets deleted ones.
 Future<void> persistBrowserStorage() async {
-  if (_persisting || _forgotten) return;
+  if (_persisting) return;
   _persisting = true;
   try {
     final seen = <String>{};
@@ -266,20 +267,6 @@ abstract final class _Store {
       web.console.warn('openote: stored files unreadable, starting empty: $e'.toJS);
       return {};
     }
-  }
-
-  static Future<void> forget() async {
-    _db?.close();
-    _db = null;
-    final request = web.window.indexedDB.deleteDatabase(_name);
-    final done = Completer<void>();
-    void finish(web.Event _) {
-      if (!done.isCompleted) done.complete();
-    }
-    request.onsuccess = finish.toJS;
-    request.onerror = finish.toJS;
-    request.onblocked = finish.toJS;
-    await done.future;
   }
 
   static Future<void> put(String path, Uint8List bytes) async =>

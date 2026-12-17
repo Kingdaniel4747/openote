@@ -112,6 +112,8 @@ class _OpenoteBootState extends State<OpenoteBoot> {
   AppState? _app;
   (Object, StackTrace)? _error;
 
+  static const _browserSyncDir = '/support/sync';
+
   /// The browser view's sign-in, shown until the first notebooks arrive.
   SyncService? _firstSync;
 
@@ -120,7 +122,7 @@ class _OpenoteBootState extends State<OpenoteBoot> {
   /// up the same sign-in from the same state folder.
   Future<void> _firstSyncInBrowser(Repository repo) async {
     final sync = SyncService(repo, _FirstSyncHost(repo),
-        stateDir: Directory('/support/sync'), sendChanges: false)
+        stateDir: Directory(_browserSyncDir), sendChanges: false)
       ..start();
     final arrived = Completer<void>();
     void check() {
@@ -157,12 +159,24 @@ class _OpenoteBootState extends State<OpenoteBoot> {
         await VideoPlayback.probe();
       }
       await initSqlite();
+      if (kIsWeb && !SyncService.hasSavedSignIn(Directory(_browserSyncDir))) {
+        // Signed out: notebooks left in the browser belong to whoever was
+        // signed in before. They are only a copy of the server; drop them,
+        // and what was synced of them, so the sign-in comes first and the
+        // next one fetches everything again.
+        for (final left in [
+          await Repository.resolveWorkspaceDir(),
+          Directory(_browserSyncDir),
+        ]) {
+          if (left.existsSync()) left.deleteSync(recursive: true);
+        }
+      }
       final repo = await Repository.open();
       if (kIsWeb && repo.notebooks.isEmpty) await _firstSyncInBrowser(repo);
       final app = AppState(repo);
       await app.init(notebookPath: widget.notebookPath);
       if (kIsWeb) {
-        app.startSync(Directory('/support/sync'));
+        app.startSync(Directory(_browserSyncDir));
         if (mounted) setState(() => _app = app);
         return;
       }
