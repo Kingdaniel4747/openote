@@ -10,27 +10,19 @@ Vor dem nächsten manuellen Hauptrelease die folgenden Punkte durch die dann akt
 sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 <!-- release-notes:start -->
-- Eigener Sync-Server (optional, selbst gehostet per Docker): Einstellungen ▸
-  Sync-Server meldet an, mit Zwei-Faktor-Schutz. Seiten werden einzeln
-  abgeglichen; bei gleichzeitigen Änderungen entsteht eine Konfliktkopie statt
-  eines Überschreibens. Die Sync-Wolke neben Suche und Kalender zeigt den Stand.
-- Handy-Scan ohne App: Einfügen ▸ Handy zeigt einen QR-Code. Man scannt ihn
-  mit der normalen Kamera, Android und iPhone öffnen eine Webseite. Dort
-  fotografiert man oder wählt Bilder und PDFs, schneidet mit vier Ecken zu und
-  sendet alles an die Seite. Die Android-Scanner-App entfällt.
-- KI-Anbindung (MCP): startet mit Openote. Verbundene Clients können Seiten in
-  allen Notizbüchern lesen und bearbeiten, PDFs und Handschrift aus
-  MyHandwrite einfügen und mit einem Strg+Z zurücknehmen. Geschützte Seiten
-  bleiben gesperrt. Ein Notizbuch samt erster Seite entsteht in einem Schritt,
-  PDF-Text wird gezielt aus einem Ausschnitt gelesen.
-- Kästen: Der Eckgriff sitzt außen und skaliert und dreht. Die Seitengriffe
-  sitzen mittig und sind deckend. Ausrichtungshilfen erscheinen beim
-  Verschieben. Strg+C/Strg+V kopiert Kästen auch zwischen Seiten.
-- Navigator: „+ Neue Seite“ direkt unter der letzten Seite. Eingeklappt sind
-  die Kacheln so groß wie eine Seitenzeile. Unten steht nur noch der Papierkorb.
-- Schreibmodus: Die Leiste zeigt alles mit Beschriftung, auch links angedockt.
-- Kalender: Der Zähler zeigt nur, was heute fällig oder überfällig ist.
-- Entfernt: Wortzahl, Seitenübersicht (Gliederung, Tags, Links) und „Zuletzt“.
+- Openote im Browser: Der eigene Sync-Server zeigt deine Notizbücher jetzt
+  auch im Browser, auf dem PC und am Handy (dort als Liste oder Seite, auch
+  auf dem Startbildschirm). Im Browser liest du nur; ändern geht weiter in der
+  App. Bilder und PDF-Seiten werden erst geladen, wenn du sie ansiehst,
+  Handschrift wird gezeichnet.
+- Anmeldung im Browser als eigene Seite, mit Zwei-Faktor-Schritt. Passwort-
+  manager füllen sie aus, Einfügen mit Rechtsklick geht.
+- Der Browser lädt nichts von Google oder anderen Seiten: Zeichenmotor und
+  Schriften (auch Emoji, Chinesisch, Japanisch, Koreanisch) kommen vom eigenen
+  Server.
+- Konten verwaltet der Admin jetzt im Browser; die App verweist dorthin.
+- Server-Update: `docker compose pull`, dann `docker compose up -d`. Jedes
+  Release hat ein passendes Server-Image (`:latest` und die Versionsnummer).
 <!-- release-notes:end -->
 
 ## macOS-Erstprüfung
