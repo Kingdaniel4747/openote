@@ -290,6 +290,30 @@ denselben Block, bleibt der neuere stehen und der andere als Kopie daneben.
 Eingespielte Seiten laufen über `AppState.applySyncedPage`; eine gerade
 bearbeitete Seite wird übersprungen und im nächsten Lauf nachgeholt.
 
+### Browser-Ansicht (Flutter Web, nur lesen)
+
+Der Sync-Server liefert unter `/` die Web-App aus (`ONOTE_WEB_DIR`,
+`src/web.rs`), die API bleibt unter `/api`. Die Web-App ist dieselbe App:
+Was nativ ist (Rust-Kern über FFI, Windows-Aufrufe, Video-DLLs, Code
+ausführen, `HttpClient`), hat eine Browser-Hälfte, gewählt per
+`export '…_native.dart' if (dart.library.js_interop) '…_web.dart'`.
+`Platform.*` läuft über `core/host_platform.dart`.
+
+Speicher: `core/browser_files_web.dart` leitet über `IOOverrides` alle
+`dart:io`-Dateizugriffe in ein Speicher-Dateisystem (`package:file`), SQLite
+(WebAssembly, `web/sqlite3.wasm` passend zur sqlite3-Version in pubspec.lock)
+schreibt über ein eigenes VFS in dasselbe. Alle 3 Sekunden und beim Verlassen
+wird es in IndexedDB (`openote-files`) gesichert und beim Start geladen. So
+bleibt `Repository` unverändert.
+
+`AppState.readOnly` ist im Browser wahr: nichts wird gespeichert, der
+`SyncService` läuft mit `sendChanges: false` und sendet nie. Er holt nur
+Seitentexte; Bilder und PDFs holt `SyncService.fetchFile`, sobald
+`AppState.blob` sie nicht findet. Ohne Notizbuch zeigt `main.dart` zuerst
+die Anmeldung (`ui/web_first_sign_in.dart`), die Server-Adresse ist die
+eigene. Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
+`flutter create --platforms=web`: das überschreibt die Desktop-Plugin-Listen.
+
 ## Handy-Scanner
 
 Der Desktop liefert während des Kopplungsdialogs über `app/lib/api/scanner_receiver.dart`
