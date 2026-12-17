@@ -315,7 +315,8 @@ höchstens 96 MB) und im HTTP-Cache des Browsers (der Server schickt
 Sicherung Megabytes neu. Bei PDF-Seiten zeigt der Browser nur die gespeicherte
 Vorschau (`ImageBlockView`) und lädt die nächsten drei vorab; das Original-PDF
 lädt er nie, auch nicht für schärferes Zoomen. Handschrift ist die Ausnahme: ihre
-kleinen Strichdateien holt der Sync mit der Seite. `InkCodec` entpackt im Browser
+kleinen Strichdateien holt der Sync mit der Seite; fehlt beim Öffnen doch eine,
+holt `AppState._fetchMissingInk` sie nach und liest die Seite neu. `InkCodec` entpackt im Browser
 mit `archive` statt `dart:io` und liest Varints ohne Bit-Operatoren (dart2js
 rechnet die auf 32 Bit und ohne Vorzeichen). Die Prüfsumme rechnet
 `crypto.subtle` (`sync/file_hash_web.dart`), damit die Anzeige nicht stockt. Ohne Notizbuch zeigt `main.dart` zuerst

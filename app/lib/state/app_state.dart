@@ -551,6 +551,36 @@ class AppState extends ChangeNotifier
     return null;
   }
 
+  /// Browser view: handwriting whose stroke file is not here, as on a page
+  /// synced before the browser brought ink along with its page. Fetches the
+  /// files and redraws the page once they are in.
+  void _fetchMissingInk(String page) {
+    final nb = notebookId;
+    final s = sync;
+    if (nb == null || s == null) return;
+    for (final b in blocks) {
+      if (b.type != BlockType.ink) continue;
+      final strokes = b.content[kStrokesKey];
+      if (strokes is List && strokes.isNotEmpty) continue;
+      for (final ref in InkStorage.refsOf(b.content)) {
+        if (_repo.getBlob(nb, ref) != null) continue;
+        s.fetchFile(ref, (bytes) {
+          if (_disposed || notebookId != nb) return;
+          _repo.putSyncedBlob(nb, bytes);
+          _inkRedraw?.cancel();
+          _inkRedraw = Timer(const Duration(milliseconds: 150), () {
+            if (_disposed || notebookId != nb || pageId != page) return;
+            blocks = _repo.readPage(nb, page).blocks;
+            docRevision++;
+            notifyListeners();
+          });
+        });
+      }
+    }
+  }
+
+  Timer? _inkRedraw;
+
   /// Files the browser view downloaded, oldest first. Only in memory: a
   /// reload gets them back from the browser's cache, not the network.
   final _downloaded = <String, Uint8List>{};
@@ -4632,6 +4662,7 @@ class AppState extends ChangeNotifier
           ?.undoSnapshotOnOpen(notebookId!, id, data);
       if (mcpUndo != null) _undo.add(mcpUndo);
       _repairImportedFieldCodes();
+      if (readOnly) _fetchMissingInk(id);
       // Heal a page whose content sits under the title band (§7f). Marked
       // dirty only when something actually moved, so merely opening pages
       // does not rewrite the notebook.
