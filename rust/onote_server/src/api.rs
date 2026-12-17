@@ -68,16 +68,16 @@ fn admin(app: &App, headers: &HeaderMap) -> Result<User, ApiError> {
 }
 
 /// Content-Security-Policy for the browser view: only this server's own
-/// scripts (no inline ones), plus Flutter's engine and fallback fonts from
-/// Google's CDN, which the web build loads by default. WebAssembly (the
-/// engine, SQLite) needs 'wasm-unsafe-eval'; Flutter sets inline styles.
+/// scripts (no inline ones); the engine and its fallback fonts are bundled,
+/// nothing comes from other sites. WebAssembly (the engine, SQLite) needs
+/// 'wasm-unsafe-eval'; Flutter sets inline styles.
 const CSP: &str = "default-src 'self'; \
-    script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; \
+    script-src 'self' 'wasm-unsafe-eval'; \
     style-src 'self' 'unsafe-inline'; \
     img-src 'self' data: blob:; \
     media-src 'self' blob:; \
-    font-src 'self' data: https://fonts.gstatic.com; \
-    connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; \
+    font-src 'self' data:; \
+    connect-src 'self'; \
     worker-src 'self' blob:; \
     object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -523,6 +523,7 @@ mod tests {
             let csp = h[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
             assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
             assert!(!csp.contains("'unsafe-eval'") && !csp.contains("script-src 'self' 'unsafe-inline'"), "{csp}");
+            assert!(!csp.contains("http"), "only this server, no other site: {csp}");
         }
     }
 

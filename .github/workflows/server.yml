@@ -50,13 +50,24 @@ jobs:
         run: |
           flutter pub get
           if [ -n "$VERSION" ]; then
-            flutter build web --release --dart-define=OPENOTE_VERSION=$VERSION --dart-define=OPENOTE_REPOSITORY=Kingdaniel4747/openote
+            flutter build web --release --no-web-resources-cdn --dart-define=OPENOTE_VERSION=$VERSION --dart-define=OPENOTE_REPOSITORY=Kingdaniel4747/openote
           else
-            flutter build web --release
+            flutter build web --release --no-web-resources-cdn
           fi
           # Pub get must not touch the desktop plugin lists (never run
           # `flutter create --platforms=web`, which rewrites them).
           git diff --exit-code -- windows linux macos
+      - name: Bundle the fallback fonts
+        # The engine fetches Noto fonts (CJK, emoji, rare scripts) on demand,
+        # by default from Google. They go into the image instead, at the paths
+        # the engine asks for (flutter_bootstrap.js points it to noto/).
+        working-directory: app/build/web
+        run: |
+          grep -oE '"[a-z0-9]+/v[0-9]+/[^"/]+\.(ttf|otf|woff2?)"' main.dart.js | tr -d '"' | sort -u > fonts.txt
+          test "$(wc -l < fonts.txt)" -gt 100
+          xargs -P 16 -I{} curl -fsS --retry 3 --create-dirs -o noto/{} https://fonts.gstatic.com/s/{} < fonts.txt
+          test "$(find noto -type f | wc -l)" -eq "$(wc -l < fonts.txt)"
+          rm fonts.txt
       - name: Put it into the image, with gzip copies
         run: |
           cp -r ../../app/build/web/. web/

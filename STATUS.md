@@ -1,6 +1,7 @@
 # Status
 Stand: 17.12.2026
 ## Zuletzt gemacht
+- 17.12.2026: Branch `feat/web-lokal`: Browser-Ansicht 100 % lokal. CI baut ohne CDN und packt alle 728 Ersatzschriften (37 MB) ins Image, CSP nur noch `'self'`. Lokal geprüft: Emoji und Chinesisch/Japanisch/Koreanisch werden gezeichnet, keine Anfrage an fremde Server. 19 Rust-Tests grün.
 - 17.12.2026: Browser-Ansicht (Stufe 3a, PR #12) von Daniel auf seinem Server getestet und in `master` gemergt; Image `:latest` aus `master` neu gebaut.
 - 17.12.2026: Browser-Anmeldung als echte HTML-Seite (Logo, Glas-Karte, große Felder, 2FA-Schritt, hell/dunkel): Bitwarden und Rechtsklick-Einfügen funktionieren, erscheint sofort. Server setzt Schutz-Header (CSP, kein Einbetten). Alter Service-Worker wird entfernt.
 - 17.12.2026: Einstellungen im Browser aufgeräumt: Speicher und MCP weg, Windows-Sprachpakete weg, Updates zeigt „docker compose pull“. Abmelden im Browser führt direkt zur Anmeldeseite: Beim Start ohne Anmeldung werden übrige Bücher und der Sync-Stand aus dem Browser gelöscht (Konto wechseln geht). Kontoverwaltung nur noch im Browser als Admin, die App verweist dorthin. Jedes Main release baut das Server-Image als `:latest` und `:X.Y.Z`.
@@ -10,13 +11,12 @@ Stand: 17.12.2026
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.).
 ## Nächste Schritte
 Reihenfolge laut Daniel (17.12.2026), Details in docs/ideen.md „Als Nächstes“:
-1. Browser-Ansicht 100 % lokal (kein Google-CDN, alles ins Image) und Hinweis „Als App installieren“ am Handy.
+1. Hinweis „Als App installieren“ am Handy (vorher kurz abstimmen, wo und wann).
 2. Stufe 3b: Bearbeiten im Browser, erst brainstormen.
 3. Stufe 4: Karteikarten/Vokabeln, erst brainstormen.
 - Daneben: Sync-Server mit zweitem Gerät, dann echte Notizen anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.
 
 ## Offene Probleme
 - Browser: Kalender, Code ausführen und Videos gibt es dort nicht. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App geöffnet wurde.
-- Browser lädt CanvasKit und Ersatzschriften noch von Googles CDN (gstatic); CSP erlaubt das. Wird als Nächstes behoben (Schritt 1).
 - `media_import_layout_test` („picked images continue the phone scan stack“) wackelig in der Gesamtsuite.
 - Lokales Flutter 3.50.3, CI baut mit 3.44.8. macOS-Pakete nur ad-hoc signiert.
