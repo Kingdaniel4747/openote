@@ -526,8 +526,22 @@ class AppState extends ChangeNotifier
   // `app.nodes` — so any invariant on `nodes` was silently bypassed by import.
 
   /// Bytes of a blob in the current notebook, or null.
-  Uint8List? blob(String hash) =>
-      notebookId == null ? null : _repo.getBlob(notebookId!, hash);
+  ///
+  /// The browser view does not hold every file: a missing one is fetched from
+  /// the sync server, and the page repaints when it has arrived.
+  Uint8List? blob(String hash) {
+    final nb = notebookId;
+    if (nb == null) return null;
+    final bytes = _repo.getBlob(nb, hash);
+    if (bytes == null && readOnly) {
+      sync?.fetchFile(nb, hash, () {
+        if (_disposed) return;
+        filesArrived++;
+        notifyListeners();
+      });
+    }
+    return bytes;
+  }
 
   Uint8List? blobOf(String nb, String hash) => _repo.getBlob(nb, hash);
 
@@ -1310,6 +1324,10 @@ class AppState extends ChangeNotifier
   /// page no longer rebuilds every section and page tile (§7a.6).
   @override
   int nodesRevision = 0;
+
+  /// Bumped when the browser view has downloaded a file, so pictures that
+  /// showed as missing try again.
+  int filesArrived = 0;
 
   /// Call after mutating a [TreeNode] in place (rename, indent) — those don't
   /// replace the list, so the setter above wouldn't notice.

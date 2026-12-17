@@ -284,8 +284,11 @@ class _CommandBarState extends State<CommandBar> {
           ),
         ),
         SyncCloudButton(app: app),
-        _PlannerButton(app: app),
-        HandwritingButton(app: app),
+        // The calendar and handwriting stay on the device (not synced).
+        if (!app.readOnly) ...[
+          _PlannerButton(app: app),
+          HandwritingButton(app: app),
+        ],
         IconButton(
           icon: const Icon(Icons.settings_outlined, size: 18),
           tooltip: tr(context, 'Settings…'),
@@ -387,6 +390,19 @@ class _CommandBarState extends State<CommandBar> {
             const WindowsCaptionButtons(),
           ]),
         ),
+      );
+    }
+    if (app.readOnly) {
+      // The browser view: nothing to edit, so only find, sync and settings.
+      return Container(
+        height: 40,
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(
+            bottom: BorderSide(color: Theme.of(context).dividerColor),
+          ),
+        ),
+        child: Row(children: _utilityControls(context, scheme)),
       );
     }
     return Container(

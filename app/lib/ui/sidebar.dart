@@ -148,7 +148,7 @@ class _PageListState extends State<_PageList> {
       canInsertBefore: (moving, next) =>
           next == null || byId[next]!.level <= byId[moving]!.level,
       verticalTrailingHeight: OnoteSize.ribbonCompact,
-      trailing: Align(
+      trailing: app.readOnly ? const SizedBox.shrink() : Align(
         alignment: widget.compact ? Alignment.center : Alignment.centerLeft,
         child: widget.compact
             ? IconButton(
@@ -351,7 +351,7 @@ class _SidebarState extends State<Sidebar> {
                     : _twoColumnBody(context),
               ),
               const Divider(height: 1),
-              _NavFoot(app: app),
+              if (!app.readOnly) _NavFoot(app: app),
             ],
           ),
         ),
@@ -570,7 +570,7 @@ class _SidebarState extends State<Sidebar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _sectionActions(context),
+              if (!app.readOnly) _sectionActions(context),
               const Divider(height: 1),
               Expanded(
                 child: GestureDetector(

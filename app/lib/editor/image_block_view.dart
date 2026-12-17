@@ -117,7 +117,11 @@ class _ImageBlockViewState extends State<ImageBlockView> {
         _pdf != widget.block.content['pdf'] ||
         _pdfPage != ((widget.block.content['page'] as num?)?.toInt() ?? 0) ||
         _notebook != widget.app.notebookId ||
-        _ownerPage != widget.app.pageId) {
+        _ownerPage != widget.app.pageId ||
+        // Missing until the browser view downloaded it: look again.
+        (_provider == null &&
+            !_rendering &&
+            widget.app.filesArrived != _filesSeen)) {
       _qualityRequest++;
       _zoomRenderTimer?.cancel();
       _zoomRendering = false;
@@ -285,7 +289,11 @@ class _ImageBlockViewState extends State<ImageBlockView> {
     });
   }
 
+  /// [AppState.filesArrived] when this picture was last looked up.
+  int _filesSeen = 0;
+
   void _load() {
+    _filesSeen = widget.app.filesArrived;
     final request = ++_loadRequest;
     _pdfError = null;
     _detailFailed = false;

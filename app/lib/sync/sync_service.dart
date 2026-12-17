@@ -446,6 +446,9 @@ class SyncService extends ChangeNotifier {
   }
 
   Future<void> _fetchBlobs(String nb, String pageJson) async {
+    // The browser view fetches a file only when a page shows it
+    // ([fetchFile]), which spares a phone the whole library.
+    if (!sendChanges) return;
     final have = repo.syncBlobHashes(nb);
     final want = _hashRe.allMatches(pageJson).map((m) => m.group(0)!).toSet().difference(have);
     for (final hash in want) {
@@ -454,6 +457,28 @@ class SyncService extends ChangeNotifier {
         _mute(() => repo.putSyncedBlob(nb, bytes));
       }
     }
+  }
+
+  final _fetching = <String>{};
+
+  /// Downloads one file of [nb] in the background and calls [done] once it is
+  /// stored. Each file is asked for once per session.
+  void fetchFile(String nb, String hash, void Function() done) {
+    final id = _hashRe.firstMatch(hash)?.group(0);
+    final api = _api;
+    if (id == null || api == null || !_fetching.add('$nb/$id')) return;
+    unawaited(() async {
+      try {
+        final bytes = await api.getBlob(id);
+        if (bytes != null && sha256Hex(bytes) == id) {
+          _mute(() => repo.putSyncedBlob(nb, bytes));
+          done();
+        }
+      } catch (e) {
+        _fetching.remove('$nb/$id'); // try again next time it is shown
+        debugPrint('sync: could not fetch file $id: $e');
+      }
+    }());
   }
 
   // ── Push ──────────────────────────────────────────────────────────────
