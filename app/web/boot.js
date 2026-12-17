@@ -71,8 +71,8 @@
 
   var de = /^de\b/i.test(navigator.language || 'de');
   var words = de ? {
-    title: 'Willkommen zurück',
-    lead: 'Melde dich an, um deine Notizbücher zu lesen.',
+    title: 'Anmelden',
+    lead: 'Mit deinem Konto auf diesem Server',
     user: 'Benutzername', password: 'Passwort', code: 'Code',
     codeHint: 'Gib den Code aus deiner Authenticator-App ein.',
     signIn: 'Anmelden', confirm: 'Bestätigen', back: 'Zurück',
@@ -87,8 +87,8 @@
     failed: 'Die Anmeldung hat nicht geklappt. Versuch es noch einmal.',
     insecure: 'Diese Verbindung ist nicht verschlüsselt. Öffne die Seite mit https://, damit dein Passwort geschützt ist.',
   } : {
-    title: 'Welcome back',
-    lead: 'Sign in to read your notebooks.',
+    title: 'Sign in',
+    lead: 'With your account on this server',
     user: 'User name', password: 'Password', code: 'Code',
     codeHint: 'Enter the code from your authenticator app.',
     signIn: 'Sign in', confirm: 'Confirm', back: 'Back',

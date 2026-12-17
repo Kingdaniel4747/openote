@@ -60,3 +60,4 @@
 - Browser ohne Anmeldung startet leer an der Anmeldeseite: übrige Bücher und Sync-Stand werden beim Start gelöscht (sie sind nur eine Kopie vom Server). Kein Löschen der ganzen IndexedDB, das hängt bei einem zweiten offenen Tab (17.12.2026).
 - Der Browser sendet nie etwas an den Server: ein unvollständiger Browserspeicher darf dort nichts löschen. Bearbeiten im Browser erst mit Stufe 3b (17.12.2026).
 - Browser-Ansicht 100 % lokal: Zeichenmotor und alle Ersatzschriften (~37 MB) liegen im Image, CSP nur `'self'`. Nichts soll an Google gehen, die Größe ist egal (Daniel, 17.12.2026).
+- Anmeldeseite „dunkel & schlicht“: neutrale Flächen, Violett nur im Logo und Fokusrahmen, kein Leuchten/Glas (wirkte wie KI-Look; Daniel, 17.12.2026).
