@@ -26,7 +26,6 @@
 /// does not yet, and this comment is the record of that.
 library;
 
-import 'dart:convert';
 
 export 'code_run_native.dart' if (dart.library.js_interop) 'code_run_web.dart' show runCode;
 

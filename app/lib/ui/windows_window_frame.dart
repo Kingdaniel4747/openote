@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' show AppExitType, PointerDeviceKind;
 
 import 'package:flutter/material.dart';
