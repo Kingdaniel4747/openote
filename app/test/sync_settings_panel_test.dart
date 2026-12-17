@@ -10,8 +10,9 @@ import 'package:openote/ui/sync_settings_panel.dart';
 import 'support/sqlite.dart';
 
 class _Api implements SyncApi {
-  _Api(this.url);
+  _Api(this.url, {this.admin = false});
   final String url;
+  final bool admin;
   @override
   String? token;
   @override
@@ -28,11 +29,11 @@ class _Api implements SyncApi {
     if (code == null) throw SyncApiException(401, 'code_required', 'Enter the code.');
     if (code != '123456') throw SyncApiException(401, 'bad_login', 'User name, password or code is wrong.');
     token = 't';
-    return (token: 't', user: user, admin: false, totp: true);
+    return (token: 't', user: user, admin: admin, totp: true);
   }
 
   @override
-  Future<Map<String, dynamic>> me() async => {'user': 'daniel', 'admin': false, 'totp': true};
+  Future<Map<String, dynamic>> me() async => {'user': 'daniel', 'admin': admin, 'totp': true};
 
   @override
   Future<({List<RemoteItem> items, int rev, bool more})> changes(int since) async =>
@@ -97,5 +98,77 @@ void main() {
     expect(api.codes.last, '123456');
     expect(find.textContaining('Signed in as daniel'), findsOneWidget);
     expect(find.text('Two-factor sign-in'), findsOneWidget);
+  });
+
+  testWidgets('in the app an admin is sent to the browser to manage users', (tester) async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    late Repository repo;
+    late SyncService sync;
+    await tester.runAsync(() async {
+      repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+      sync = SyncService(repo, _Host(),
+          stateDir: Directory('${tmp.path}/state'), apiFactory: (url, _) => _Api(url, admin: true))
+        ..start();
+      await sync.signIn('https://notes.example.com', 'daniel', 'a long test password', code: '123456');
+    });
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: SyncSettingsPanel(sync: sync)))));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(sync.admin, isTrue);
+    expect(find.textContaining('Manage users in the browser'), findsOneWidget);
+    expect(find.text('Add user'), findsNothing);
+  });
+
+  test('a sign-in is remembered until signing out (the browser starts at the sign-in then)', () async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    final state = Directory('${tmp.path}/state');
+    final repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+    final sync = SyncService(repo, _Host(), stateDir: state, apiFactory: (url, _) => _Api(url))..start();
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    expect(SyncService.hasSavedSignIn(state), isFalse);
+    await sync.signIn('https://notes.example.com', 'daniel', 'a long test password', code: '123456');
+    expect(SyncService.hasSavedSignIn(state), isTrue);
+    await sync.signOut();
+    expect(SyncService.hasSavedSignIn(state), isFalse);
+  });
+
+  test("the browser's sign-in page hands its sign-in to the app", () async {
+    final tmp = Directory.systemTemp.createTempSync('onote_sync_ui_');
+    final state = Directory('${tmp.path}/state');
+    SyncService.saveSignIn(state, server: 'https://notes.example.com/', user: 'daniel', admin: true, token: 't');
+    expect(SyncService.hasSavedSignIn(state), isTrue);
+    final repo = await Repository.openAt(Directory('${tmp.path}/notes'));
+    String? usedToken;
+    String? usedUrl;
+    final sync = SyncService(repo, _Host(), stateDir: state, apiFactory: (url, token) {
+      usedUrl = url;
+      usedToken = token;
+      return _Api(url);
+    })..start();
+    addTearDown(() {
+      sync.dispose();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    expect(usedToken, 't');
+    expect(usedUrl, 'https://notes.example.com');
+    expect(sync.user, 'daniel');
+    expect(sync.admin, isTrue);
   });
 }

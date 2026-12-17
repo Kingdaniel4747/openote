@@ -26,6 +26,7 @@ import '../math/math_view.dart';
 import '../model/models.dart';
 import '../model/tags.dart';
 import '../state/app_state.dart';
+import '../core/host_platform.dart';
 
 /// MIME type from a file extension, defaulting to PNG.
 String mimeForExtension(String name) {
@@ -333,7 +334,7 @@ Future<PasteResult> pasteOntoCanvas(AppState app, Offset at,
       final file = File(path);
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
-        final name = path.split(Platform.pathSeparator).last;
+        final name = path.split(hostPathSeparator).last;
         final png = isSvgName(name) ? await svgToPng(bytes) : null;
         if (png != null) {
           insertImageBytes(app, png, 'image/png', at);
@@ -478,12 +479,12 @@ Future<int> dropFilesOntoCanvas(AppState app, List<String> paths, Offset at,
   var done = 0;
   for (final path in paths) {
     onProgress?.call(
-        done, paths.length, path.split(Platform.pathSeparator).last);
+        done, paths.length, path.split(hostPathSeparator).last);
     try {
       final file = File(path);
       if (!file.existsSync()) continue;
       final bytes = await file.readAsBytes();
-      final name = path.split(Platform.pathSeparator).last;
+      final name = path.split(hostPathSeparator).last;
       // Cascade multiple drops so they don't land exactly on top of each other.
       final where = at + Offset(offset, offset);
       // Only what actually landed counts: the caller announces "Added N items"
@@ -513,7 +514,7 @@ Future<int> dropFilesOntoCanvas(AppState app, List<String> paths, Offset at,
       }
     } catch (_) {/* Continue with the rest of the selection. */} finally {
       onProgress?.call(
-          ++done, paths.length, path.split(Platform.pathSeparator).last);
+          ++done, paths.length, path.split(hostPathSeparator).last);
     }
   }
   return placed;

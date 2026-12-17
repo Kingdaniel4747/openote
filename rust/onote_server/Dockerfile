@@ -12,6 +12,8 @@ RUN apt-get update \
  && useradd --system --uid 10001 --home /data openote \
  && mkdir -p /data /backups && chown openote:openote /data /backups
 COPY --from=build /src/target/release/onote-server /usr/local/bin/onote-server
+# The browser view, built by CI (web/README.md). Empty: API only.
+COPY web /app/web
 COPY docker-entrypoint.sh /usr/local/bin/openote-entrypoint
 RUN chmod +x /usr/local/bin/openote-entrypoint
 ENV ONOTE_DATA_DIR=/data ONOTE_BACKUP_DIR=/backups PORT=8080

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
+
+import 'http_transport.dart';
 
 /// A refusal from the server with its machine-readable code
 /// (`bad_login`, `code_required`, `locked`, `signed_out`, …).
@@ -41,51 +42,46 @@ typedef PushResult = ({String? hash, bool conflict, RemoteItem? current, String?
 
 /// The sync server's HTTP API (see rust/onote_server/src/api.rs).
 class SyncApi {
-  SyncApi(String url, {this.token, HttpClient? client})
-      : base = Uri.parse(url.trim().replaceFirst(RegExp(r'/+$'), '')),
-        _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
+  SyncApi(String url, {this.token})
+      : base = Uri.parse(url.trim().replaceFirst(RegExp(r'/+$'), ''));
 
   final Uri base;
   String? token;
-  final HttpClient _client;
+  final _http = HttpTransport();
 
   static const timeout = Duration(seconds: 60);
 
-  void close() => _client.close(force: true);
+  void close() => _http.close();
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       base.replace(path: '${base.path}$path', queryParameters: query);
 
-  Future<HttpClientResponse> _send(String method, String path,
+  Future<Uint8List> _send(String method, String path,
       {Object? json, Uint8List? bytes, Map<String, String>? query}) async {
-    final req = await _client.openUrl(method, _uri(path, query)).timeout(timeout);
-    if (token != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    if (json != null) {
-      req.headers.contentType = ContentType.json;
-      req.add(utf8.encode(jsonEncode(json)));
-    } else if (bytes != null) {
-      req.headers.contentType = ContentType.binary;
-      req.contentLength = bytes.length;
-      req.add(bytes);
-    }
-    final res = await req.close().timeout(timeout);
-    if (res.statusCode >= 400) {
-      final text = await utf8.decodeStream(res).timeout(timeout);
-      var code = 'http_${res.statusCode}', message = 'Server error ${res.statusCode}.';
+    final headers = <String, String>{
+      if (token != null) 'authorization': 'Bearer $token',
+      if (json != null) 'content-type': 'application/json',
+      if (bytes != null) 'content-type': 'application/octet-stream',
+    };
+    final body = json != null ? Uint8List.fromList(utf8.encode(jsonEncode(json))) : bytes;
+    final res = await _http
+        .request(method, _uri(path, query), headers, body)
+        .timeout(timeout);
+    if (res.status >= 400) {
+      var code = 'http_${res.status}', message = 'Server error ${res.status}.';
       try {
-        final body = jsonDecode(text) as Map;
+        final body = jsonDecode(utf8.decode(res.body)) as Map;
         code = body['error'] as String? ?? code;
         message = body['message'] as String? ?? message;
       } catch (_) {}
-      throw SyncApiException(res.statusCode, code, message);
+      throw SyncApiException(res.status, code, message);
     }
-    return res;
+    return res.body;
   }
 
   Future<Map<String, dynamic>> _json(String method, String path,
       {Object? json, Map<String, String>? query}) async {
-    final res = await _send(method, path, json: json, query: query);
-    final text = await utf8.decodeStream(res).timeout(timeout);
+    final text = utf8.decode(await _send(method, path, json: json, query: query));
     return text.isEmpty ? {} : jsonDecode(text) as Map<String, dynamic>;
   }
 
@@ -202,19 +198,13 @@ class SyncApi {
   }
 
   Future<void> putBlob(String hash, Uint8List bytes) async {
-    final res = await _send('PUT', '/api/v1/blobs/$hash', bytes: bytes);
-    await res.drain<void>();
+    await _send('PUT', '/api/v1/blobs/$hash', bytes: bytes);
   }
 
   /// Null when the server does not have this file.
   Future<Uint8List?> getBlob(String hash) async {
     try {
-      final res = await _send('GET', '/api/v1/blobs/$hash');
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in res.timeout(timeout)) {
-        builder.add(chunk);
-      }
-      return builder.takeBytes();
+      return await _send('GET', '/api/v1/blobs/$hash');
     } on SyncApiException catch (e) {
       if (e.status == 404) return null;
       rethrow;

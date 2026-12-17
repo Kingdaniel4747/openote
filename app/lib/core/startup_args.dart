@@ -14,6 +14,7 @@ library;
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'host_platform.dart';
 
 /// The notebook named on the command line, as an absolute path — or null when
 /// the app was simply launched.
@@ -77,7 +78,7 @@ String? _fromUrlOrPath(String arg) {
   if (uri == null || !uri.hasScheme) return arg;
   if (uri.scheme.toLowerCase() != 'file') return null;
   try {
-    return uri.toFilePath(windows: Platform.isWindows);
+    return uri.toFilePath(windows: hostIsWindows);
   } catch (_) {
     // A file: URL this platform cannot express as a path (a UNC host we do not
     // understand, say). Better to look at the next argument than to throw out

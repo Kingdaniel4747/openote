@@ -1,0 +1,223 @@
+/* The page before the app paints: the sign-in and the loading note. Plain CSS
+   so it shows at once, even if the app is slow or fails to load. Colours are
+   the app's own (lib/theme/onote_theme.dart). */
+
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap;
+  src: url("assets/assets/fonts/inter/Inter-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap;
+  src: url("assets/assets/fonts/inter/Inter-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap;
+  src: url("assets/assets/fonts/inter/Inter-SemiBold.ttf") format("truetype"); }
+
+:root {
+  color-scheme: light dark;
+  --ink-300: #9aa0f5;
+  --ink-400: #7b7fee;
+  --ink-500: #5b5be6;
+  --ink-600: #4a45d6;
+  --ink-700: #3d38b4;
+
+  --bg: #f8f7f4;
+  --text: #211f1b;
+  --muted: #6e6b63;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-edge: rgba(48, 43, 140, 0.10);
+  --card-shine: rgba(255, 255, 255, 0.9);
+  --field: #ffffff;
+  --field-edge: #d3d0c8;
+  --field-hover: #9a968c;
+  --glow-a: rgba(91, 91, 230, 0.30);
+  --glow-b: rgba(154, 160, 245, 0.35);
+  --error-bg: rgba(198, 56, 56, 0.09);
+  --error-text: #a12b2b;
+  --shadow: 0 1px 2px rgba(33, 31, 27, 0.06), 0 24px 56px -24px rgba(48, 43, 140, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17161c;
+    --text: #f6f4fa;
+    --muted: #b8b4c2;
+    --card: rgba(38, 37, 46, 0.62);
+    --card-edge: rgba(255, 255, 255, 0.08);
+    --card-shine: rgba(255, 255, 255, 0.06);
+    --field: rgba(23, 22, 28, 0.7);
+    --field-edge: #45424f;
+    --field-hover: #8e8a99;
+    --glow-a: rgba(91, 91, 230, 0.34);
+    --glow-b: rgba(123, 127, 238, 0.18);
+    --error-bg: rgba(198, 56, 56, 0.16);
+    --error-text: #f4aaaa;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 28px 64px -24px rgba(0, 0, 0, 0.7);
+  }
+}
+
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); }
+[hidden] { display: none !important; }
+::selection { background: rgba(91, 91, 230, 0.28); }
+
+#boot {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  font: 500 15px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--muted);
+}
+
+#login {
+  position: fixed; inset: 0; z-index: 10;
+  display: grid; place-items: center;
+  overflow-y: auto; padding: 24px 16px;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+#login.leaving { opacity: 0; pointer-events: none; }
+
+/* Two soft light sources behind the glass, so the blur has something to
+   refract: that is what makes the card read as glass. */
+.glow {
+  position: fixed; inset: 0; pointer-events: none; overflow: hidden;
+}
+.glow::before, .glow::after {
+  content: ""; position: absolute; border-radius: 50%; filter: blur(70px);
+}
+.glow::before {
+  width: 520px; height: 520px; left: 50%; top: 50%;
+  transform: translate(-78%, -72%);
+  background: radial-gradient(circle, var(--glow-a), transparent 68%);
+}
+.glow::after {
+  width: 440px; height: 440px; left: 50%; top: 50%;
+  transform: translate(-8%, -18%);
+  background: radial-gradient(circle, var(--glow-b), transparent 68%);
+}
+
+.card {
+  position: relative;
+  width: 100%; max-width: 420px; box-sizing: border-box;
+  padding: 36px 32px 24px;
+  border-radius: 28px;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  box-shadow: inset 0 1px 0 var(--card-shine), var(--shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(28px) saturate(150%);
+  animation: arrive 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(6px); }
+}
+
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+.mark { width: 44px; height: 44px; flex: none; }
+.mark .tile { fill: #1a1826; }
+.mark .stroke { fill: none; stroke: var(--ink-400); stroke-linecap: round; }
+.word { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.lead { margin: 0 0 28px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+.step { display: grid; gap: 16px; animation: step 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes step { from { opacity: 0; transform: translateX(10px); } }
+.hint { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+.field { display: grid; gap: 7px; }
+.field > span:first-child { font-size: 13px; font-weight: 500; color: var(--muted); }
+.field input {
+  box-sizing: border-box; width: 100%; height: 52px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--field-edge);
+  background: var(--field);
+  color: var(--text);
+  font: 400 16px/1 "Inter", system-ui, sans-serif;
+  caret-color: var(--ink-500);
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.field input:hover { border-color: var(--field-hover); }
+.field input:focus-visible, .field input:focus {
+  border-color: var(--ink-500);
+  box-shadow: 0 0 0 4px rgba(91, 91, 230, 0.22);
+}
+.field input.code {
+  font-size: 22px; font-weight: 500; letter-spacing: 0.35em; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pw { position: relative; display: block; }
+.pw input { padding-right: 52px; }
+.reveal {
+  position: absolute; right: 6px; top: 6px;
+  width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+}
+.reveal:hover { background: rgba(91, 91, 230, 0.10); color: var(--text); }
+.reveal:focus-visible { outline: 2px solid var(--ink-500); outline-offset: 1px; }
+.reveal svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.reveal .slash { opacity: 0; transition: opacity 160ms ease; }
+.reveal[aria-pressed="true"] .slash { opacity: 1; }
+
+.error {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 16px 0 0; padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--error-bg); color: var(--error-text);
+  font-size: 14px; line-height: 1.45;
+}
+
+.submit {
+  position: relative;
+  width: 100%; height: 52px; margin-top: 24px;
+  border: 0; border-radius: 14px;
+  background: var(--ink-500); color: #fff;
+  font: 600 16px/1 "Inter", system-ui, sans-serif; letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 10px 24px -12px rgba(74, 69, 214, 0.8);
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+.submit:hover { background: var(--ink-600); }
+.submit:active { transform: scale(0.99); }
+.submit:focus-visible { outline: 2px solid var(--ink-300); outline-offset: 3px; }
+.submit:disabled { cursor: default; background: var(--ink-600); }
+.spinner {
+  display: none; position: absolute; left: 50%; top: 50%;
+  width: 20px; height: 20px; margin: -10px 0 0 -10px;
+  border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff;
+  animation: spin 800ms linear infinite;
+}
+.submit.busy .label { visibility: hidden; }
+.submit.busy .spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.back {
+  display: block; margin: 12px auto 0; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: transparent;
+  color: var(--muted); font: 500 14px/1 "Inter", system-ui, sans-serif; cursor: pointer;
+}
+.back:hover { color: var(--text); background: rgba(91, 91, 230, 0.08); }
+.back:focus-visible { outline: 2px solid var(--ink-500); }
+
+.note {
+  margin: 24px 0 0; padding-top: 18px;
+  border-top: 1px solid var(--card-edge);
+  font-size: 13px; line-height: 1.5; color: var(--muted); text-align: center;
+}
+
+@media (max-width: 480px) {
+  .card { padding: 28px 22px 20px; border-radius: 24px; }
+  h1 { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .step { animation: none; }
+  .spinner { animation-duration: 2s; }
+}

@@ -18,6 +18,11 @@ fully without it.
   writes a consistent copy of its database and copies new files to the backup
   folder. Point that folder at an external HDD: the server itself keeps
   running on the fast disk.
+- **Read in the browser.** The server also serves Openote itself: open
+  `https://your-domain` on any phone or computer, sign in, and read your
+  notebooks. The browser only reads; it never changes anything on the server.
+  Pictures and PDFs load when a page shows them. On a phone, "Add to home
+  screen" installs it like an app.
 - **Light.** One small binary with SQLite. Between requests it does nothing.
 
 ## Setup
@@ -28,15 +33,21 @@ fully without it.
    `OPENOTE_BACKUP_DIR` at your external disk, e.g. `/mnt/hdd/openote-backups`.
 3. Start the server: `docker compose up -d`
 4. Put it behind your reverse proxy (e.g. Nginx Proxy Manager) with HTTPS on
-   your own domain. Do not expose plain HTTP to the internet.
+   your own domain. Do not expose plain HTTP to the internet. If large PDFs
+   fail to upload with error 413, raise the proxy's upload limit, e.g. in
+   Nginx Proxy Manager add `client_max_body_size 2g;` under "Advanced".
 5. In Openote, open **Settings → Sync server**, enter `https://your-domain`
    and sign in. The first sync uploads every notebook, which can take a while.
 
 **Try it first:** before you sign in with your real notes, test the server
 with a throwaway workspace (a second Windows user, or a copy of the folder).
 
-**The image** is published by starting the "Sync server" workflow on GitHub
-by hand with "Publish" ticked. Until then, build it yourself:
+**The image** is published with every Openote release, as `:latest` and as
+`:X.Y.Z` (the same version as the apps), and when the "Sync server" workflow
+is started by hand with "Publish" ticked. To update: `docker compose pull`,
+then `docker compose up -d`. To stay on one version, set
+`OPENOTE_IMAGE=ghcr.io/kingdaniel4747/openote-server:0.8.130` (for example)
+in `.env`. Or build it yourself:
 `docker build -t openote-server rust/onote_server` and set
 `OPENOTE_IMAGE=openote-server` in `.env`.
 
@@ -78,8 +89,9 @@ replaces as `openote.db.before-restore-<date>`.
 
 ## Users
 
-The admin manages users in Openote under **Settings → Sync server**, or from
-the command line:
+The admin manages users in the browser view: open `https://your-domain`, sign
+in as admin, then **Settings → Sync server**. The apps only point there. Or
+from the command line:
 
 ```sh
 docker compose exec -u 10001 openote-server onote-server user list
@@ -115,6 +127,7 @@ the others and is never erased there.
 | `ONOTE_BACKUP_KEEP` | `14` | Snapshots to keep |
 | `ONOTE_MAX_UPLOAD_MB` | `2048` | Largest single file |
 | `OPENOTE_TIMEZONE` | `Europe/Berlin` | For the backup time |
+| `ONOTE_WEB_DIR` | `/app/web` | Browser view; the API alone if the folder has no `index.html` |
 
 ## Development
 

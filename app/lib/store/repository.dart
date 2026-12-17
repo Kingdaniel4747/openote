@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier, visibleForTesting;
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+
+import 'sqlite_backend.dart';
 
 import '../core/ids.dart';
 import '../core/test_workspace.dart';
@@ -43,13 +45,13 @@ typedef SeededNotebook = ({
   TreeNode page
 });
 
-/// Workspace + notebook persistence. One SQLite Database handle per open
+/// Workspace + notebook persistence. One SQLite CommonDatabase handle per open
 /// .onote (File Format Spec §2); workspace.json registry per spec §7.
 class Repository {
   Repository._(this.workspaceDir);
   final Directory workspaceDir;
   static const recycleBinDirectoryName = 'Recycle Bin';
-  final Map<String, Database> _open = {}; // notebookId -> db
+  final Map<String, CommonDatabase> _open = {}; // notebookId -> db
   // Compatibility-only locations from the removed sync layout. They are never
   // scanned at startup; an old blob is copied only if a page asks for it.
   final Map<String, String> _legacyAssetRoots = {};
@@ -68,7 +70,8 @@ class Repository {
     final dir = await resolveWorkspaceDir();
     final repo = Repository._(dir);
     await repo._loadWorkspace();
-    if (repo.notebooks.isEmpty) {
+    // The browser view gets its notebooks from the sync server only.
+    if (repo.notebooks.isEmpty && !kIsWeb) {
       await repo.createNotebook('My Notebook');
     }
     return repo;
@@ -93,6 +96,10 @@ class Repository {
   /// find it and step aside before it paints a window (see
   /// `core/single_instance.dart`).
   static Future<Directory> resolveWorkspaceDir() async {
+    if (kIsWeb) {
+      // The browser keeps its files in memory (core/browser_files_web.dart).
+      return Directory('/Openote')..createSync(recursive: true);
+    }
     Future<Directory?> tryCreate(Future<Directory> Function() base) async {
       try {
         final root = await base();
@@ -312,9 +319,9 @@ class Repository {
   }
 
   String? _storedNotebookId(String path) {
-    Database? db;
+    CommonDatabase? db;
     try {
-      db = sqlite3.open(path, mode: OpenMode.readOnly);
+      db = openSqliteFile(path, readOnly: true);
       final raw = db
           .select("SELECT value FROM notebook_meta WHERE key='notebook_id'")
           .firstOrNull?['value'];
@@ -712,7 +719,7 @@ class Repository {
   /// [adoptLogDirectory], [adoptWorkspaceNotebook]) call [openOnote] directly
   /// and put the handle in `_open` themselves, so none of them comes through
   /// here.
-  Database _db(String notebookId) {
+  CommonDatabase _db(String notebookId) {
     final nb = [...notebooks, ...trashedNotebooks]
         .firstWhere((n) => n.id == notebookId);
     return _open.putIfAbsent(
@@ -961,7 +968,7 @@ class Repository {
 
   // Copies/restores receive their own portable identity, independent of the
   // original notebook and of this workspace's disposable registry.
-  void _writeNotebookIdentity(Database db, String id, String title) {
+  void _writeNotebookIdentity(CommonDatabase db, String id, String title) {
     db.execute('SAVEPOINT notebook_identity');
     try {
       for (final entry in {'notebook_id': id, 'title': title}.entries) {
@@ -1641,7 +1648,7 @@ class Repository {
   TreeNode upsertNode(String notebookId, TreeNode n) =>
       _writer(notebookId).upsertNode(n);
 
-  List<String> _descendants(Database db, String id) {
+  List<String> _descendants(CommonDatabase db, String id) {
     final out = <String>[id];
     final queue = [id];
     while (queue.isNotEmpty) {
@@ -1758,10 +1765,19 @@ class Repository {
     //
     // A page with no ink pays nothing: `workingAll` returns the same list
     // object when it changed nothing.
-    return PageData(
-      InkStorage.workingAll(data.blocks, (h) => getBlob(notebookId, h)),
-      data.props,
-    );
+    final blocks =
+        InkStorage.workingAll(data.blocks, (h) => getBlob(notebookId, h));
+    if (kIsWeb) {
+      // Handwriting whose file has not arrived: draw the page without it
+      // instead of failing the whole page. Safe only because the browser
+      // view never saves; the apps keep the reference untouched.
+      for (final b in blocks) {
+        if (b.type == BlockType.ink && b.content[kStrokesKey] == null) {
+          b.content[kStrokesKey] = <dynamic>[];
+        }
+      }
+    }
+    return PageData(blocks, data.props);
   }
 
   static PageData _decodePage(String json) {
@@ -1921,7 +1937,7 @@ class Repository {
   /// While true, writes do not trigger [onLocalWrite] (sync applying changes).
   bool muteLocalWrites = false;
 
-  Database _track(Database db) {
+  CommonDatabase _track(CommonDatabase db) {
     db.updatesSync.listen((_) {
       if (!muteLocalWrites) onLocalWrite?.call();
     });

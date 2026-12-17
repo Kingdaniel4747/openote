@@ -78,6 +78,10 @@ class _ImageBlockViewState extends State<ImageBlockView> {
   /// True while an on-demand PDF page render is in flight — the placeholder
   /// then says "rendering" rather than "missing", which are different facts.
   bool _rendering = false;
+
+  /// The browser view is downloading this picture; [AppState.filesArrived]
+  /// says when to look again.
+  bool _waitingForFile = false;
   String? _pdfError;
   int _loadRequest = 0;
 
@@ -117,7 +121,11 @@ class _ImageBlockViewState extends State<ImageBlockView> {
         _pdf != widget.block.content['pdf'] ||
         _pdfPage != ((widget.block.content['page'] as num?)?.toInt() ?? 0) ||
         _notebook != widget.app.notebookId ||
-        _ownerPage != widget.app.pageId) {
+        _ownerPage != widget.app.pageId ||
+        // Missing until the browser view downloaded it: look again.
+        (_provider == null &&
+            (!_rendering || _waitingForFile) &&
+            widget.app.filesArrived != _filesSeen)) {
       _qualityRequest++;
       _zoomRenderTimer?.cancel();
       _zoomRendering = false;
@@ -180,7 +188,9 @@ class _ImageBlockViewState extends State<ImageBlockView> {
       final changed = _updateProvider();
       if (changed) setState(() {});
     }
-    final pdf = _pdf;
+    // The browser view shows the stored preview only: a sharper patch would
+    // need the whole original PDF, often a schoolbook of many megabytes.
+    final pdf = widget.app.readOnly ? null : _pdf;
     final box = context.findRenderObject();
     if (pdf == null ||
         _provider == null ||
@@ -285,10 +295,15 @@ class _ImageBlockViewState extends State<ImageBlockView> {
     });
   }
 
+  /// [AppState.filesArrived] when this picture was last looked up.
+  int _filesSeen = 0;
+
   void _load() {
+    _filesSeen = widget.app.filesArrived;
     final request = ++_loadRequest;
     _pdfError = null;
     _detailFailed = false;
+    _waitingForFile = false;
     // New PDF slides carry both the source `{pdf, page}` and a permanent
     // image `blob`. Legacy slides have only the source reference; render one
     // once, store it like an ordinary image and upgrade the block in place.
@@ -299,6 +314,15 @@ class _ImageBlockViewState extends State<ImageBlockView> {
     _notebook = widget.app.notebookId;
     _ownerPage = widget.app.pageId;
     _hash = preview ?? pdf;
+    if (pdf != null && preview == null && widget.app.readOnly) {
+      // An old import without a preview. Rendering one here would mean
+      // downloading the whole original PDF; the app makes the preview the
+      // next time this page is opened there.
+      _provider = null;
+      _pdfError = 'No preview yet. Open this page once in the Openote app.';
+      if (mounted) setState(() {});
+      return;
+    }
     if (pdf != null && preview == null) {
       final page = (widget.block.content['page'] as num?)?.toInt() ?? 0;
       _loadPdf(pdf, page, request);
@@ -342,6 +366,13 @@ class _ImageBlockViewState extends State<ImageBlockView> {
       }
       if (b != null) _blobCache.put(h, b);
       if (!_loadCurrent(request) || widget.block.content['blob'] != h) return;
+      if (pdf != null) widget.app.prefetchPdfPages(pdf, _pdfPage);
+      if (b == null && widget.app.readOnly) {
+        // Being downloaded (never the original PDF, see above). Keep the
+        // spinner; the arrival reloads this block.
+        setState(() => _waitingForFile = true);
+        return;
+      }
       if (b == null && pdf != null) {
         // A cloud client can deliver the small page record before the preview
         // blob. The original PDF is sufficient to rebuild it, so a temporarily

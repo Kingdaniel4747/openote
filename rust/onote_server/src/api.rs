@@ -26,7 +26,7 @@ pub struct App {
     pub backup_lock: tokio::sync::Mutex<()>,
 }
 
-type Shared = Arc<App>;
+pub type Shared = Arc<App>;
 
 pub struct ApiError(StatusCode, String, String);
 
@@ -67,6 +67,38 @@ fn admin(app: &App, headers: &HeaderMap) -> Result<User, ApiError> {
     Ok(u)
 }
 
+/// Content-Security-Policy for the browser view: only this server's own
+/// scripts (no inline ones), plus Flutter's engine and fallback fonts from
+/// Google's CDN, which the web build loads by default. WebAssembly (the
+/// engine, SQLite) needs 'wasm-unsafe-eval'; Flutter sets inline styles.
+const CSP: &str = "default-src 'self'; \
+    script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; \
+    style-src 'self' 'unsafe-inline'; \
+    img-src 'self' data: blob:; \
+    media-src 'self' blob:; \
+    font-src 'self' data: https://fonts.gstatic.com; \
+    connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com; \
+    worker-src 'self' blob:; \
+    object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+/// Browser protections on every answer: no embedding in other sites (a
+/// hidden sign-in form under a fake page), no guessing of file types, no
+/// address leaking to other sites, no camera, microphone or location.
+async fn protect(mut res: Response) -> Response {
+    let h = res.headers_mut();
+    for (name, value) in [
+        (header::CONTENT_SECURITY_POLICY, CSP),
+        (header::X_FRAME_OPTIONS, "DENY"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+        (header::HeaderName::from_static("permissions-policy"), "camera=(), microphone=(), geolocation=()"),
+        (header::HeaderName::from_static("cross-origin-opener-policy"), "same-origin"),
+    ] {
+        h.entry(name).or_insert(header::HeaderValue::from_static(value));
+    }
+    res
+}
+
 pub fn router(app: Shared) -> Router {
     Router::new()
         .route("/api/health", get(|| async { Json(json!({ "ok": true, "version": env!("CARGO_PKG_VERSION"), "api": 1 })) }))
@@ -87,6 +119,8 @@ pub fn router(app: Shared) -> Router {
         .route("/api/v1/admin/users/{name}/password", post(users_password))
         .route("/api/v1/admin/users/{name}/reset-2fa", post(users_reset_totp))
         .route("/api/v1/admin/backup", post(backup_now))
+        .fallback(crate::web::serve)
+        .layer(axum::middleware::map_response(protect))
         .with_state(app)
 }
 
@@ -348,7 +382,12 @@ async fn blob_get(State(app): State<Shared>, headers: HeaderMap, Path(hash): Pat
         .map_err(|_| err(StatusCode::NOT_FOUND, "not_found", "No such file."))?;
     let len = file.metadata().await.map_err(internal)?.len();
     Ok((
-        [(header::CONTENT_TYPE, "application/octet-stream".to_string()), (header::CONTENT_LENGTH, len.to_string())],
+        [
+            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (header::CONTENT_LENGTH, len.to_string()),
+            // Named by its hash, so it never changes: the browser view may keep it.
+            (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+        ],
         Body::from_stream(tokio_util::io::ReaderStream::new(file)),
     )
         .into_response())
@@ -450,7 +489,7 @@ mod tests {
         auth::create_user(&db, "anna", "correct horse battery", true).unwrap();
         Arc::new(App {
             db: Mutex::new(db),
-            cfg: Config { data_dir: dir.clone(), backup_dir: dir.join("backups"), port: 0, backup_time: None, backup_keep: 3, max_upload_mb: 1 },
+            cfg: Config { data_dir: dir.clone(), backup_dir: dir.join("backups"), port: 0, backup_time: None, backup_keep: 3, max_upload_mb: 1, web_dir: None },
             throttle: Throttle::default(),
             backup_lock: Default::default(),
         })
@@ -470,6 +509,21 @@ mod tests {
         let (s, b) = call(app, "POST", "/api/v1/login", None, Body::from(r#"{"user":"anna","password":"correct horse battery"}"#)).await;
         assert_eq!(s, StatusCode::OK);
         serde_json::from_slice::<Value>(&b).unwrap()["token"].as_str().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn every_answer_carries_the_browser_protections() {
+        let app = app();
+        for uri in ["/api/health", "/api/v1/changes", "/"] {
+            let res = router(app.clone()).oneshot(Request::get(uri).body(Body::empty()).unwrap()).await.unwrap();
+            let h = res.headers();
+            assert_eq!(h[header::X_FRAME_OPTIONS], "DENY", "{uri}");
+            assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
+            assert_eq!(h[header::REFERRER_POLICY], "no-referrer", "{uri}");
+            let csp = h[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            assert!(csp.contains("frame-ancestors 'none'") && csp.contains("script-src 'self'"), "{csp}");
+            assert!(!csp.contains("'unsafe-eval'") && !csp.contains("script-src 'self' 'unsafe-inline'"), "{csp}");
+        }
     }
 
     #[tokio::test]

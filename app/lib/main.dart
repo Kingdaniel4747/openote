@@ -1,13 +1,15 @@
-import 'dart:async' show TimeoutException, unawaited;
+import 'dart:async' show Completer, TimeoutException, unawaited;
 import 'dart:io' show Directory, exit;
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'l10n/app_strings.dart';
 
+import 'core/browser_files.dart';
 import 'core/single_instance.dart';
 import 'core/test_workspace.dart';
 import 'core/process_exit.dart';
@@ -18,6 +20,9 @@ import 'media/pdf_pages.dart';
 import 'state/app_state.dart';
 import 'ui/interface_scale.dart';
 import 'store/repository.dart';
+import 'sync/sync_service.dart';
+import 'ui/web_first_sign_in.dart';
+import 'store/sqlite_backend.dart';
 import 'theme/onote_theme.dart';
 import 'ui/app_shell.dart';
 import 'ui/windows_window_frame.dart';
@@ -28,6 +33,11 @@ Future<void> main(List<String> args) async {
   // in the file manager. Parse it before the single-instance hand-off below so
   // an already-running window receives the requested path.
   final requested = notebookPathFromArgs(args);
+  // The browser build has no window to share and no folder to lock.
+  if (kIsWeb) {
+    runApp(const OpenoteBoot());
+    return;
+  }
 
   // BEFORE runApp, and this ordering is the whole point: if another Openote is
   // already running on this workspace it takes the notebook and we exit
@@ -101,6 +111,33 @@ class OpenoteBoot extends StatefulWidget {
 class _OpenoteBootState extends State<OpenoteBoot> {
   AppState? _app;
   (Object, StackTrace)? _error;
+
+  static const _browserSyncDir = '/support/sync';
+
+  /// The browser view's sign-in, shown until the first notebooks arrive.
+  SyncService? _firstSync;
+
+  /// A browser starts with no notebooks at all, and Openote needs one to
+  /// open. Sign in and sync first; the app proper starts afterwards and picks
+  /// up the same sign-in from the same state folder.
+  Future<void> _firstSyncInBrowser(Repository repo) async {
+    final sync = SyncService(repo, _FirstSyncHost(repo),
+        stateDir: Directory(_browserSyncDir), sendChanges: false)
+      ..start();
+    final arrived = Completer<void>();
+    void check() {
+      if (repo.notebooks.isNotEmpty && sync.status == SyncStatus.idle) {
+        if (!arrived.isCompleted) arrived.complete();
+      }
+    }
+
+    sync.addListener(check);
+    if (mounted) setState(() => _firstSync = sync);
+    await arrived.future;
+    sync.removeListener(check);
+    sync.dispose();
+    if (mounted) setState(() => _firstSync = null);
+  }
   AppLifecycleListener? _lifecycle;
   bool _closing = false;
   bool _closeFailed = false;
@@ -115,10 +152,45 @@ class _OpenoteBootState extends State<OpenoteBoot> {
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (widget.startupError case final error?) throw error;
-      await VideoPlayback.probe();
+      if (kIsWeb) {
+        // Files live in the browser (core/browser_files_web.dart).
+        await prepareBrowserStorage();
+      } else {
+        await VideoPlayback.probe();
+      }
+      await initSqlite();
+      if (kIsWeb) {
+        // The page signs in before the app starts (web/login.js).
+        final handed = takeBrowserSignIn();
+        final syncDir = Directory(_browserSyncDir);
+        if (handed != null || !SyncService.hasSavedSignIn(syncDir)) {
+          // Notebooks left in the browser belong to whoever was signed in
+          // before. They are only a copy of the server; drop them, and what
+          // was synced of them, so the next sign-in fetches everything again.
+          for (final left in [await Repository.resolveWorkspaceDir(), syncDir]) {
+            if (left.existsSync()) left.deleteSync(recursive: true);
+          }
+        }
+        if (handed == null && !SyncService.hasSavedSignIn(syncDir)) {
+          // Signed out (or the sign-in ran out): back to the sign-in page.
+          await forgetBrowserStorage();
+          return;
+        }
+        if (handed != null) {
+          SyncService.saveSignIn(syncDir,
+              server: handed.server, user: handed.user, admin: handed.admin, token: handed.token);
+        }
+        markBrowserSignedIn();
+      }
       final repo = await Repository.open();
+      if (kIsWeb && repo.notebooks.isEmpty) await _firstSyncInBrowser(repo);
       final app = AppState(repo);
       await app.init(notebookPath: widget.notebookPath);
+      if (kIsWeb) {
+        app.startSync(Directory(_browserSyncDir));
+        if (mounted) setState(() => _app = app);
+        return;
+      }
       unawaited(app.learning.start());
       // Kept outside the notes folder so no file-sync client ever sees it.
       app.startSync(Directory(
@@ -218,6 +290,17 @@ class _OpenoteBootState extends State<OpenoteBoot> {
   Widget build(BuildContext context) {
     final err = _error;
     if (err != null) return _StartupError(error: err.$1, stack: err.$2);
+    if (_firstSync case final sync?) {
+      return MaterialApp(
+        title: 'Openote',
+        debugShowCheckedModeBanner: false,
+        theme: onoteTheme(Brightness.light),
+        darkTheme: onoteTheme(Brightness.dark),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('de'), Locale('en')],
+        home: WebFirstSignIn(sync: sync),
+      );
+    }
     final app = _app;
     if (app != null) {
       return OpenoteApp(
@@ -250,6 +333,21 @@ class _OpenoteBootState extends State<OpenoteBoot> {
       ),
     );
   }
+}
+
+/// Applies synced pages straight to the store while no editor is open yet.
+class _FirstSyncHost implements SyncHost {
+  _FirstSyncHost(this.repo);
+  final Repository repo;
+
+  @override
+  bool applySyncedPage(String notebookId, String pageId, String json) {
+    repo.applySyncedPage(notebookId, pageId, json);
+    return true;
+  }
+
+  @override
+  void syncedTreeChanged(String notebookId) {}
 }
 
 class _StartupError extends StatelessWidget {

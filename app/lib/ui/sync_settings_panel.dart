@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../core/browser_files.dart';
 import '../l10n/app_strings.dart';
 import '../sync/sync_api.dart';
 import '../sync/sync_service.dart';
@@ -8,8 +10,12 @@ import '../theme/tokens.dart';
 
 /// Settings → Sync server: sign in, status, two-factor sign-in, users (admin).
 class SyncSettingsPanel extends StatefulWidget {
-  const SyncSettingsPanel({super.key, required this.sync});
+  const SyncSettingsPanel({super.key, required this.sync, this.compact = false});
   final SyncService sync;
+
+  /// Only the sign-in form and, once signed in, the status line (the
+  /// browser view's first screen).
+  final bool compact;
 
   @override
   State<SyncSettingsPanel> createState() => _SyncSettingsPanelState();
@@ -40,9 +46,10 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   @override
   void initState() {
     super.initState();
-    _url.text = sync.serverUrl ?? 'https://';
+    // The browser view always talks to the server it was loaded from.
+    _url.text = sync.serverUrl ?? (kIsWeb ? Uri.base.origin : 'https://');
     _user.text = sync.user ?? '';
-    if (sync.signedIn) _loadAccount();
+    if (sync.signedIn && !widget.compact) _loadAccount();
   }
 
   @override
@@ -73,7 +80,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   Future<void> _loadAccount() => _run(() async {
         final me = await sync.api!.me();
         _totpOn = me['totp'] == true;
-        if (sync.admin) _users = await sync.api!.users();
+        if (sync.admin && kIsWeb) _users = await sync.api!.users();
       });
 
   Future<void> _signIn() => _run(() async {
@@ -82,7 +89,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         _password.clear();
         _code.clear();
         _needsCode = false;
-        await _loadAccount();
+        if (!widget.compact) await _loadAccount();
       });
 
   Widget _field(TextEditingController c, String label,
@@ -122,19 +129,26 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         listenable: sync,
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: sync.signedIn ? _signedIn(context) : _signInForm(context),
+          children: !sync.signedIn
+              ? _signInForm(context)
+              : widget.compact
+                  ? [AppText(_statusText(context))]
+                  : _signedIn(context),
         ),
       );
 
   List<Widget> _signInForm(BuildContext context) => [
-        const AppText(
-            'Optional: keep your notebooks on your own Openote server. It replaces a file-sync folder and backs everything up. Openote works fully without it.'),
-        const SizedBox(height: OnoteSpace.x6),
+        if (!kIsWeb) ...[
+          const AppText(
+              'Optional: keep your notebooks on your own Openote server. It replaces a file-sync folder and backs everything up. Openote works fully without it.'),
+          const SizedBox(height: OnoteSpace.x6),
+        ],
         if (sync.status == SyncStatus.error && sync.message != null) ...[
           Text(tr(context, sync.message!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           const SizedBox(height: OnoteSpace.x4),
         ],
-        _field(_url, 'Server address', hint: 'https://notes.example.com', keyboard: TextInputType.url),
+        if (!kIsWeb)
+          _field(_url, 'Server address', hint: 'https://notes.example.com', keyboard: TextInputType.url),
         _field(_user, 'User name'),
         _field(_password, 'Password', obscure: true, onSubmit: _needsCode ? null : _signIn),
         if (_needsCode)
@@ -164,20 +178,36 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
             onPressed: sync.status == SyncStatus.syncing ? null : sync.syncNow,
           ),
           TextButton(
-            onPressed: _busy ? null : () => _run(sync.signOut),
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                      await sync.signOut();
+                      // The browser keeps nothing of its own: start over at
+                      // the sign-in so another account can sign in.
+                      if (kIsWeb) await forgetBrowserStorage();
+                    }),
             child: const AppText('Sign out'),
           ),
         ]),
         const SizedBox(height: OnoteSpace.x3),
         const AppText(
-            'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.',
+            kIsWeb
+                ? 'Syncs at start and after changes on your other devices. Signing out removes the notes from this browser; they stay on the server.'
+                : 'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.',
             style: OnoteType.small),
         if (_error != null) ...[
           const SizedBox(height: OnoteSpace.x4),
           Text(tr(context, _error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
         ..._twoFactor(context),
-        if (sync.admin) ..._admin(context),
+        // Accounts are managed in one place: the browser view, signed in as
+        // admin. The apps only point there.
+        if (sync.admin && kIsWeb) ..._admin(context),
+        if (sync.admin && !kIsWeb) ...[
+          _heading('Users on this server'),
+          Text('${tr(context, 'Manage users in the browser: open')} ${sync.serverUrl} ${tr(context, 'and sign in as admin.')}',
+              style: OnoteType.small),
+        ],
       ];
 
   List<Widget> _twoFactor(BuildContext context) {

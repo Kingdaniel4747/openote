@@ -10,6 +10,7 @@ mod auth;
 mod backup;
 mod db;
 mod sync;
+mod web;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -22,6 +23,8 @@ pub struct Config {
     pub backup_time: Option<(u32, u32)>,
     pub backup_keep: usize,
     pub max_upload_mb: u64,
+    /// The browser app (Flutter web build), served at `/`. None: API only.
+    pub web_dir: Option<PathBuf>,
 }
 
 impl Config {
@@ -38,6 +41,7 @@ impl Config {
             backup_time,
             backup_keep: var("ONOTE_BACKUP_KEEP", "14").parse().map_err(|_| "ONOTE_BACKUP_KEEP must be a number.")?,
             max_upload_mb: var("ONOTE_MAX_UPLOAD_MB", "2048").parse().map_err(|_| "ONOTE_MAX_UPLOAD_MB must be a number.")?,
+            web_dir: Some(PathBuf::from(var("ONOTE_WEB_DIR", "/app/web"))).filter(|d| d.join("index.html").is_file()),
         })
     }
 }

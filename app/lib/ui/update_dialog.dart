@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../theme/onote_theme.dart';
 import '../update/app_update.dart';
 import 'onote_dialog.dart';
+import '../core/host_platform.dart';
 
 /// The update flow (original feature request: "make a popup to stop them interacting
 /// further, save everything, … prevent them from using the app during the
@@ -151,7 +152,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   String? _error;
 
   UpdateInfo get info => widget.info;
-  bool get _canAutoUpdate => Platform.isWindows && info.windowsSetupUrl != null;
+  bool get _canAutoUpdate => hostIsWindows && info.windowsSetupUrl != null;
 
   Future<void> _update() async {
     setState(() {
@@ -159,7 +160,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _error = null;
     });
     final to =
-        '${Directory.systemTemp.path}${Platform.pathSeparator}openote-${info.version}-setup.exe';
+        '${Directory.systemTemp.path}${hostPathSeparator}openote-${info.version}-setup.exe';
     final file = await downloadUpdate(info.windowsSetupUrl!, to,
         onProgress: (got, total) {
       if (!mounted) return;

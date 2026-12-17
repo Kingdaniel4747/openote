@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' show AppExitType, PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
+import '../core/host_platform.dart';
 
 /// A small native bridge; Linux continues to use its normal desktop frame.
 class WindowsWindowController extends ChangeNotifier {
   WindowsWindowController({bool? enabled})
-      : enabled = enabled ?? Platform.isWindows;
+      : enabled = enabled ?? hostIsWindows;
   static const channel = MethodChannel('openote/window_controls');
   final bool enabled;
   bool customChrome = false;
@@ -17,7 +17,7 @@ class WindowsWindowController extends ChangeNotifier {
   bool closing = false;
 
   static Future<void> restoreAfterFailedExit() async {
-    if (!Platform.isWindows) return;
+    if (!hostIsWindows) return;
     try {
       await channel.invokeMethod<void>('show');
     } on MissingPluginException {
@@ -31,7 +31,7 @@ class WindowsWindowController extends ChangeNotifier {
   /// A physical keyboard keeps working normally; this is only requested by
   /// touch-originated edits, so mouse editing never makes a keyboard appear.
   static Future<void> showTouchKeyboard() async {
-    if (!Platform.isWindows) return;
+    if (!hostIsWindows) return;
     try {
       final shown = await channel.invokeMethod<bool>('showTouchKeyboard');
       if (shown == false) {

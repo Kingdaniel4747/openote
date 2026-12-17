@@ -4,11 +4,15 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
+import '../store/sqlite_backend.dart';
+
+import '../ink/ink_storage.dart';
 import '../model/models.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
 import '../store/repository.dart';
+import 'file_hash.dart';
 import 'sync_api.dart';
 import 'sync_merge.dart';
 
@@ -44,7 +48,13 @@ bool _changedHere(_Known? known, String? now) => known == null
 /// this device changed the same thing), then push what changed here. Runs
 /// after a pause in writing, at start and when closing. Nothing runs while signed out.
 class SyncService extends ChangeNotifier {
-  SyncService(this.repo, this.host, {required this.stateDir, this.apiFactory = _defaultApi});
+  SyncService(this.repo, this.host,
+      {required this.stateDir, this.apiFactory = _defaultApi, this.sendChanges = true});
+
+  /// False in the browser view: it only reads, so it never sends anything.
+  /// That also means a browser whose stored copy is incomplete can never
+  /// tell the server that something was deleted.
+  final bool sendChanges;
 
   final Repository repo;
   final SyncHost host;
@@ -65,7 +75,7 @@ class SyncService extends ChangeNotifier {
   String? user;
   bool admin = false;
 
-  Database? _state;
+  CommonDatabase? _state;
   SyncApi? _api;
   Timer? _debounce;
   Future<void>? _running;
@@ -76,18 +86,39 @@ class SyncService extends ChangeNotifier {
 
   // ── Local state (outside the notes folder, so no file-sync client sees it) ─
 
-  Database get _db => _state ??= () {
-        stateDir.createSync(recursive: true);
-        final db = sqlite3.open(p.join(stateDir.path, 'sync-state.db'));
-        db.execute('''
-          PRAGMA journal_mode=WAL;
-          CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-          CREATE TABLE IF NOT EXISTS items (
-            notebook TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
-            local TEXT NOT NULL, server TEXT NOT NULL, mrev INTEGER,
-            PRIMARY KEY (notebook, kind, id));''');
-        return db;
-      }();
+  CommonDatabase get _db => _state ??= _openState(stateDir);
+
+  static CommonDatabase _openState(Directory stateDir) {
+    stateDir.createSync(recursive: true);
+    final db = openSqliteFile(p.join(stateDir.path, 'sync-state.db'));
+    db.execute('''
+      PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS items (
+        notebook TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
+        local TEXT NOT NULL, server TEXT NOT NULL, mrev INTEGER,
+        PRIMARY KEY (notebook, kind, id));''');
+    return db;
+  }
+
+  /// Stores a sign-in made outside the app (the browser view's sign-in page),
+  /// so [start] picks it up. [stateDir] should be fresh: nothing synced yet.
+  static void saveSignIn(Directory stateDir,
+      {required String server, required String user, required bool admin, required String token}) {
+    final db = _openState(stateDir);
+    try {
+      for (final (key, value) in [
+        ('server', server.trim().replaceFirst(RegExp(r'/+$'), '')),
+        ('user', user),
+        ('admin', '$admin'),
+        ('token', token),
+      ]) {
+        db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', [key, value]);
+      }
+    } finally {
+      db.dispose();
+    }
+  }
 
   String? _meta(String key) =>
       _db.select('SELECT value FROM meta WHERE key=?', [key]).firstOrNull?['value'] as String?;
@@ -109,6 +140,20 @@ class SyncService extends ChangeNotifier {
   static String _hash(String data) => sha256Hex(Uint8List.fromList(utf8.encode(data)));
 
   // ── Lifecycle ─────────────────────────────────────────────────────────
+
+  /// Whether a sign-in is stored in [stateDir], without starting anything.
+  static bool hasSavedSignIn(Directory stateDir) {
+    final file = File(p.join(stateDir.path, 'sync-state.db'));
+    if (!file.existsSync()) return false;
+    final db = openSqliteFile(file.path);
+    try {
+      return db.select("SELECT 1 FROM meta WHERE key='token'").isNotEmpty;
+    } catch (_) {
+      return false;
+    } finally {
+      db.dispose();
+    }
+  }
 
   /// Restores a saved sign-in and starts syncing.
   void start() {
@@ -229,7 +274,7 @@ class SyncService extends ChangeNotifier {
       do {
         _again = false;
         await _pull();
-        await _push();
+        if (sendChanges) await _push();
       } while (_again && ++rounds < 3);
       lastSync = DateTime.now();
       _set(SyncStatus.idle);
@@ -439,13 +484,52 @@ class SyncService extends ChangeNotifier {
 
   Future<void> _fetchBlobs(String nb, String pageJson) async {
     final have = repo.syncBlobHashes(nb);
-    final want = _hashRe.allMatches(pageJson).map((m) => m.group(0)!).toSet().difference(have);
+    // The browser view fetches pictures only when a page shows them
+    // ([fetchFile]), which spares a phone the whole library. Handwriting is
+    // the exception: its strokes live in small files the page cannot be
+    // drawn without, so they come along with the page.
+    final source = sendChanges ? pageJson : _inkRefs(pageJson).join(' ');
+    final want = _hashRe.allMatches(source).map((m) => m.group(0)!).toSet().difference(have);
     for (final hash in want) {
       final bytes = await _api!.getBlob(hash);
-      if (bytes != null && sha256Hex(bytes) == hash) {
+      if (bytes != null && await fileHash(bytes) == hash) {
         _mute(() => repo.putSyncedBlob(nb, bytes));
       }
     }
+  }
+
+  static List<String> _inkRefs(String pageJson) {
+    final blocks = (jsonDecode(pageJson) as Map)['blocks'];
+    if (blocks is! List) return const [];
+    return [
+      for (final b in blocks)
+        if (b is Map && b['type'] == 'ink' && b['content'] is Map)
+          ...InkStorage.refsOf((b['content'] as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  final _fetching = <String>{};
+
+  /// Downloads one file in the background and hands it to [done]. It is not
+  /// stored: copying every picture into the browser's notebook file made each
+  /// save rewrite megabytes, and the browser's own cache keeps the download.
+  /// A file is asked for once while its download runs.
+  void fetchFile(String hash, void Function(Uint8List bytes) done) {
+    final id = _hashRe.firstMatch(hash)?.group(0);
+    final api = _api;
+    if (id == null || api == null || !_fetching.add(id)) return;
+    unawaited(() async {
+      try {
+        final bytes = await api.getBlob(id);
+        // Not on the server: asking again this session will not change that.
+        if (bytes == null || await fileHash(bytes) != id) return;
+        _fetching.remove(id); // may be evicted from memory and asked again
+        done(bytes);
+      } catch (e) {
+        _fetching.remove(id); // try again next time it is shown
+        debugPrint('sync: could not fetch file $id: $e');
+      }
+    }());
   }
 
   // ── Push ──────────────────────────────────────────────────────────────

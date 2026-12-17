@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'host_platform.dart';
 
 /// System font enumeration. Flutter renders any installed family by name but
 /// offers no listing API, so we read the platform font directories and parse
@@ -39,23 +40,23 @@ class SystemFonts {
   }
 
   static List<String> _fontDirs() {
-    if (Platform.isWindows) {
-      final windir = Platform.environment['WINDIR'] ?? r'C:\Windows';
-      final local = Platform.environment['LOCALAPPDATA'];
+    if (hostIsWindows) {
+      final windir = hostEnvironment['WINDIR'] ?? r'C:\Windows';
+      final local = hostEnvironment['LOCALAPPDATA'];
       return [
         '$windir\\Fonts',
         if (local != null) '$local\\Microsoft\\Windows\\Fonts',
       ];
     }
-    if (Platform.isMacOS) {
-      final home = Platform.environment['HOME'];
+    if (hostIsMacOS) {
+      final home = hostEnvironment['HOME'];
       return [
         '/System/Library/Fonts',
         '/Library/Fonts',
         if (home != null) '$home/Library/Fonts',
       ];
     }
-    final home = Platform.environment['HOME'];
+    final home = hostEnvironment['HOME'];
     return [
       '/usr/share/fonts',
       '/usr/local/share/fonts',

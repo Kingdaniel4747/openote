@@ -1,17 +1,17 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import 'windows_touch_input.dart';
+import '../core/host_platform.dart';
 
 /// Filter before hit testing: a child Listener has already received a palm
 /// by the time a parent Listener could reject it (including window buttons).
 mixin WritingTouchBinding on GestureBinding {
   late final writingTouchGuard = WritingTouchGuard(
     dispatch: super.handlePointerEvent,
-    enabled: Platform.isWindows,
+    enabled: hostIsWindows,
   );
 
   @override
@@ -22,7 +22,7 @@ mixin WritingTouchBinding on GestureBinding {
 class OpenoteWidgetsBinding extends WidgetsFlutterBinding
     with WritingTouchBinding {
   OpenoteWidgetsBinding() {
-    if (Platform.isWindows) {
+    if (hostIsWindows) {
       _windowsTouch = WindowsTouchInput(
           dispatch: writingTouchGuard.handleNativeTouch,
           view: () => platformDispatcher.implicitView!);

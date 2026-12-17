@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/services.dart';
+import '../core/host_platform.dart';
 
 /// Windows performs recognition locally on a background thread. Polling keeps
 /// callbacks away from the native messenger during window teardown.
@@ -8,7 +8,7 @@ abstract final class WritingServices {
   static const channel = MethodChannel('openote/writing_services');
   static Future<Object?> run(Map<String, Object?> args,
       {bool Function()? current}) async {
-    if (!Platform.isWindows) throw UnsupportedError('Windows writing services');
+    if (!hostIsWindows) throw UnsupportedError('Windows writing services');
     final id = await channel.invokeMethod<int>('start', args);
     if (id == null) throw StateError('No writing job');
     try {

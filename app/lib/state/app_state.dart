@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart'; // ThemeMode + widgets
 import 'package:path/path.dart' as p;
 import 'package:super_clipboard/super_clipboard.dart'
@@ -252,9 +253,14 @@ class AppState extends ChangeNotifier
   /// Null until [startSync]; one service for the whole workspace.
   SyncService? get sync => (_editorOwner ?? this)._sync;
 
+  /// The browser view: pages can be read, never changed or sent.
+  bool get readOnly => kIsWeb;
+
   void startSync(Directory stateDir) {
     final owner = _editorOwner ?? this;
-    owner._sync ??= SyncService(_repo, owner, stateDir: stateDir)..start();
+    owner._sync ??= SyncService(_repo, owner,
+        stateDir: stateDir, sendChanges: !readOnly)
+      ..start();
   }
 
   bool _syncBusy(AppState e) =>
@@ -520,8 +526,82 @@ class AppState extends ChangeNotifier
   // `app.nodes` — so any invariant on `nodes` was silently bypassed by import.
 
   /// Bytes of a blob in the current notebook, or null.
-  Uint8List? blob(String hash) =>
-      notebookId == null ? null : _repo.getBlob(notebookId!, hash);
+  ///
+  /// The browser view does not hold every file: a missing one is fetched from
+  /// the sync server, and the page repaints when it has arrived.
+  Uint8List? blob(String hash) {
+    final nb = notebookId;
+    if (nb == null) return null;
+    final bytes = _repo.getBlob(nb, hash);
+    if (bytes != null || !readOnly) return bytes;
+    final key = hash.startsWith('sha256:') ? hash.substring(7) : hash;
+    final held = _downloaded.remove(key);
+    if (held != null) return _downloaded[key] = held; // newest again
+    sync?.fetchFile(hash, (bytes) {
+      if (_disposed) return;
+      _downloaded[key] = bytes;
+      _downloadedBytes += bytes.length;
+      while (_downloadedBytes > _maxDownloadedBytes && _downloaded.length > 1) {
+        final oldest = _downloaded.keys.first;
+        _downloadedBytes -= _downloaded.remove(oldest)!.length;
+      }
+      filesArrived++;
+      notifyListeners();
+    });
+    return null;
+  }
+
+  /// Browser view: handwriting whose stroke file is not here, as on a page
+  /// synced before the browser brought ink along with its page. Fetches the
+  /// files and redraws the page once they are in.
+  void _fetchMissingInk(String page) {
+    final nb = notebookId;
+    final s = sync;
+    if (nb == null || s == null) return;
+    for (final b in blocks) {
+      if (b.type != BlockType.ink) continue;
+      final strokes = b.content[kStrokesKey];
+      if (strokes is List && strokes.isNotEmpty) continue;
+      for (final ref in InkStorage.refsOf(b.content)) {
+        if (_repo.getBlob(nb, ref) != null) continue;
+        s.fetchFile(ref, (bytes) {
+          if (_disposed || notebookId != nb) return;
+          _repo.putSyncedBlob(nb, bytes);
+          _inkRedraw?.cancel();
+          _inkRedraw = Timer(const Duration(milliseconds: 150), () {
+            if (_disposed || notebookId != nb || pageId != page) return;
+            blocks = _repo.readPage(nb, page).blocks;
+            docRevision++;
+            notifyListeners();
+          });
+        });
+      }
+    }
+  }
+
+  Timer? _inkRedraw;
+
+  /// Files the browser view downloaded, oldest first. Only in memory: a
+  /// reload gets them back from the browser's cache, not the network.
+  final _downloaded = <String, Uint8List>{};
+  int _downloadedBytes = 0;
+  static const _maxDownloadedBytes = 96 * 1024 * 1024;
+
+  /// Asks for the previews of the next few pages of the same PDF, so
+  /// scrolling through a book in the browser finds them already there.
+  void prefetchPdfPages(String pdf, int page) {
+    if (!readOnly) return;
+    for (final b in blocks) {
+      final next = (b.content['page'] as num?)?.toInt() ?? -1;
+      final preview = b.content['blob'];
+      if (b.content['pdf'] == pdf &&
+          next > page &&
+          next <= page + 3 &&
+          preview is String) {
+        blob(preview);
+      }
+    }
+  }
 
   Uint8List? blobOf(String nb, String hash) => _repo.getBlob(nb, hash);
 
@@ -1304,6 +1384,10 @@ class AppState extends ChangeNotifier
   /// page no longer rebuilds every section and page tile (§7a.6).
   @override
   int nodesRevision = 0;
+
+  /// Bumped when the browser view has downloaded a file, so pictures that
+  /// showed as missing try again.
+  int filesArrived = 0;
 
   /// Call after mutating a [TreeNode] in place (rename, indent) — those don't
   /// replace the list, so the setter above wouldn't notice.
@@ -4541,6 +4625,16 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
+  /// How many times a page was picked by hand in the navigator ([pickPage]).
+  int pagesPicked = 0;
+
+  /// A page the user chose in the navigator. The browser view on a phone
+  /// folds the navigator away on this, so the page gets the whole screen.
+  Future<void> pickPage(String id) {
+    pagesPicked++;
+    return selectPage(id);
+  }
+
   Future<void> selectPage(String? id) async {
     final other = _editorDisplaying(notebookId, id);
     if (other != null) {
@@ -4568,6 +4662,7 @@ class AppState extends ChangeNotifier
           ?.undoSnapshotOnOpen(notebookId!, id, data);
       if (mcpUndo != null) _undo.add(mcpUndo);
       _repairImportedFieldCodes();
+      if (readOnly) _fetchMissingInk(id);
       // Heal a page whose content sits under the title band (§7f). Marked
       // dirty only when something actually moved, so merely opening pages
       // does not rewrite the notebook.
@@ -6902,6 +6997,7 @@ class AppState extends ChangeNotifier
   // ── Persistence ────────────────────────────────────────────────────────
 
   void markDirty() {
+    if (readOnly) return;
     _dirty = true;
     _dirtyRevision++;
 

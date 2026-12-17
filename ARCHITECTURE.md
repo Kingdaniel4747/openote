@@ -290,6 +290,52 @@ denselben Block, bleibt der neuere stehen und der andere als Kopie daneben.
 Eingespielte Seiten laufen über `AppState.applySyncedPage`; eine gerade
 bearbeitete Seite wird übersprungen und im nächsten Lauf nachgeholt.
 
+### Browser-Ansicht (Flutter Web, nur lesen)
+
+Der Sync-Server liefert unter `/` die Web-App aus (`ONOTE_WEB_DIR`,
+`src/web.rs`), die API bleibt unter `/api`. Die Web-App ist dieselbe App:
+Was nativ ist (Rust-Kern über FFI, Windows-Aufrufe, Video-DLLs, Code
+ausführen, `HttpClient`), hat eine Browser-Hälfte, gewählt per
+`export '…_native.dart' if (dart.library.js_interop) '…_web.dart'`.
+`Platform.*` läuft über `core/host_platform.dart`.
+
+Speicher: `core/browser_files_web.dart` leitet über `IOOverrides` alle
+`dart:io`-Dateizugriffe in ein Speicher-Dateisystem (`package:file`), SQLite
+(WebAssembly, `web/sqlite3.wasm` passend zur sqlite3-Version in pubspec.lock)
+schreibt über ein eigenes VFS in dasselbe. Alle 3 Sekunden und beim Verlassen
+wird es in IndexedDB (`openote-files`) gesichert und beim Start geladen. So
+bleibt `Repository` unverändert.
+
+`AppState.readOnly` ist im Browser wahr: nichts wird gespeichert, der
+`SyncService` läuft mit `sendChanges: false` und sendet nie. Er holt nur
+Seitentexte; Bilder holt `SyncService.fetchFile`, sobald `AppState.blob` sie
+nicht findet. Sie bleiben nur im Arbeitsspeicher (`AppState._downloaded`,
+höchstens 96 MB) und im HTTP-Cache des Browsers (der Server schickt
+`Cache-Control: immutable`), nie in der Notizbuch-Datei: sonst schreibt jede
+Sicherung Megabytes neu. Bei PDF-Seiten zeigt der Browser nur die gespeicherte
+Vorschau (`ImageBlockView`) und lädt die nächsten drei vorab; das Original-PDF
+lädt er nie, auch nicht für schärferes Zoomen. Handschrift ist die Ausnahme: ihre
+kleinen Strichdateien holt der Sync mit der Seite; fehlt beim Öffnen doch eine,
+holt `AppState._fetchMissingInk` sie nach und liest die Seite neu. `InkCodec` entpackt im Browser
+mit `archive` statt `dart:io` und liest Varints ohne Bit-Operatoren (dart2js
+rechnet die auf 32 Bit und ohne Vorzeichen). Die Prüfsumme rechnet
+`crypto.subtle` (`sync/file_hash_web.dart`), damit die Anzeige nicht stockt.
+
+Anmeldung: eine echte HTML-Seite (`web/index.html`, `web/boot.js`,
+`web/login.css`), kein Flutter, damit Passwortmanager und Einfügen per
+Rechtsklick funktionieren und sie sofort erscheint. `web/flutter_bootstrap.js`
+lädt die App im Hintergrund und startet sie erst, wenn `boot.js`
+`window.openoteReady` freigibt: sofort, wenn `localStorage['openote.signedIn']`
+steht, sonst nach der Anmeldung über `/api/v1/login`. Das Ergebnis liegt kurz
+in `window.openoteSignIn`; `main.dart` holt es mit `takeBrowserSignIn`, löscht
+übrige Bücher und Sync-Stand und speichert es (`SyncService.saveSignIn`). Ohne
+gespeicherte Anmeldung geht es zurück zur Anmeldeseite. Abmelden löscht die
+Marke und lädt neu. `ui/web_first_sign_in.dart` zeigt nur noch das Warten auf
+die ersten Notizbücher. Der Server setzt auf jede Antwort Schutz-Header
+(`api.rs` `protect`: CSP ohne Inline-Skripte, kein Einbetten, `nosniff`,
+`no-referrer`). Bauen: `flutter build web` in `app/` (CI in `server.yml`). Nie
+`flutter create --platforms=web`: das überschreibt die Desktop-Plugin-Listen.
+
 ## Handy-Scanner
 
 Der Desktop liefert während des Kopplungsdialogs über `app/lib/api/scanner_receiver.dart`

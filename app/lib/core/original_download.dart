@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../model/models.dart';
+import 'host_platform.dart';
 
 /// A PDF slide points at the complete source PDF, not at its preview image.
 String? originalSourceKey(Block block) {
@@ -15,7 +16,7 @@ String? originalSourceKey(Block block) {
   final path = block.content['path'];
   if (path is String && path.isNotEmpty) {
     final absolute = p.normalize(p.absolute(path));
-    return 'path:${Platform.isWindows ? absolute.toLowerCase() : absolute}';
+    return 'path:${hostIsWindows ? absolute.toLowerCase() : absolute}';
   }
   return null;
 }

@@ -420,6 +420,8 @@ const german = <String, String>{
   'Opening PDF…': 'PDF wird geöffnet…',
   'PDF page unavailable. Re-import the PDF.':
       'PDF-Seite nicht verfügbar. PDF erneut importieren.',
+  'No preview yet. Open this page once in the Openote app.':
+      'Noch keine Vorschau. Öffne diese Seite einmal in der Openote-App.',
   'PDF loading failed or timed out. Please retry.':
       'PDF konnte nicht geladen werden. Bitte erneut versuchen.',
   'PDF editor (pages only)': 'PDF-Bearbeitung (nur Seiten)',
@@ -553,6 +555,10 @@ const german = <String, String>{
       'Dokumente\\Openote Test statt deiner Notizen verwenden.',
   'Restart Openote to switch folders.':
       'Starte Openote neu, um den Ordner zu wechseln.',
+  'There are no notebooks on this server yet. Sign in with the Openote app first and sync your notes.':
+      'Auf diesem Server gibt es noch keine Notizbücher. Melde dich zuerst in der Openote-App an und synchronisiere deine Notizen.',
+  'Running code is only available in the desktop app.':
+      'Code ausführen geht nur in der Desktop-App.',
   'Uploading files':
       'Dateien werden hochgeladen',
   'Use an https:// address, so your password is sent encrypted.':
@@ -603,6 +609,16 @@ const german = <String, String>{
       'Scanne den Code mit einer Authenticator-App und gib dann den sechsstelligen Code ein, den sie anzeigt.',
   'Confirm':
       'Bestätigen',
+  'Syncs at start and after changes on your other devices. Signing out removes the notes from this browser; they stay on the server.':
+      'Synchronisiert beim Start und nach Änderungen auf deinen anderen Geräten. Abmelden entfernt die Notizen aus diesem Browser, auf dem Server bleiben sie.',
+  'Manage users in the browser: open':
+      'Benutzer verwaltest du im Browser: öffne',
+  'and sign in as admin.':
+      'und melde dich als Admin an.',
+  'The browser view is updated with the server: run docker compose pull, then docker compose up -d.':
+      'Die Browser-Ansicht wird mit dem Server aktualisiert: docker compose pull, danach docker compose up -d.',
+  'Your notebooks are on their way from the server. The browser view only reads: changes are made in the Openote app.':
+      'Deine Notizbücher kommen vom Server. Im Browser kannst du nur lesen, Änderungen machst du in der Openote-App.',
   'Users on this server':
       'Nutzer auf diesem Server',
   'Remove user and their synced notes':
