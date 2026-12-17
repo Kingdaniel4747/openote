@@ -67,6 +67,8 @@ jobs:
           test "$(wc -l < fonts.txt)" -gt 100
           xargs -P 16 -I{} curl -fsS --retry 3 --create-dirs -o noto/{} https://fonts.gstatic.com/s/{} < fonts.txt
           test "$(find noto -type f | wc -l)" -eq "$(wc -l < fonts.txt)"
+          # curl --create-dirs makes 0750 folders; the server runs as another user.
+          chmod -R a+rX noto
           rm fonts.txt
       - name: Put it into the image, with gzip copies
         run: |
