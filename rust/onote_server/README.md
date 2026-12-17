@@ -42,8 +42,12 @@ fully without it.
 **Try it first:** before you sign in with your real notes, test the server
 with a throwaway workspace (a second Windows user, or a copy of the folder).
 
-**The image** is published by starting the "Sync server" workflow on GitHub
-by hand with "Publish" ticked. Until then, build it yourself:
+**The image** is published with every Openote release, as `:latest` and as
+`:X.Y.Z` (the same version as the apps), and when the "Sync server" workflow
+is started by hand with "Publish" ticked. To update: `docker compose pull`,
+then `docker compose up -d`. To stay on one version, set
+`OPENOTE_IMAGE=ghcr.io/kingdaniel4747/openote-server:0.8.130` (for example)
+in `.env`. Or build it yourself:
 `docker build -t openote-server rust/onote_server` and set
 `OPENOTE_IMAGE=openote-server` in `.env`.
 
@@ -85,8 +89,9 @@ replaces as `openote.db.before-restore-<date>`.
 
 ## Users
 
-The admin manages users in Openote under **Settings → Sync server**, or from
-the command line:
+The admin manages users in the browser view: open `https://your-domain`, sign
+in as admin, then **Settings → Sync server**. The apps only point there. Or
+from the command line:
 
 ```sh
 docker compose exec -u 10001 openote-server onote-server user list

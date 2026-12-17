@@ -58,9 +58,20 @@ String _fingerprint(File f) {
   return '${s.size}:${s.modified.microsecondsSinceEpoch}';
 }
 
+/// Signing out in the browser: everything stored for this site goes, and the
+/// page starts again at the sign-in, so a different account can sign in.
+/// Nothing is lost; it is all a copy of what is on the server.
+Future<void> forgetBrowserStorage() async {
+  _forgotten = true;
+  await _Store.forget();
+  web.window.location.reload();
+}
+
+bool _forgotten = false;
+
 /// Copies every changed file to IndexedDB and forgets deleted ones.
 Future<void> persistBrowserStorage() async {
-  if (_persisting) return;
+  if (_persisting || _forgotten) return;
   _persisting = true;
   try {
     final seen = <String>{};
@@ -141,7 +152,7 @@ final class BrowserFileVfs extends BaseVirtualFileSystem {
     final file = browserFs.file(name);
     if (!file.existsSync()) {
       if (flags & SqlFlag.SQLITE_OPEN_CREATE == 0) {
-        throw VfsException(SqlError.SQLITE_CANTOPEN);
+        throw const VfsException(SqlError.SQLITE_CANTOPEN);
       }
       file.parent.createSync(recursive: true);
       file.createSync();
@@ -255,6 +266,20 @@ abstract final class _Store {
       web.console.warn('openote: stored files unreadable, starting empty: $e'.toJS);
       return {};
     }
+  }
+
+  static Future<void> forget() async {
+    _db?.close();
+    _db = null;
+    final request = web.window.indexedDB.deleteDatabase(_name);
+    final done = Completer<void>();
+    void finish(web.Event _) {
+      if (!done.isCompleted) done.complete();
+    }
+    request.onsuccess = finish.toJS;
+    request.onerror = finish.toJS;
+    request.onblocked = finish.toJS;
+    await done.future;
   }
 
   static Future<void> put(String path, Uint8List bytes) async =>

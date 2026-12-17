@@ -1,8 +1,9 @@
 name: Sync server
 
 # Tests and builds the Docker image on every change to the server or the app
-# (the image serves the browser view). The image is only published when started
-# by hand ("Run workflow").
+# (the image serves the browser view). The image is published when started by
+# hand ("Run workflow", as :latest) and by every Main release (as :latest and
+# :X.Y.Z, so the server always matches the apps of that release).
 on:
   pull_request:
     paths: ['rust/onote_server/**', 'app/lib/**', 'app/web/**', 'app/pubspec.*', '.github/workflows/server.yml']
@@ -15,6 +16,15 @@ on:
         description: "Publish the image to ghcr.io"
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+      version:
+        description: "Release version X.Y.Z; tags the image and the browser view"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -35,9 +45,15 @@ jobs:
           cache: true
       - name: Build the browser view
         working-directory: app
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           flutter pub get
-          flutter build web --release
+          if [ -n "$VERSION" ]; then
+            flutter build web --release --dart-define=OPENOTE_VERSION=$VERSION --dart-define=OPENOTE_REPOSITORY=Kingdaniel4747/openote
+          else
+            flutter build web --release
+          fi
           # Pub get must not touch the desktop plugin lists (never run
           # `flutter create --platforms=web`, which rewrites them).
           git diff --exit-code -- windows linux macos
@@ -57,4 +73,6 @@ jobs:
         with:
           context: rust/onote_server
           push: ${{ inputs.publish == true }}
-          tags: ghcr.io/kingdaniel4747/openote-server:latest
+          tags: |
+            ghcr.io/kingdaniel4747/openote-server:latest
+            ${{ inputs.version != '' && format('ghcr.io/kingdaniel4747/openote-server:{0}', inputs.version) || '' }}

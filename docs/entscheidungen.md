@@ -51,4 +51,7 @@
 - Im Browser leitet `IOOverrides` alle Dateizugriffe in ein Speicher-Dateisystem, das in IndexedDB gesichert wird; SQLite läuft als WebAssembly darauf. So bleibt der Speichercode unverändert (17.12.2026).
 - Browser lädt bei PDFs nur die Vorschaubilder, nie das Original-PDF, und hält Dateien nur im Speicher und Browser-Cache: Ein Schulbuch-PDF fror die Seite sonst 30 s ein (17.12.2026).
 - Browser holt Handschrift-Dateien gleich mit der Seite, Bilder erst beim Anzeigen: ohne Striche kann die Seite nicht gezeichnet werden, und die Dateien sind klein (17.12.2026).
+- Konten verwaltet der Admin nur in der Browser-Ansicht; die App verweist dorthin. Ein Ort ist einfacher (Daniel, 17.12.2026).
+- Jedes Main release veröffentlicht das Server-Image mit derselben Version (`:X.Y.Z` und `:latest`), damit Server und Apps zusammenpassen (Daniel, 17.12.2026).
+- Abmelden im Browser löscht dessen Speicher: alles ist eine Kopie vom Server, und so kann ein anderes Konto sich anmelden (17.12.2026).
 - Der Browser sendet nie etwas an den Server: ein unvollständiger Browserspeicher darf dort nichts löschen. Bearbeiten im Browser erst mit Stufe 3b (17.12.2026).

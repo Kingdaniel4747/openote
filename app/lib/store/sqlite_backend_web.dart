@@ -3,7 +3,6 @@
 /// core/browser_files_web.dart). `sqlite3.wasm` sits beside index.html.
 library;
 
-import 'package:sqlite3/common.dart';
 import 'package:sqlite3/wasm.dart';
 
 import '../core/browser_files_web.dart';

@@ -19,7 +19,7 @@ void main() {
     expect(
         jobs.keys,
         unorderedEquals(
-            ['version', 'windows', 'macos', 'linux', 'publish']));
+            ['version', 'windows', 'macos', 'linux', 'publish', 'server']));
     for (final platform in ['windows', 'macos', 'linux']) {
       expect(jobs[platform]['needs'], 'version');
       expect(jobs[platform]['uses'], './.github/workflows/build-$platform.yml');
@@ -28,6 +28,17 @@ void main() {
     }
     expect(jobs['publish']['needs'],
         unorderedEquals(['version', 'windows', 'macos', 'linux']));
+    // The server image of the same version follows the published release.
+    expect(jobs['server']['needs'], unorderedEquals(['version', 'publish']));
+    expect(jobs['server']['uses'], './.github/workflows/server.yml');
+    expect(jobs['server']['with']['publish'], true);
+    expect(jobs['server']['with']['version'],
+        r'${{ needs.version.outputs.value }}');
+    expect(jobs['server']['permissions']['packages'], 'write');
+    final server = workflow('server.yml');
+    expect((server['on'] as Map).keys, contains('workflow_call'));
+    expect(server['jobs']['server']['steps'].toString(),
+        contains('openote-server:{0}'));
     expect(release['permissions']['contents'], 'write');
     expect(release['concurrency']['group'], 'openote-release');
     expect(release['concurrency']['cancel-in-progress'], false);

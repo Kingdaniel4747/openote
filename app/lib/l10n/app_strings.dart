@@ -611,6 +611,14 @@ const german = <String, String>{
       'Scanne den Code mit einer Authenticator-App und gib dann den sechsstelligen Code ein, den sie anzeigt.',
   'Confirm':
       'Bestätigen',
+  'Syncs at start and after changes on your other devices. Signing out removes the notes from this browser; they stay on the server.':
+      'Synchronisiert beim Start und nach Änderungen auf deinen anderen Geräten. Abmelden entfernt die Notizen aus diesem Browser, auf dem Server bleiben sie.',
+  'Manage users in the browser: open':
+      'Benutzer verwaltest du im Browser: öffne',
+  'and sign in as admin.':
+      'und melde dich als Admin an.',
+  'The browser view is updated with the server: run docker compose pull, then docker compose up -d.':
+      'Die Browser-Ansicht wird mit dem Server aktualisiert: docker compose pull, danach docker compose up -d.',
   'Users on this server':
       'Nutzer auf diesem Server',
   'Remove user and their synced notes':

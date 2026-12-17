@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/platform_open.dart';
@@ -65,6 +65,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'MCP connection': Icons.link,
     'About': Icons.info_outline,
   };
+
+  /// The browser view has no folders, recycle-bin rules or MCP client: the
+  /// app on the device handles those.
+  static Map<String, IconData> get _shown => kIsWeb
+      ? {
+          for (final e in _categories.entries)
+            if (e.key != 'Storage' && e.key != 'MCP connection') e.key: e.value
+        }
+      : _categories;
 
   Future<void> _checkLanguage() async {
     setState(() => _checkingLanguage = true);
@@ -378,7 +387,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       ? 'Suggest spelling checks for handwriting. Recognition can make mistakes.'
                       : 'Turn on spell check to check handwriting too.'),
             ]),
-            _group('Windows language support', [
+            if (!kIsWeb) _group('Windows language support', [
               Padding(
                 padding: const EdgeInsets.all(OnoteSpace.x6),
                 child: Column(
@@ -446,7 +455,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           ],
         'MCP connection' => [LearningConnectionPanel(access: app.learning)],
         'Sync server' => [
-            if (kDebugMode) ...[
+            if (kDebugMode && !kIsWeb) ...[
               _switch(
                   'Test folder (development only)',
                   _testFolder ?? TestWorkspace.active,
@@ -496,6 +505,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       const Text('Openote $kAppVersion',
                           style: OnoteType.title),
                       const SizedBox(height: OnoteSpace.x5),
+                      if (kIsWeb)
+                        // The browser view comes with the server image.
+                        const AppText(
+                            'The browser view is updated with the server: run docker compose pull, then docker compose up -d.',
+                            style: OnoteType.small)
+                      else
                       OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 44)),
@@ -536,7 +551,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   Widget _navigation() => ListView(
         padding: const EdgeInsets.all(OnoteSpace.x5),
         children: [
-          for (final entry in _categories.entries)
+          for (final entry in _shown.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: OnoteSpace.x2),
               child: Semantics(
@@ -614,7 +629,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       child: _select(
                           _category,
                           [
-                            for (final category in _categories.keys)
+                            for (final category in _shown.keys)
                               (category, category)
                           ],
                           _chooseCategory,

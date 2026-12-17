@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../core/browser_files.dart';
 import '../l10n/app_strings.dart';
 import '../sync/sync_api.dart';
 import '../sync/sync_service.dart';
@@ -79,7 +80,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   Future<void> _loadAccount() => _run(() async {
         final me = await sync.api!.me();
         _totpOn = me['totp'] == true;
-        if (sync.admin) _users = await sync.api!.users();
+        if (sync.admin && kIsWeb) _users = await sync.api!.users();
       });
 
   Future<void> _signIn() => _run(() async {
@@ -177,20 +178,36 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
             onPressed: sync.status == SyncStatus.syncing ? null : sync.syncNow,
           ),
           TextButton(
-            onPressed: _busy ? null : () => _run(sync.signOut),
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                      await sync.signOut();
+                      // The browser keeps nothing of its own: start over at
+                      // the sign-in so another account can sign in.
+                      if (kIsWeb) await forgetBrowserStorage();
+                    }),
             child: const AppText('Sign out'),
           ),
         ]),
         const SizedBox(height: OnoteSpace.x3),
         const AppText(
-            'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.',
+            kIsWeb
+                ? 'Syncs at start and after changes on your other devices. Signing out removes the notes from this browser; they stay on the server.'
+                : 'Syncs after a pause in writing, at start and when closing. Signing out keeps all notes on this device.',
             style: OnoteType.small),
         if (_error != null) ...[
           const SizedBox(height: OnoteSpace.x4),
           Text(tr(context, _error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
         ..._twoFactor(context),
-        if (sync.admin) ..._admin(context),
+        // Accounts are managed in one place: the browser view, signed in as
+        // admin. The apps only point there.
+        if (sync.admin && kIsWeb) ..._admin(context),
+        if (sync.admin && !kIsWeb) ...[
+          _heading('Users on this server'),
+          Text('${tr(context, 'Manage users in the browser: open')} ${sync.serverUrl} ${tr(context, 'and sign in as admin.')}',
+              style: OnoteType.small),
+        ],
       ];
 
   List<Widget> _twoFactor(BuildContext context) {

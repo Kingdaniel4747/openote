@@ -103,6 +103,17 @@ jobs:
     with:
       version: ${{ needs.version.outputs.value }}
 
+  server:
+    name: Publish server image
+    needs: [version, publish]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/server.yml
+    with:
+      publish: true
+      version: ${{ needs.version.outputs.value }}
+
   publish:
     name: Publish GitHub release
     needs: [version, windows, macos, linux]
