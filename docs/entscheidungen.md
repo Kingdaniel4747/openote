@@ -46,3 +46,4 @@
 - Ändern zwei Geräte denselben Block, bleibt der neuere stehen und der ältere als Kopie daneben (Plan Punkt 4: nichts überschreiben) (16.12.2026).
 - Die App meldet sich nur über https an (http nur für localhost); die Login-Sperre gilt je Name und Absender, damit Fremde den Admin nicht aussperren können (16.12.2026).
 - Nutzerverwaltung für den Admin bleibt auch in den Einstellungen, zusätzlich zum Befehl im Container (Daniel, 16.12.2026).
+- 17.12.2026: `server.yml` darf als einziger Workflow bei Push/PR laufen (Servertests); das Image wird weiterhin nur von Hand veröffentlicht. Der Release-Test prüft das.

@@ -10,6 +10,13 @@ const main = read('release.yml');
 test('pushes never start a build, release or website deployment', () => {
   for (const name of readdirSync(directory).filter(name => name.endsWith('.yml'))) {
     const workflow = read(name);
+    if (name === 'server.yml') {
+      // The sync server is tested on every change, but its image is only pushed by hand.
+      assert.match(workflow, /^  workflow_dispatch:/m, name);
+      assert.match(workflow, /push: \$\{\{ inputs\.publish == true \}\}/, name);
+      assert.match(workflow, /if: inputs\.publish$/m, name);
+      continue;
+    }
     assert.doesNotMatch(workflow, /^\s+(push|pull_request|schedule|workflow_run):/m, name);
     assert.match(workflow, /^  workflow_dispatch:/m, name);
   }
