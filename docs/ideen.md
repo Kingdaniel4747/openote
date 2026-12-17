@@ -3,6 +3,13 @@
 Stand: 16.12.2026. **Was jetzt gebaut wird, steht in docs/paket-1.md.** Hier steht nur, was danach kommt. Vor dem Bauen mit Daniel brainstormen und sein Go abwarten.
 Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web, Karteikarten, MCP, Backup.
 
+**Als Nächstes (Daniel, 17.12.2026), in dieser Reihenfolge, jeweils erst brainstormen:**
+1. Zwei kleine Sachen für die Browser-Ansicht:
+   - **100 % lokal:** Der Browser lädt nichts mehr von Google (Zeichenmotor CanvasKit und Ersatzschriften liegen heute auf gstatic.com). Alles kommt ins Image. Die Größe ist egal. Danach die CSP in `rust/onote_server/src/api.rs` auf `'self'` einschränken.
+   - **Hinweis „Als App installieren“** am Handy: wie man Openote auf den Startbildschirm legt.
+2. Stufe 3b: Bearbeiten im Browser.
+3. Stufe 4: Karteikarten/Vokabeln (zuletzt).
+
 ## Grundsätze (Daniel, 16.12.2026)
 - **Keine Handy-App.** Openote gibt es nur als Desktop-App (Windows, macOS, Linux).
 - **Scannen läuft immer über den QR-Code und eine Webseite**, die der Laptop ausliefert, mit oder ohne Server (Paket 1, Punkte 12–16). Die spätere Handy-Ansicht vom Server scannt nicht.
@@ -20,6 +27,7 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - Der Server ist gleichzeitig das **Backup**.
 
 ## Stufe 3: Openote im Browser vom Server
+**Stand 17.12.2026: Stufe 3a (nur lesen) gebaut und gemergt (PR #12).** Offen ist Stufe 3b (Bearbeiten).
 - **Am Rechner** (z. B. unter Linux ohne Installation): Openote fast vollständig, inklusive Bearbeiten. Was im Browser nicht geht, wird ausgegraut, zum Beispiel Bildschirmausschnitt, MCP und lokale Dateien. Vorbild ist die Web-Demo von upstream: Flutter-Web-Build mit `*_web.dart`-Hälften und `core/capabilities.dart`. Nicht `flutter create --platforms=web` laufen lassen, das zerstört die Desktop-Registranten (Warnung von upstream).
 - **Auf dem Handy** (als Web-App zum Startbildschirm hinzufügbar): vereinfachte Ansicht.
   - Navigator eingeklappt, bis man ihn aufklappt.
