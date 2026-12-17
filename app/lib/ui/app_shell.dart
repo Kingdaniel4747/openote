@@ -1330,6 +1330,9 @@ class _AppShellState extends State<AppShell> {
   /// nothing the navigator displays has changed lets Flutter skip that subtree
   /// entirely (§7a.6 keystroke-to-paint budget).
   Widget? _navCache;
+
+  /// [AppState.pagesPicked] when the phone layout last looked (see [build]).
+  int _picksSeen = 0;
   List<Object?>? _navKey;
 
   Widget _navigator() {
@@ -1376,6 +1379,17 @@ class _AppShellState extends State<AppShell> {
       builder: (context, _) {
         final page = app.nodes.where((n) => n.id == app.pageId).firstOrNull;
         final panel = _openPanel();
+        // The browser view on a phone shows the list OR the page: picking a
+        // page folds the navigator to its rail, which opens it again.
+        final phone = app.readOnly && MediaQuery.sizeOf(context).width < 600;
+        if (app.pagesPicked != _picksSeen) {
+          _picksSeen = app.pagesPicked;
+          if (phone && !app.navCollapsed) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && !app.navCollapsed) app.toggleNavCollapsed();
+            });
+          }
+        }
         if (app.writingMode) {
           final writingSurface = page == null
               ? _EmptyState(app: app)
@@ -1686,6 +1700,9 @@ class _AppShellState extends State<AppShell> {
                     child: Stack(children: [
                   Row(
                     children: [
+                      if (phone && !app.navCollapsed)
+                        Expanded(child: Sidebar(app: app, fill: true))
+                      else ...[
                       _regionWrap(_Region.sidebar, _navigator()),
                       const VerticalDivider(width: 1),
                       Expanded(
@@ -1701,7 +1718,8 @@ class _AppShellState extends State<AppShell> {
                             // where a student most often starts an equation. See
                             // `object_row.dart`; the chrome is 112 px in every state
                             // of the app and the canvas box never moves.
-                            _regionWrap(_Region.object, ObjectRow(app: app)),
+                            if (!app.readOnly)
+                              _regionWrap(_Region.object, ObjectRow(app: app)),
                             if (app.findOpen) _FindBar(app: app),
                             // The breadcrumb is CONTEXT, not a second navigator
                             // (§7d). With the navigator expanded it repeats what is
@@ -1749,6 +1767,7 @@ class _AppShellState extends State<AppShell> {
                           ],
                         ),
                       ),
+                      ],
                     ],
                   ),
                   AlertPopup(app: app, regionFocus: _alertRegion),

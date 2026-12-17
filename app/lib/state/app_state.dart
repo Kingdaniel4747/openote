@@ -4565,6 +4565,16 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
+  /// How many times a page was picked by hand in the navigator ([pickPage]).
+  int pagesPicked = 0;
+
+  /// A page the user chose in the navigator. The browser view on a phone
+  /// folds the navigator away on this, so the page gets the whole screen.
+  Future<void> pickPage(String id) {
+    pagesPicked++;
+    return selectPage(id);
+  }
+
   Future<void> selectPage(String? id) async {
     final other = _editorDisplaying(notebookId, id);
     if (other != null) {

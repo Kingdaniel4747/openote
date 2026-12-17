@@ -187,7 +187,7 @@ class _PageListState extends State<_PageList> {
                   dimension: height(page),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(6),
-                    onTap: () => app.selectPage(page.id),
+                    onTap: () => app.pickPage(page.id),
                     onSecondaryTapUp: (d) => showNodeMenu(context, app, page,
                         canIndent: true, position: d.globalPosition),
                     child: AnimatedContainer(
@@ -285,8 +285,12 @@ DateTime Function() sidebarNow = DateTime.now;
 /// both zones scrolled, and you could never see the section list and a page
 /// list at once. Each section remembers its last open page.
 class Sidebar extends StatefulWidget {
-  const Sidebar({super.key, required this.app});
+  const Sidebar({super.key, required this.app, this.fill = false});
   final AppState app;
+
+  /// Takes the whole width it is given (the browser view on a phone) instead
+  /// of the user's resizable column widths.
+  final bool fill;
 
   @override
   State<Sidebar> createState() => _SidebarState();
@@ -331,11 +335,13 @@ class _SidebarState extends State<Sidebar> {
     final searching = _query.trim().isNotEmpty;
 
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: widget.fill ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          width: app.sectionTabsAbovePage
+          width: widget.fill
+              ? MediaQuery.sizeOf(context).width
+              : app.sectionTabsAbovePage
               ? app.navPagesW.clamp(128.0, 320.0)
               : app.navSectionsW + app.navPagesW,
           color: context.surfaces.chrome2,
@@ -357,6 +363,7 @@ class _SidebarState extends State<Sidebar> {
         ),
         // The navigator's own right edge resizes the pages column, so the
         // whole thing grows and shrinks from where your cursor already is.
+        if (!widget.fill)
         _VDragHandle(
           onDrag: (dx) {
             final minimum = app.sectionTabsAbovePage ? 128.0 : 80.0;
@@ -477,7 +484,7 @@ class _SidebarState extends State<Sidebar> {
                 : null,
             onTap: () {
               if (n.kind == NodeKind.page) {
-                app.selectPage(n.id);
+                app.pickPage(n.id);
               } else {
                 app.activateSection(n.id);
               }
@@ -508,7 +515,7 @@ class _SidebarState extends State<Sidebar> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11)),
               onTap: () {
-                app.selectPage(h.pageId);
+                app.pickPage(h.pageId);
                 _clearSearch();
               },
             ),
@@ -1148,6 +1155,7 @@ class _NavRail extends StatelessWidget {
                                 ),
                               ),
                             )),
+                      if (!app.readOnly)
                       IconButton(
                         tooltip: tr(context, 'New page'),
                         icon: const Icon(Icons.add, size: 20),
@@ -1886,7 +1894,7 @@ class _PageTileState extends State<_PageTile> {
                 // The click is what aims the keyboard at this row; an InkWell
                 // does not take focus on tap of its own accord.
                 _rowFocus.requestFocus();
-                app.selectPage(page.id);
+                app.pickPage(page.id);
               },
         onSecondaryTapUp: (d) => showNodeMenu(context, app, page,
             canIndent: true, position: d.globalPosition),
