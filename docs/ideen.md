@@ -3,11 +3,10 @@
 Stand: 16.12.2026. **Was jetzt gebaut wird, steht in docs/paket-1.md.** Hier steht nur, was danach kommt. Vor dem Bauen mit Daniel brainstormen und sein Go abwarten.
 Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web, Karteikarten, MCP, Backup.
 
-**Als Nächstes (Daniel, 17.12.2026), in dieser Reihenfolge, jeweils erst brainstormen:**
-1. Browser-Ansicht (100 % lokal ist erledigt, 17.12.2026):
-   - **Hinweis „Als App installieren“** am Handy: wie man Openote auf den Startbildschirm legt.
+**Als Nächstes (Daniel, 17.12.2026 abends), in dieser Reihenfolge, jeweils erst brainstormen:**
+1. Stufe 4: Karteikarten/Vokabeln (Daniel wichtiger als Bearbeiten).
 2. Stufe 3b: Bearbeiten im Browser.
-3. Stufe 4: Karteikarten/Vokabeln (zuletzt).
+3. Hinweis „Als App installieren“ am Handy: wie man Openote auf den Startbildschirm legt (noch gewünscht? fragen).
 
 ## Grundsätze (Daniel, 16.12.2026)
 - **Keine Handy-App.** Openote gibt es nur als Desktop-App (Windows, macOS, Linux).
