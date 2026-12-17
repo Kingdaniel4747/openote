@@ -150,3 +150,10 @@ Widgettests nutzen eine künstliche Uhr. Speicher-/Erinnerungs-Timer rechtzeitig
 beenden; echtes Datei-I/O passend außerhalb dieser Uhr ausführen. Testdoubles
 müssen auch neu benötigte Notifier bereitstellen. Die bestehende Headless-
 PDFium-Einschränkung beachten; Mocktests ersetzen keine Prüfung im Programm.
+
+## Docker-Image: Dateirechte
+
+Der Server läuft im Container als eigener Benutzer (uid 10001). Was CI ins
+Image legt, muss für alle lesbar sein: `curl --create-dirs` legt Ordner mit
+`0750` an, der Server bekam dann 404 (Ersatzschriften unter `noto/`). Unter
+Windows fällt das lokal nicht auf.
