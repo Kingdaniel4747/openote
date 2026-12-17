@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -8,8 +9,12 @@ import '../theme/tokens.dart';
 
 /// Settings → Sync server: sign in, status, two-factor sign-in, users (admin).
 class SyncSettingsPanel extends StatefulWidget {
-  const SyncSettingsPanel({super.key, required this.sync});
+  const SyncSettingsPanel({super.key, required this.sync, this.compact = false});
   final SyncService sync;
+
+  /// Only the sign-in form and, once signed in, the status line (the
+  /// browser view's first screen).
+  final bool compact;
 
   @override
   State<SyncSettingsPanel> createState() => _SyncSettingsPanelState();
@@ -40,9 +45,10 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   @override
   void initState() {
     super.initState();
-    _url.text = sync.serverUrl ?? 'https://';
+    // The browser view always talks to the server it was loaded from.
+    _url.text = sync.serverUrl ?? (kIsWeb ? Uri.base.origin : 'https://');
     _user.text = sync.user ?? '';
-    if (sync.signedIn) _loadAccount();
+    if (sync.signedIn && !widget.compact) _loadAccount();
   }
 
   @override
@@ -82,7 +88,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         _password.clear();
         _code.clear();
         _needsCode = false;
-        await _loadAccount();
+        if (!widget.compact) await _loadAccount();
       });
 
   Widget _field(TextEditingController c, String label,
@@ -122,19 +128,26 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         listenable: sync,
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: sync.signedIn ? _signedIn(context) : _signInForm(context),
+          children: !sync.signedIn
+              ? _signInForm(context)
+              : widget.compact
+                  ? [AppText(_statusText(context))]
+                  : _signedIn(context),
         ),
       );
 
   List<Widget> _signInForm(BuildContext context) => [
-        const AppText(
-            'Optional: keep your notebooks on your own Openote server. It replaces a file-sync folder and backs everything up. Openote works fully without it.'),
-        const SizedBox(height: OnoteSpace.x6),
+        if (!kIsWeb) ...[
+          const AppText(
+              'Optional: keep your notebooks on your own Openote server. It replaces a file-sync folder and backs everything up. Openote works fully without it.'),
+          const SizedBox(height: OnoteSpace.x6),
+        ],
         if (sync.status == SyncStatus.error && sync.message != null) ...[
           Text(tr(context, sync.message!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           const SizedBox(height: OnoteSpace.x4),
         ],
-        _field(_url, 'Server address', hint: 'https://notes.example.com', keyboard: TextInputType.url),
+        if (!kIsWeb)
+          _field(_url, 'Server address', hint: 'https://notes.example.com', keyboard: TextInputType.url),
         _field(_user, 'User name'),
         _field(_password, 'Password', obscure: true, onSubmit: _needsCode ? null : _signIn),
         if (_needsCode)

@@ -20,7 +20,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
@@ -32,7 +32,7 @@ class NotebookWriter {
   /// opens or closes it, because the two owners disagree about lifetime
   /// (Repository pools handles for the session; the isolate opens one and
   /// exits).
-  final Database db;
+  final CommonDatabase db;
 
   List<TreeNode> loadNodes({bool includeDeleted = false}) {
     final rows = db.select(
@@ -377,7 +377,10 @@ class _Sha256 {
     while (padded.length % 64 != 56) {
       padded.addByte(0);
     }
-    final lenBytes = ByteData(8)..setUint64(0, bitLen);
+    // Two 32-bit halves: a browser build cannot write a 64-bit integer.
+    final lenBytes = ByteData(8)
+      ..setUint32(0, bitLen ~/ 0x100000000)
+      ..setUint32(4, bitLen % 0x100000000);
     padded.add(lenBytes.buffer.asUint8List());
     final msg = padded.toBytes();
     final w = List<int>.filled(64, 0);

@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import '../core/host_platform.dart';
 
 /// Windows-only supplement to Flutter's unchanged position/pressure stream.
 /// No global hooks, synthetic clicks or changes to the chosen drawing tool.
 class WindowsPenButtons extends ChangeNotifier {
-  WindowsPenButtons({bool? enabled}) : enabled = enabled ?? Platform.isWindows;
+  WindowsPenButtons({bool? enabled}) : enabled = enabled ?? hostIsWindows;
 
   static const channel = MethodChannel('openote/windows_pen_buttons');
   static final Set<WindowsPenButtons> _clients = {};

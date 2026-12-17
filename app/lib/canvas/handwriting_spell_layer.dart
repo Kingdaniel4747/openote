@@ -6,6 +6,7 @@ import '../spell/spell_checker.dart';
 import '../spell/writing_services.dart';
 import '../state/app_state.dart';
 import '../l10n/app_strings.dart';
+import '../core/host_platform.dart';
 
 class HandwritingSpellLayer extends StatefulWidget {
   const HandwritingSpellLayer({super.key, required this.app});
@@ -59,7 +60,7 @@ class _HandwritingSpellLayerState extends State<HandwritingSpellLayer> {
     if (_marks.isNotEmpty) {
       setState(() => _marks = const []);
     }
-    if (!Platform.isWindows ||
+    if (!hostIsWindows ||
         !app.spellCheckEnabled ||
         !app.handwritingSpellCheck) {
       return;

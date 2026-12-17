@@ -553,6 +553,12 @@ const german = <String, String>{
       'Dokumente\\Openote Test statt deiner Notizen verwenden.',
   'Restart Openote to switch folders.':
       'Starte Openote neu, um den Ordner zu wechseln.',
+  'Sign in to read your notebooks. The browser view only reads: changes are made in the Openote app.':
+      'Melde dich an, um deine Notizbücher zu lesen. Im Browser kannst du nur lesen, Änderungen machst du in der Openote-App.',
+  'There are no notebooks on this server yet. Sign in with the Openote app first and sync your notes.':
+      'Auf diesem Server gibt es noch keine Notizbücher. Melde dich zuerst in der Openote-App an und synchronisiere deine Notizen.',
+  'Running code is only available in the desktop app.':
+      'Code ausführen geht nur in der Desktop-App.',
   'Uploading files':
       'Dateien werden hochgeladen',
   'Use an https:// address, so your password is sent encrypted.':

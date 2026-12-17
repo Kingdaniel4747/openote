@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+
+import '../store/sqlite_backend.dart';
 
 import '../model/models.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
@@ -44,7 +46,13 @@ bool _changedHere(_Known? known, String? now) => known == null
 /// this device changed the same thing), then push what changed here. Runs
 /// after a pause in writing, at start and when closing. Nothing runs while signed out.
 class SyncService extends ChangeNotifier {
-  SyncService(this.repo, this.host, {required this.stateDir, this.apiFactory = _defaultApi});
+  SyncService(this.repo, this.host,
+      {required this.stateDir, this.apiFactory = _defaultApi, this.sendChanges = true});
+
+  /// False in the browser view: it only reads, so it never sends anything.
+  /// That also means a browser whose stored copy is incomplete can never
+  /// tell the server that something was deleted.
+  final bool sendChanges;
 
   final Repository repo;
   final SyncHost host;
@@ -65,7 +73,7 @@ class SyncService extends ChangeNotifier {
   String? user;
   bool admin = false;
 
-  Database? _state;
+  CommonDatabase? _state;
   SyncApi? _api;
   Timer? _debounce;
   Future<void>? _running;
@@ -76,9 +84,9 @@ class SyncService extends ChangeNotifier {
 
   // ── Local state (outside the notes folder, so no file-sync client sees it) ─
 
-  Database get _db => _state ??= () {
+  CommonDatabase get _db => _state ??= () {
         stateDir.createSync(recursive: true);
-        final db = sqlite3.open(p.join(stateDir.path, 'sync-state.db'));
+        final db = openSqliteFile(p.join(stateDir.path, 'sync-state.db'));
         db.execute('''
           PRAGMA journal_mode=WAL;
           CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -229,7 +237,7 @@ class SyncService extends ChangeNotifier {
       do {
         _again = false;
         await _pull();
-        await _push();
+        if (sendChanges) await _push();
       } while (_again && ++rounds < 3);
       lastSync = DateTime.now();
       _set(SyncStatus.idle);

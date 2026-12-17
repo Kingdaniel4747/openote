@@ -26,7 +26,7 @@ pub struct App {
     pub backup_lock: tokio::sync::Mutex<()>,
 }
 
-type Shared = Arc<App>;
+pub type Shared = Arc<App>;
 
 pub struct ApiError(StatusCode, String, String);
 
@@ -87,6 +87,7 @@ pub fn router(app: Shared) -> Router {
         .route("/api/v1/admin/users/{name}/password", post(users_password))
         .route("/api/v1/admin/users/{name}/reset-2fa", post(users_reset_totp))
         .route("/api/v1/admin/backup", post(backup_now))
+        .fallback(crate::web::serve)
         .with_state(app)
 }
 
@@ -450,7 +451,7 @@ mod tests {
         auth::create_user(&db, "anna", "correct horse battery", true).unwrap();
         Arc::new(App {
             db: Mutex::new(db),
-            cfg: Config { data_dir: dir.clone(), backup_dir: dir.join("backups"), port: 0, backup_time: None, backup_keep: 3, max_upload_mb: 1 },
+            cfg: Config { data_dir: dir.clone(), backup_dir: dir.join("backups"), port: 0, backup_time: None, backup_keep: 3, max_upload_mb: 1, web_dir: None },
             throttle: Throttle::default(),
             backup_lock: Default::default(),
         })

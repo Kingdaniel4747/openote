@@ -23,6 +23,7 @@ import 'handwriting_spell_layer.dart';
 import 'block_view.dart';
 import 'align_guides.dart';
 import 'canvas_controller.dart';
+import 'read_only_viewport.dart';
 import 'media_drop.dart';
 import 'ink_painter.dart';
 import 'ink_eraser.dart';
@@ -2634,7 +2635,10 @@ class _PageCanvasState extends State<PageCanvas> {
                 Tool.lasso => SystemMouseCursors.precise,
                 _ => SystemMouseCursors.basic,
               },
-        child: canvas,
+        // The browser view only reads (see ReadOnlyViewport).
+        child: app.readOnly
+            ? ReadOnlyViewport(controller: controller, child: canvas)
+            : canvas,
       ),
     );
   }

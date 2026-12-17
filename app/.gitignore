@@ -28,7 +28,9 @@ build/
 # folder and git will never mention it.
 ios/
 android/
-web/
+# web/ is hand-written (browser view served by the sync server).
+# Never run `flutter create --platforms=web`: it rewrites the desktop plugin
+# registrants.
 
 # UI screenshot harness output (test/ui_screenshots_test.dart). Review
 # artifacts, not goldens: font rasterisation differs per machine, so committing

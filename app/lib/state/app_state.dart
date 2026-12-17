@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart'; // ThemeMode + widgets
 import 'package:path/path.dart' as p;
 import 'package:super_clipboard/super_clipboard.dart'
@@ -252,9 +253,14 @@ class AppState extends ChangeNotifier
   /// Null until [startSync]; one service for the whole workspace.
   SyncService? get sync => (_editorOwner ?? this)._sync;
 
+  /// The browser view: pages can be read, never changed or sent.
+  bool get readOnly => kIsWeb;
+
   void startSync(Directory stateDir) {
     final owner = _editorOwner ?? this;
-    owner._sync ??= SyncService(_repo, owner, stateDir: stateDir)..start();
+    owner._sync ??= SyncService(_repo, owner,
+        stateDir: stateDir, sendChanges: !readOnly)
+      ..start();
   }
 
   bool _syncBusy(AppState e) =>
@@ -6902,6 +6908,7 @@ class AppState extends ChangeNotifier
   // ── Persistence ────────────────────────────────────────────────────────
 
   void markDirty() {
+    if (readOnly) return;
     _dirty = true;
     _dirtyRevision++;
 
