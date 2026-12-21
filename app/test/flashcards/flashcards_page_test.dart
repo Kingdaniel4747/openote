@@ -239,7 +239,7 @@ void main() {
     await openDeck(tester, 'Lektion 8');
     expect(find.text('No cards yet'), findsOneWidget);
     app.flashcards.saveCards(deck,
-        [FlashCard(id: 'c1', front: 'la mesa', back: 'der Tisch')]);
+        [const FlashCard(id: 'c1', front: 'la mesa', back: 'der Tisch')]);
     app.flashcardsChanged();
     await tester.pumpAndSettle();
     expect(find.text('la mesa'), findsOneWidget);

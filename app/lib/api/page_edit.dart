@@ -32,7 +32,7 @@ const openoteGuide = '''
    meanings. Keep several meanings completely on one side of one card. Mark
    unreadable text with [UNLESERLICH] in that text and ask the user instead of
    guessing.
-3. A new set: create_flashcard_deck with notebook_id, parent_id, name and all
+3. A new set: create_flashcard_deck with notebookId, parentId, name and all
    cards [{front, back}] in ONE call. Corrections: edit_flashcards with
    add/update/delete. Identical pairs are skipped and reported. Invalid input
    saves nothing and names the index.

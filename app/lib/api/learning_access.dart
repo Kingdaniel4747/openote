@@ -764,36 +764,36 @@ class LearningAccess extends ChangeNotifier {
         _tool(
             'list_flashcards',
             'List flashcard folders and card sets as a tree (notebook > folder > '
-                'set, with card_count). No card contents; use read_flashcard_deck.',
-            {'notebook_id': _string}),
+                'set, with cardCount). No card contents; use read_flashcard_deck.',
+            {'notebookId': _string}),
         _tool('read_flashcard_deck',
             'Read the name, path and cards (id, front, back) of one card set.',
-            {'deck_id': _string},
-            required: ['deck_id']),
+            {'deckId': _string},
+            required: ['deckId']),
         _tool(
             'create_flashcard_folder',
             'Create a flashcard folder in a notebook, optionally inside another folder.',
-            {'notebook_id': _string, 'parent_id': _string, 'name': _string},
-            required: ['notebook_id', 'name'],
+            {'notebookId': _string, 'parentId': _string, 'name': _string},
+            required: ['notebookId', 'name'],
             writes: true),
         _tool(
             'create_flashcard_deck',
             'Create a card set, optionally with its cards in the same call. '
                 'See get_openote_guide.',
             {
-              'notebook_id': _string,
-              'parent_id': _string,
+              'notebookId': _string,
+              'parentId': _string,
               'name': _string,
               'cards': _cardList
             },
-            required: ['notebook_id', 'name'],
+            required: ['notebookId', 'name'],
             writes: true),
         _tool(
             'edit_flashcards',
             'Add, update and delete cards of a card set in one all-or-nothing '
                 'call. Identical front/back pairs are skipped when adding.',
             {
-              'deck_id': _string,
+              'deckId': _string,
               'add': _cardList,
               'update': {
                 'type': 'array',
@@ -804,7 +804,7 @@ class LearningAccess extends ChangeNotifier {
                 'items': {'type': 'string'}
               }
             },
-            required: ['deck_id'],
+            required: ['deckId'],
             writes: true,
             destructive: true),
         _tool('list_pages',

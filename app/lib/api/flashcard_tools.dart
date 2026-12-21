@@ -30,9 +30,9 @@ class FlashcardTools {
     try {
       switch (name) {
         case 'list_flashcards':
-          return _list(args['notebook_id'] as String?);
+          return _list(args['notebookId'] as String?);
         case 'read_flashcard_deck':
-          return _read(args['deck_id'] as String);
+          return _read(args['deckId'] as String);
         case 'create_flashcard_folder':
           return _createFolder(args);
         case 'create_flashcard_deck':
@@ -78,7 +78,7 @@ class FlashcardTools {
             for (final c in _store.children(item.notebookId, item.id)) _node(c)
           ]
         else
-          'card_count': item.cards.length,
+          'cardCount': item.cards.length,
       };
 
   Map<String, dynamic> _list(String? notebookId) {
@@ -124,8 +124,8 @@ class FlashcardTools {
 
   /// Notebook and optional parent folder of a create call.
   (String, String?) _target(Map<String, dynamic> args) {
-    final book = _book(args['notebook_id'] as String);
-    final parent = args['parent_id'] as String?;
+    final book = _book(args['notebookId'] as String);
+    final parent = args['parentId'] as String?;
     if (parent != null) {
       final folder = _store.get(book.id, parent);
       if (folder == null || !folder.isFolder) {
@@ -165,7 +165,7 @@ class FlashcardTools {
   }
 
   Map<String, dynamic> _edit(Map<String, dynamic> args) {
-    final deck = _deck(args['deck_id'] as String);
+    final deck = _deck(args['deckId'] as String);
     final add = args['add'] == null ? <ImportCard>[] : _cards(args['add'], 'add');
     final updates = (args['update'] as List?) ?? const [];
     final deletes = (args['delete'] as List?) ?? const [];
@@ -227,8 +227,8 @@ class FlashcardTools {
       'added': add.length - skipped,
       'updated': changed.length,
       'deleted': removed.length,
-      'skipped_duplicates': skipped,
-      'card_count': result.length,
+      'skippedDuplicates': skipped,
+      'cardCount': result.length,
     };
   }
 

@@ -55,8 +55,8 @@ void main() {
   Future<String> deck(List<Map<String, String>> cards,
       {String name = 'Lektion 8', String? parent}) async {
     final r = await call('create_flashcard_deck', {
-      'notebook_id': nb,
-      if (parent != null) 'parent_id': parent,
+      'notebookId': nb,
+      if (parent != null) 'parentId': parent,
       'name': name,
       'cards': cards
     });
@@ -66,7 +66,7 @@ void main() {
   test('list shows the tree without rounds and card contents', () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final folder = (await call('create_flashcard_folder',
-        {'notebook_id': nb, 'name': 'Buch 1'}))['id'] as String;
+        {'notebookId': nb, 'name': 'Buch 1'}))['id'] as String;
     final id = await deck([
       {'front': 'casa', 'back': 'Haus'}
     ], parent: folder);
@@ -81,11 +81,11 @@ void main() {
     final f = (book['children'] as List).single as Map;
     expect(f['kind'], 'folder');
     final d = (f['children'] as List).single as Map;
-    expect(d, {'id': id, 'name': 'Lektion 8', 'kind': 'deck', 'card_count': 1});
+    expect(d, {'id': id, 'name': 'Lektion 8', 'kind': 'deck', 'cardCount': 1});
     expect(stored.cards.length, 1);
     expect(jsonEncode(tree).contains('casa'), isFalse);
     expect(
-        (await call('list_flashcards', {'notebook_id': nb}))['notebooks'],
+        (await call('list_flashcards', {'notebookId': nb}))['notebooks'],
         hasLength(1));
   });
 
@@ -93,7 +93,7 @@ void main() {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final before = notified;
     final r = await call('create_flashcard_deck', {
-      'notebook_id': nb,
+      'notebookId': nb,
       'name': 'Lektion 8',
       'cards': [
         {'front': ' casa ', 'back': 'Haus'},
@@ -102,7 +102,7 @@ void main() {
     });
     expect(r['added'], 2);
     expect(notified, greaterThan(before));
-    final read = await call('read_flashcard_deck', {'deck_id': r['id']});
+    final read = await call('read_flashcard_deck', {'deckId': r['id']});
     expect(read['name'], 'Lektion 8');
     expect(read['path'], 'Spanisch');
     expect((read['cards'] as List).map((c) => c['front']), ['casa', 'perro']);
@@ -111,9 +111,9 @@ void main() {
   test('read shows the folder path', () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final folder = (await call('create_flashcard_folder',
-        {'notebook_id': nb, 'name': 'Buch 1'}))['id'];
+        {'notebookId': nb, 'name': 'Buch 1'}))['id'];
     final id = await deck([], parent: folder as String);
-    expect((await call('read_flashcard_deck', {'deck_id': id}))['path'],
+    expect((await call('read_flashcard_deck', {'deckId': id}))['path'],
         'Spanisch / Buch 1');
   });
 
@@ -124,10 +124,10 @@ void main() {
       {'front': 'b', 'back': '2'},
       {'front': 'c', 'back': '3'}
     ]);
-    final cards = (await call('read_flashcard_deck', {'deck_id': id}))['cards']
+    final cards = (await call('read_flashcard_deck', {'deckId': id}))['cards']
         as List;
     final r = await call('edit_flashcards', {
-      'deck_id': id,
+      'deckId': id,
       'add': [
         {'front': 'a', 'back': '1'},
         {'front': 'd', 'back': '4'},
@@ -142,10 +142,10 @@ void main() {
       'added': 1,
       'updated': 1,
       'deleted': 1,
-      'skipped_duplicates': 2,
-      'card_count': 3
+      'skippedDuplicates': 2,
+      'cardCount': 3
     });
-    final now = (await call('read_flashcard_deck', {'deck_id': id}))['cards']
+    final now = (await call('read_flashcard_deck', {'deckId': id}))['cards']
         as List;
     expect(now.map((c) => '${c['front']}:${c['back']}'), ['a:1', 'b:zwei', 'd:4']);
   });
@@ -157,7 +157,7 @@ void main() {
     ]);
     await expectLater(
         access.call('edit_flashcards', {
-          'deck_id': id,
+          'deckId': id,
           'add': [
             {'front': 'ok', 'back': 'ok'},
             {'front': 'x', 'back': '  '}
@@ -167,7 +167,7 @@ void main() {
             .having((e) => e.message, 'message', contains('add[1]'))));
     await expectLater(
         access.call('edit_flashcards', {
-          'deck_id': id,
+          'deckId': id,
           'add': [
             {'front': 'new', 'back': 'new'}
           ],
@@ -177,7 +177,7 @@ void main() {
             .having((e) => e.message, 'message', contains('delete[0]'))));
     await expectLater(
         access.call('create_flashcard_deck', {
-          'notebook_id': nb,
+          'notebookId': nb,
           'name': 'Neu',
           'cards': [
             {'front': 'x', 'back': 'y' * 2001}
@@ -185,7 +185,7 @@ void main() {
         }),
         throwsA(isA<FormatException>()));
     expect(
-        ((await call('read_flashcard_deck', {'deck_id': id}))['cards'] as List)
+        ((await call('read_flashcard_deck', {'deckId': id}))['cards'] as List)
             .length,
         1);
     final tree = await call('list_flashcards', {});
@@ -222,10 +222,10 @@ void main() {
         .map((b) => b['name']);
     expect(names, ['Spanisch']);
     await expectLater(
-        access.call('create_flashcard_deck', {'notebook_id': other, 'name': 'X'}),
+        access.call('create_flashcard_deck', {'notebookId': other, 'name': 'X'}),
         throwsFormatException);
     app.notebooks.firstWhere((n) => n.id == nb).deletedAt = 1;
     await expectLater(
-        access.call('read_flashcard_deck', {'deck_id': id}), throwsFormatException);
+        access.call('read_flashcard_deck', {'deckId': id}), throwsFormatException);
   });
 }
