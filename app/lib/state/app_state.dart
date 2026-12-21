@@ -1502,7 +1502,7 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Personal study defaults for flashcards (Vokora's "Deine Lernstandards");
+  /// Personal study defaults for flashcards ("Deine Lernstandards");
   /// a deck stores only its differences from these.
   StudySettings flashcardDefaults = const StudySettings();
 

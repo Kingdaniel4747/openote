@@ -629,7 +629,7 @@ class FlashcardStore {
             row['deletedAt'],
           ]);
 
-  /// Name search over all notebooks not in the trash, like Vokora
+  /// Name search over all notebooks not in the trash
   /// (case-insensitive substring; folders and card sets, any depth).
   List<FlashcardItem> search(String query) {
     final q = query.trim().toLowerCase();

@@ -1,5 +1,5 @@
-// Which cards a flow draws from and how it picks them (Vokora's
-// shared/flow-selection.js plus the selection memory of server/flows.mjs).
+// Which cards a flow draws from and how it picks them
+// (plus the selection memory).
 // Pure Dart; randomness is injectable.
 import 'dart:math';
 

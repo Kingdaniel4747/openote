@@ -1,6 +1,6 @@
 // "Your flows" on the Start tab: one tile per flow with direct start buttons
 // for flashcards, writing and multiple choice, reshuffle, edit and delete.
-// Vokora: src/Flows.jsx. In the browser (read-only) flows can be studied but
+// In the browser (read-only) flows can be studied but
 // not created, changed, reshuffled or deleted.
 import 'package:flutter/material.dart';
 

@@ -1,6 +1,6 @@
-// The card set page of Vokora's editor: title, mode buttons, the card list
+// The card set page: title, mode buttons, the card list
 // (front / back, add, edit, move up and down, remove) and the set's settings.
-// Edits stay in the text fields until "Save" (like Vokora), then go through
+// Edits stay in the text fields until "Save", then go through
 // FlashcardStore.saveCards.
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -446,7 +446,7 @@ class _DeckViewState extends State<DeckView> {
   }
 }
 
-/// The four mode buttons of a card set (Vokora's `ModeButtons`).
+/// The four mode buttons of a card set.
 class ModeButtonGrid extends StatelessWidget {
   const ModeButtonGrid(
       {super.key, required this.activeModes, required this.onStart});

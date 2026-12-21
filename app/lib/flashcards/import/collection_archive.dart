@@ -1,8 +1,7 @@
-// File exchange of Vokora: one card set as JSON, the whole collection as a
-// ZIP with collection.json (format "vokora", version 1; hierarchy via
-// id/parent, cards as id/front/back, no settings). Openote adds the notebooks
-// as the top folders. Ports of the export in Vokora's server/app.mjs and the
-// import in src/Settings.jsx.
+// File exchange: one card set as JSON, the whole collection as a ZIP with
+// collection.json (format "openote-flashcards", version 1; hierarchy via
+// id/parent, cards as id/front/back, no settings). The notebooks are the top
+// folders.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -37,7 +36,7 @@ class CollectionArchive {
 /// One card set, readable again by the card import.
 String exportDeckJson(FlashcardItem deck) => const JsonEncoder.withIndent('  ')
     .convert({
-  'format': 'vokora',
+  'format': 'openote-flashcards',
   'version': 1,
   'name': deck.name,
   'cards': [
@@ -75,7 +74,7 @@ Uint8List exportCollectionZip(
     walk(null);
   }
   final json = utf8.encode(const JsonEncoder.withIndent('  ').convert({
-    'format': 'vokora',
+    'format': 'openote-flashcards',
     'version': 1,
     'folders': folders,
     'decks': decks,
@@ -93,7 +92,7 @@ String _name(Object? v) {
   return t.length > 120 ? t.substring(0, 120) : t;
 }
 
-/// Reads and checks a collection ZIP (Vokora or Openote), up to 8 MB.
+/// Reads and checks a collection ZIP (format "openote-flashcards"), up to 8 MB.
 CollectionArchive readCollectionZip(Uint8List bytes) {
   if (bytes.length > maxArchiveBytes) {
     throw const StudyException('This version imports ZIP files up to 8 MB.');
@@ -107,7 +106,7 @@ CollectionArchive readCollectionZip(Uint8List bytes) {
   final file = archive.findFile('collection.json');
   if (file == null || !file.isFile || file.size > maxArchiveBytes) {
     throw const StudyException(
-        'This ZIP does not contain a supported Vokora collection.');
+        'This ZIP does not contain a supported collection.');
   }
   final Object? value;
   try {
@@ -116,7 +115,7 @@ CollectionArchive readCollectionZip(Uint8List bytes) {
     throw _unsupported();
   }
   if (value is! Map ||
-      value['format'] != 'vokora' ||
+      value['format'] != 'openote-flashcards' ||
       value['version'] != 1 ||
       value['folders'] is! List ||
       value['decks'] is! List) {

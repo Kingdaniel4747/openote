@@ -1,5 +1,5 @@
-// The flashcard collection as a whole page in the content area (Vokora's
-// "Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
+// The flashcard collection as a whole page in the content area
+// ("Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
 // folders and card sets. Opened from the navigator's "Flashcards" button.
 import 'dart:async';
 
@@ -454,7 +454,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     );
   }
 
-  /// Vokora's study bar: the ticked card sets / folders, one button per mode.
+  /// Study bar: the ticked card sets / folders, one button per mode.
   Widget _selectionBar(BuildContext context, bool compact) {
     final s = context.surfaces;
     final scheme = Theme.of(context).colorScheme;

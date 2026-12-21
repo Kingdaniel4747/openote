@@ -60,7 +60,7 @@ void main() {
     final d = deck(a, null, 'Lektion 8', [('la rue', 'die Straße'), ('a', 'b')]);
     final json = exportDeckJson(d);
     final map = jsonDecode(json) as Map;
-    expect(map['format'], 'vokora');
+    expect(map['format'], 'openote-flashcards');
     expect(map['version'], 1);
     expect(map['name'], 'Lektion 8');
     expect((map['cards'] as List).first, {'front': 'la rue', 'back': 'die Straße'});
@@ -77,7 +77,7 @@ void main() {
     final files = ZipDecoder().decodeBytes(bytes);
     expect(files.length, 1);
     final json = jsonDecode(utf8.decode(files.findFile('collection.json')!.content as List<int>)) as Map;
-    expect(json['format'], 'vokora');
+    expect(json['format'], 'openote-flashcards');
     expect(json['version'], 1);
     expect(json.containsKey('settings'), isFalse);
     final folders = (json['folders'] as List).cast<Map>();
@@ -125,7 +125,7 @@ void main() {
         failsWith('8 MB'));
     expect(
         () => readCollectionZip(collectionZip({
-              'format': 'vokora', 'version': 1, 'folders': [],
+              'format': 'openote-flashcards', 'version': 1, 'folders': [],
               'decks': [
                 {'id': 'd', 'name': 'D', 'parent': null, 'cards': [{'id': 'c', 'front': 'a', 'back': ''}]}
               ]
@@ -134,7 +134,7 @@ void main() {
     // Cycle in folders.
     expect(
         () => readCollectionZip(collectionZip({
-              'format': 'vokora', 'version': 1, 'decks': [],
+              'format': 'openote-flashcards', 'version': 1, 'decks': [],
               'folders': [
                 {'id': '1', 'name': 'A', 'parent': '2'},
                 {'id': '2', 'name': 'B', 'parent': '1'},
@@ -143,10 +143,10 @@ void main() {
         failsWith('format is not supported'));
   });
 
-  test('Vokora ZIP: unknown parent lands in the root, duplicate names get a suffix', () {
+  test('Collection ZIP: unknown parent lands in the root, duplicate names get a suffix', () {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');
     final archive = readCollectionZip(collectionZip({
-      'format': 'vokora', 'version': 1, 'username': 'x',
+      'format': 'openote-flashcards', 'version': 1, 'username': 'x',
       'folders': [
         {'id': 'f1', 'name': 'Same', 'parent': null},
         {'id': 'f2', 'name': 'Same', 'parent': null},

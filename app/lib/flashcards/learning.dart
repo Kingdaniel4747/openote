@@ -1,4 +1,4 @@
-// Flashcard learning logic, ported 1:1 from Vokora (shared/learning.js).
+// Flashcard learning logic, pure functions, no UI.
 // Pure Dart, no Flutter imports. Randomness is injectable for tests.
 import 'dart:math';
 
@@ -92,7 +92,7 @@ const _keep = Object();
 /// One learning round. `queue`, `done` and `mistakes` hold indexes into
 /// [cards]. Immutable: [rateCard] and the `with…` methods return a new
 /// session. Everything needed to continue on another day is in here
-/// (see [toJson]): Vokora keeps the same fields.
+/// (see [toJson]).
 class StudySession {
   const StudySession({
     required this.source,
@@ -409,7 +409,7 @@ int _imul(int a, int b) {
   return (lo + (hi << 16)) & 0xFFFFFFFF;
 }
 
-/// Deterministic generator (same seed as Vokora), so the answer order of a
+/// Deterministic generator (fixed seed), so the answer order of a
 /// question is stable across devices.
 class _Seeded implements Random {
   _Seeded(this._seed);

@@ -1,4 +1,4 @@
-// The study screen of Vokora (Study.jsx): flashcards, writing, multiple
+// The study screen: flashcards, writing, multiple
 // choice and the vocabulary test, with progress, restart, hand-in and result.
 // All learning rules come from learning.dart; this file only shows and
 // saves the state. Progress is saved after every rating / choice / question
@@ -828,7 +828,7 @@ class _StudyViewState extends State<StudyView> {
 
 // ── Pieces ──────────────────────────────────────────────────────────────
 
-/// Answer box: Enter submits, Shift+Enter breaks the line (like Vokora).
+/// Answer box: Enter submits, Shift+Enter breaks the line.
 class _AnswerField extends StatefulWidget {
   const _AnswerField(
       {super.key,

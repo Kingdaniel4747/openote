@@ -68,3 +68,4 @@
 - Karteikarten importieren nur eigene Formate (JSON, Sammlungs-ZIP); Anki (.apkg, Klartext), Quizlet und CSV fallen weg, weil eine KI/MCP alles in unser Format umwandeln kann und das Code, zstd-Abhängigkeit und Tests spart (Daniel, 21.12.2026).
 - Flows: Erneuerung lokal und Gerätezeit statt Server und IANA-Zone, Grund: kein Server nötig, kein neues Paket (21.12.2026).
 - Karteikarten-Konflikte automatisch wie Notizseiten statt Auswahl wie Vokora, Grund: kein Dialog, nichts geht verloren (Daniel, 21.12.2026).
+- Keine Vokora-Kompatibilität (Formate, Import), nur eigene Formate (`openote-flashcards`); Grund: Daniel will nichts mehr mit Vokora zu tun haben (21.12.2026).

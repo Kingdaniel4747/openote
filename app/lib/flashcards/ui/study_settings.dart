@@ -1,4 +1,4 @@
-// Study settings of Vokora (direction, case, test size) as a dialog. Used for
+// Study settings (direction, case, test size) as a dialog. Used for
 // one card set and for the personal defaults ("Deine Lernstandards").
 import 'package:flutter/material.dart';
 

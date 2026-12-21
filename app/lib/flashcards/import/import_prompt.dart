@@ -1,5 +1,5 @@
 // The prompt a user copies into an external chat together with a photo of
-// book pages. Verbatim from Vokora's src/api.js (IMPORT_PROMPT_EN / _DE); the
+// book pages. English and German versions; the
 // English text is the key in app_strings.dart, the German one its translation.
 const importPromptEn =
     'Carefully read the vocabulary in the attached image. Create one card per entry. Keep every meaning complete and do not invent additions. Output only a copyable JSON code block in this format:\n'

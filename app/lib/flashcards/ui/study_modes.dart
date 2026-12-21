@@ -1,4 +1,4 @@
-// What the four study modes look like in lists and buttons (Vokora's `modes`).
+// What the four study modes look like in lists and buttons.
 import 'package:flutter/material.dart';
 
 import '../learning.dart';

@@ -1,4 +1,4 @@
-// The import flow of Vokora: paste JSON or open a .json file -> check -> editable
+// The import flow: paste JSON or open a .json file -> check -> editable
 // preview (front, back, count, exact duplicates) -> save. The input is kept
 // when something is refused. For a new deck it also asks for name and
 // destination; for an existing deck it appends.

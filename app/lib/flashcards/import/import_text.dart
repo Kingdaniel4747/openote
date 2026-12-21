@@ -44,7 +44,7 @@ List<ImportCard> parseImport(String text) {
   return cards;
 }
 
-/// Same checks Vokora runs after parsing; also used for the edited preview.
+/// Checks run after parsing; also used for the edited preview.
 void validateCards(List<ImportCard> cards) {
   if (cards.isEmpty) {
     throw const StudyException('At least one card is required.');

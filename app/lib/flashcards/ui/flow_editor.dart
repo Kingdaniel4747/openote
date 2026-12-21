@@ -1,6 +1,6 @@
 // Dialog to create or change a flow: name, number of cards, sources (any
 // folders, card sets and single cards of any notebook), renewal schedule and
-// study direction. Vokora: src/Flows.jsx, src/ScheduleFields.jsx.
+// study direction.
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';

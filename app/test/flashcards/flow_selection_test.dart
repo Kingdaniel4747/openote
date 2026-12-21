@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/flashcards/flow_selection.dart';
 import 'package:openote/flashcards/learning.dart';
 
-// Same data as Vokora's tests/flows.test.mjs: folder f > sub > deck d (8 cards).
+// folder f > sub > deck d (8 cards).
 final folders = [
   const FlowFolderRef('f', null),
   const FlowFolderRef('sub', 'f'),
