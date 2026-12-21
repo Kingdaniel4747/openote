@@ -85,7 +85,7 @@ pub fn push(db: &mut Connection, user: i64, items: Vec<PushItem>) -> rusqlite::R
     let mut results = Vec::with_capacity(items.len());
     let now = now_ms();
     for item in items {
-        if !valid_id(&item.notebook) || !valid_id(&item.id) || !["notebook", "node", "page"].contains(&item.kind.as_str()) {
+        if !valid_id(&item.notebook) || !valid_id(&item.id) || !["notebook", "node", "page", "flashcard"].contains(&item.kind.as_str()) {
             results.push(PushResult::Invalid { error: "Bad notebook, kind or id.".into() });
             continue;
         }
@@ -236,6 +236,17 @@ mod tests {
         crate::auth::create_user(&db, "ben", "correct horse battery", false).unwrap();
         push(&mut db, u, vec![put("nb1", "p1", None, Some("secret"))]).unwrap();
         assert!(changes(&db, 2, 0, 100).unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn flashcard_items_sync_like_pages_and_unknown_kinds_are_rejected() {
+        let (mut db, u) = setup();
+        let card = |kind: &str| PushItem { notebook: "nb1".into(), kind: kind.into(), id: "c1".into(), base: None, data: Some("{}".into()) };
+        let (res, _) = push(&mut db, u, vec![card("flashcard"), card("flashcards")]).unwrap();
+        assert!(matches!(res[0], PushResult::Ok { .. }));
+        assert!(matches!(res[1], PushResult::Invalid { .. }));
+        let (items, _, _) = changes(&db, u, 0, 100).unwrap();
+        assert_eq!(items[0].kind, "flashcard");
     }
 
     #[test]
