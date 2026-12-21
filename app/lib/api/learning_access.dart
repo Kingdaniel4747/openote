@@ -15,6 +15,7 @@ import '../media/pdf_runtime.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
+import 'flashcard_tools.dart';
 import 'mcp_server.dart';
 import 'page_edit.dart';
 import 'pdf_region_text.dart';
@@ -48,6 +49,7 @@ class LearningAccess extends ChangeNotifier {
   final _images = <String, Uint8List>{};
   int _imageBytes = 0;
   Future<void> _renderQueue = Future.value();
+  late final _flashcards = FlashcardTools(root, () => _notebooks);
   AppState get editor => root.learningEditor;
   String? get url => port == null ? null : 'http://127.0.0.1:$port/mcp';
   String get authorizationHeader => 'Bearer $_token';
@@ -630,6 +632,12 @@ class LearningAccess extends ChangeNotifier {
             },
           ]
         };
+      case 'list_flashcards':
+      case 'read_flashcard_deck':
+      case 'create_flashcard_folder':
+      case 'create_flashcard_deck':
+      case 'edit_flashcards':
+        return _text(_flashcards.run(name, args));
       default:
         throw const FormatException('Unknown tool.');
     }
@@ -753,6 +761,52 @@ class LearningAccess extends ChangeNotifier {
             },
             required: ['notebookId', 'pageId', 'expectedRevision'],
             writes: true),
+        _tool(
+            'list_flashcards',
+            'List flashcard folders and card sets as a tree (notebook > folder > '
+                'set, with card_count). No card contents; use read_flashcard_deck.',
+            {'notebook_id': _string}),
+        _tool('read_flashcard_deck',
+            'Read the name, path and cards (id, front, back) of one card set.',
+            {'deck_id': _string},
+            required: ['deck_id']),
+        _tool(
+            'create_flashcard_folder',
+            'Create a flashcard folder in a notebook, optionally inside another folder.',
+            {'notebook_id': _string, 'parent_id': _string, 'name': _string},
+            required: ['notebook_id', 'name'],
+            writes: true),
+        _tool(
+            'create_flashcard_deck',
+            'Create a card set, optionally with its cards in the same call. '
+                'See get_openote_guide.',
+            {
+              'notebook_id': _string,
+              'parent_id': _string,
+              'name': _string,
+              'cards': _cardList
+            },
+            required: ['notebook_id', 'name'],
+            writes: true),
+        _tool(
+            'edit_flashcards',
+            'Add, update and delete cards of a card set in one all-or-nothing '
+                'call. Identical front/back pairs are skipped when adding.',
+            {
+              'deck_id': _string,
+              'add': _cardList,
+              'update': {
+                'type': 'array',
+                'items': {'type': 'object'}
+              },
+              'delete': {
+                'type': 'array',
+                'items': {'type': 'string'}
+              }
+            },
+            required: ['deck_id'],
+            writes: true,
+            destructive: true),
         _tool('list_pages',
             'List accessible pages. Set previews false when looking up IDs.', {
           'notebookId': _string,
@@ -818,6 +872,10 @@ class LearningAccess extends ChangeNotifier {
               'height': _int
             }),
       ];
+  static const _cardList = {
+    'type': 'array',
+    'items': {'type': 'object'}
+  };
   static const _int = {'type': 'integer'};
   static const _string = {'type': 'string'};
   static Map<String, dynamic> _tool(

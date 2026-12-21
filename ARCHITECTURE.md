@@ -387,6 +387,13 @@ der Extraktion werden Zugriff und Revision erneut geprüft. Bei Scans kann
 der Client stattdessen denselben Bildausschnitt anfordern. Der kompakte
 Lern-Skill wird über `get_openote_guide` geladen.
 
+Karteikarten-Werkzeuge (`app/lib/api/flashcard_tools.dart`): `list_flashcards`,
+`read_flashcard_deck` (lesend), `create_flashcard_folder`,
+`create_flashcard_deck`, `edit_flashcards` (schreibend, alles oder nichts, Fehler
+mit Index). Nur Bücher außerhalb des Papierkorbs; Runden werden nie gezeigt.
+Karteikarten haben keinen Passcode-Schutz (nur Seiten, Abschnitte, Gruppen). Nach
+dem Schreiben meldet `AppState.flashcardsChanged()` die offene Seite neu.
+
 ## Build und Abhängigkeiten
 
 PDF-Anzeige (`media/pdf_pages.dart`, `editor/image_block_view.dart`): Original-PDF

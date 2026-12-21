@@ -1,6 +1,7 @@
 # Status
 Stand: 21.12.2026
 ## Zuletzt gemacht
+- 21.12.2026: Karteikarten-MCP: fünf Werkzeuge (list_flashcards, read_flashcard_deck, create_flashcard_folder, create_flashcard_deck, edit_flashcards) mit Tests, Anleitungsabschnitt, offene Kartensatz-Seite zeigt Änderungen live. Branch feat/karteikarten-mcp (aufbauend auf PR #20).
 - 21.12.2026: Karteikarten: Seitenwerkzeuge bei offenen Karteikarten ausgeblendet; Import nur eigener Formate (JSON, Sammlungs-ZIP; Anki/Quizlet/CSV bewusst gestrichen) mit Vorschau und Export (Kartensatz-JSON, Sammlungs-ZIP, ZIP-Import). Branch feat/karteikarten-grundlage (PR #20).
 - 21.12.2026: Handschrift-Knopf in der schlanken Leiste bei offenen Karteikarten ausgeblendet.
 - 21.12.2026: Karteikarten: Kartensatz-Seite (Kartenliste, Einstellungen, persönliche Standards) und Lernmodi (Karteikarten, Schreiben, Multiple Choice, Vokabeltest), fortsetzbare Runden mit Start-Tab, mehrere Sätze gemeinsam lernen. Branch feat/karteikarten-grundlage, noch nicht gemergt.
@@ -11,7 +12,7 @@ Stand: 21.12.2026
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.). Jedes Main release baut das Server-Image als `:latest` und `:X.Y.Z`.
 ## Nächste Schritte
 Reihenfolge laut Daniel (17.12.2026 abends):
-1. Karteikarten: MCP-Befehle (Sammlung lesen, Ordner/Kartensatz anlegen, Karten eintragen), dann Flows, dann Sync + Browser.
+1. Karteikarten: Flows, dann Sync + Browser.
 2. (zurückgestellt 21.12.2026) Stufe 3b: Bearbeiten im Browser, nach den Karteikarten neu entscheiden (Konflikte, offline Bearbeitetes, Werkzeuge).
 3. Hinweis „Als App installieren“ am Handy: noch offen, Daniel fragen, ob er ihn noch will.
 - Daneben: Sync-Server mit zweitem Gerät, dann echte Notizen anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.

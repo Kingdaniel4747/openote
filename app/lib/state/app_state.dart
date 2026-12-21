@@ -1405,6 +1405,12 @@ class AppState extends ChangeNotifier
   /// The notebook the flashcard page starts in (the current one when opened).
   String? flashcardsNotebookId;
 
+  /// The collection was changed from outside the page (MCP): rebuild the open
+  /// flashcard page.
+  void flashcardsChanged() {
+    if (!_disposed) notifyListeners();
+  }
+
   void openFlashcards() {
     flashcardsNotebookId = notebookId;
     flashcardsOpen = true;

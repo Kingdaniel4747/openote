@@ -58,7 +58,7 @@ class _Row {
 class _DeckViewState extends State<DeckView> {
   AppState get app => widget.app;
   FlashcardStore get store => app.flashcards;
-  late final List<_Row> _rows = [for (final c in widget.deck.cards) _Row(c)];
+  late List<_Row> _rows = [for (final c in widget.deck.cards) _Row(c)];
   final _search = TextEditingController();
   bool _searchOpen = false;
 
@@ -69,6 +69,33 @@ class _DeckViewState extends State<DeckView> {
       r.dispose();
     }
     super.dispose();
+  }
+
+  /// The deck was changed from outside (MCP): show the new cards, unless the
+  /// user has unsaved edits or the rows already match.
+  @override
+  void didUpdateWidget(DeckView old) {
+    super.didUpdateWidget(old);
+    if (old.deck.updatedAt == widget.deck.updatedAt) return;
+    final fresh = widget.deck.cards;
+    bool same(List<FlashCard> cards) {
+      if (cards.length != _rows.length) return false;
+      for (var i = 0; i < cards.length; i++) {
+        final r = _rows[i];
+        if (cards[i].id != r.id ||
+            cards[i].front != r.front.text.trim() ||
+            cards[i].back != r.back.text.trim()) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (same(fresh) || !same(old.deck.cards)) return;
+    for (final r in _rows) {
+      r.dispose();
+    }
+    _rows = [for (final c in fresh) _Row(c)];
   }
 
   String get _q => _search.text.trim().toLowerCase();
