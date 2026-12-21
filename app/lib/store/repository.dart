@@ -719,6 +719,10 @@ class Repository {
   /// [adoptLogDirectory], [adoptWorkspaceNotebook]) call [openOnote] directly
   /// and put the handle in `_open` themselves, so none of them comes through
   /// here.
+  /// The notebook's open container, for the flashcard store
+  /// (`flashcards/flashcard_store.dart`), which owns its own table.
+  CommonDatabase containerFor(String notebookId) => _db(notebookId);
+
   CommonDatabase _db(String notebookId) {
     final nb = [...notebooks, ...trashedNotebooks]
         .firstWhere((n) => n.id == notebookId);

@@ -252,6 +252,13 @@ passend referenzierte Medien und alte externe Blobs. Restore legt eigene
 `.onotebook`-Ordner an. Diese Sicherung ist keine Größenbereinigung: alte
 Originaldateien werden erhalten und nicht ungeprüft gelöscht.
 
+Karteikarten (Ordner und Kartensätze) liegen in der eigenen Tabelle
+`flashcard_items` im Buch-Container, nicht in `nodes`. Sie wird bei jedem Öffnen
+mit `CREATE TABLE IF NOT EXISTS` angelegt, alte Bücher bekommen sie also ohne
+Formatänderung. Löschen setzt nur `deleted_at` (weich, für den späteren Sync);
+der Server kennt die Art noch nicht, es wird noch nichts synchronisiert.
+Zugriff über `flashcards/flashcard_store.dart`.
+
 Importe verwenden eine gemeinsame Namensvergabe (`Informatik`, `Informatik 2`,
 `Informatik 3`); Papierkorb und vorhandene Ordner zählen bei Kollisionen mit.
 Anzeigename, Ordner und Container werden gemeinsam benannt. Beim Abgleich werden
