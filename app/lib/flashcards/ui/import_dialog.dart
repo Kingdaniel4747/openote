@@ -1,9 +1,9 @@
-// The import flow of Vokora: paste text or open a file -> check -> editable
+// The import flow of Vokora: paste JSON or open a .json file -> check -> editable
 // preview (front, back, count, exact duplicates) -> save. The input is kept
 // when something is refused. For a new deck it also asks for name and
 // destination; for an existing deck it appends.
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -15,7 +15,6 @@ import '../../ui/onote_dialog.dart';
 import '../../ui/text_context_menu.dart';
 import '../../ui/toast.dart';
 import '../flashcard_store.dart';
-import '../import/anki_package.dart';
 import '../import/import_prompt.dart';
 import '../import/import_text.dart';
 import '../learning.dart';
@@ -105,7 +104,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   final _text = TextEditingController();
   final _name = TextEditingController();
   List<ImportCard>? _preview;
-  String? _error, _note;
+  String? _error;
   bool _busy = false, _skipDuplicates = true;
   ImportDestination? _dest;
   bool _showPrompt = false;
@@ -130,7 +129,7 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   String _msg(Object e) => e is StudyException
       ? e.localized((s) => tr(context, s))
-      : tr(context, 'The file is not a valid Anki package (.apkg).');
+      : tr(context, 'The file could not be read.');
 
   void _check() {
     try {
@@ -138,7 +137,6 @@ class _ImportDialogState extends State<_ImportDialog> {
       setState(() {
         _preview = cards;
         _error = null;
-        _note = null;
       });
     } on StudyException catch (e) {
       setState(() => _error = _msg(e));
@@ -147,46 +145,23 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   Future<void> _openFile() async {
     final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(
-          label: 'Cards', extensions: ['json', 'txt', 'csv', 'tsv', 'apkg'])
+      XTypeGroup(label: 'Cards', extensions: ['json'])
     ]);
     if (file == null || !mounted) return;
-    final ext = p.extension(file.name).toLowerCase();
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (ext == '.apkg') {
-        if (await file.length() > 200 * 1024 * 1024) {
-          throw const StudyException('The file is too large.');
-        }
-        final Uint8List bytes = await file.readAsBytes();
-        await Future<void>.delayed(Duration.zero); // let the spinner paint
-        final r = readAnkiPackage(bytes);
-        if (!mounted) return;
-        setState(() {
-          _preview = r.cards;
-          _note = r.skipped == 0
-              ? null
-              : tr(context,
-                      '{n} Anki notes without a text front and back (for example only images or cloze notes) were skipped.')
-                  .replaceAll('{n}', '${r.skipped}');
-          if (_name.text.isEmpty) {
-            _name.text = r.name.isNotEmpty ? r.name : p.basenameWithoutExtension(file.name);
-          }
-        });
-      } else {
-        if (await file.length() > 8 * 1024 * 1024) {
-          throw const StudyException('The file is too large.');
-        }
-        final text = await file.readAsString();
-        if (!mounted) return;
-        setState(() {
-          _text.text = text;
-          if (_name.text.isEmpty) _name.text = p.basenameWithoutExtension(file.name);
-        });
+      if (await file.length() > 8 * 1024 * 1024) {
+        throw const StudyException('The file is too large.');
       }
+      final text = await file.readAsString();
+      if (!mounted) return;
+      setState(() {
+        _text.text = text;
+        if (_name.text.isEmpty) _name.text = p.basenameWithoutExtension(file.name);
+      });
     } catch (e) {
       if (mounted) setState(() => _error = _msg(e));
     } finally {
@@ -305,7 +280,7 @@ class _ImportDialogState extends State<_ImportDialog> {
       SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AppText(
-              'Paste text from Quizlet, Anki or a spreadsheet: one card per line, front and back separated by a tab, semicolon or comma. Or open an Anki file (.apkg). For book pages: give a photo and the prompt to your chat and paste the answer here.',
+              'For book pages: give a photo and the prompt to your chat, then paste the answer (JSON) here or open a .json file.',
               style: OnoteType.small.copyWith(color: s.textSecondary)),
           const SizedBox(height: OnoteSpace.x5),
           Wrap(spacing: OnoteSpace.x4, runSpacing: OnoteSpace.x3, children: [
@@ -331,7 +306,7 @@ class _ImportDialogState extends State<_ImportDialog> {
             decoration: InputDecoration(
                 labelText: tr(context, 'Paste text'),
                 alignLabelWithHint: true,
-                hintText: 'la rue\tdie Straße\nle chat\tdie Katze'),
+                hintText: '{"cards":[{"front":"la rue","back":"die Straße"}]}'),
           ),
           _errorLine(context),
         ]),
@@ -400,11 +375,6 @@ class _ImportDialogState extends State<_ImportDialog> {
             TextSpan(
                 text: ' ${tr(context, 'Check both sides before adding them.')}'),
           ])),
-          if (_note != null)
-            Padding(
-                padding: const EdgeInsets.only(top: OnoteSpace.x2),
-                child: Text(_note!,
-                    style: OnoteType.small.copyWith(color: s.textSecondary))),
           const SizedBox(height: OnoteSpace.x4),
           Flexible(
             child: ConstrainedBox(

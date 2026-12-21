@@ -65,12 +65,14 @@ void main() {
     expect(find.byType(ObjectRow), findsNothing);
     expect(find.byType(Sidebar), findsOneWidget);
     expect(find.byType(InlineSectionStrip).evaluate().length, lessThan(strips));
+    expect(find.byKey(const ValueKey('handwriting-beta')), findsNothing);
 
     app.closeFlashcards();
     await t.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => w is CommandBar && full(w)),
         findsOneWidget);
     expect(find.byType(ObjectRow), findsOneWidget);
+    expect(find.byKey(const ValueKey('handwriting-beta')), findsWidgets);
     app.cancelPendingSave();
   });
 }

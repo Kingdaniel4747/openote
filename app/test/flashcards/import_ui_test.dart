@@ -73,7 +73,8 @@ void main() {
     await t.tap(find.text('Import'));
     await t.pumpAndSettle();
     expect(find.text('Import vocabulary'), findsOneWidget);
-    await paste(t, 'la rue\tdie Straße\nle chat\tdie Katze, der Kater');
+    await paste(t, '{"cards":[{"front":"la rue","back":"die Straße"},'
+        '{"front":"le chat","back":"die Katze, der Kater"}]}');
     await t.tap(find.widgetWithText(FilledButton, 'Show preview'));
     await t.pumpAndSettle();
     expect(find.textContaining('2 cards found.', findRichText: true), findsOneWidget);
@@ -104,7 +105,7 @@ void main() {
     expect(find.byKey(const ValueKey('import-error')), findsOneWidget);
     expect(find.text('just one word'), findsOneWidget);
     // Valid text, but no name: stays in the preview with an error.
-    await paste(t, 'a\tb');
+    await paste(t, '{"cards":[{"front":"a","back":"b"}]}');
     await t.tap(find.widgetWithText(FilledButton, 'Show preview'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Add cards'));
@@ -128,7 +129,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Import'));
     await t.pumpAndSettle();
-    await paste(t, 'a\tb\nc\td\nc\td');
+    await paste(t, '{"cards":[{"front":"a","back":"b"},{"front":"c","back":"d"},'
+        '{"front":"c","back":"d"}]}');
     await t.tap(find.widgetWithText(FilledButton, 'Show preview'));
     await t.pumpAndSettle();
     expect(find.textContaining('Skip exact duplicate cards (2)'), findsOneWidget);

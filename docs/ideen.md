@@ -42,7 +42,7 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - Leiste oben: Start, Sammlung, Suche (nur Karten), Erstellen, Einstellungen.
 - Sammlung: oberste Ebene sind die Bücher, darunter nur freie Ordner und Kartensätze. Abschnitte spielen keine Rolle. Kartensätze stehen nicht in der Seitenliste.
 - Karten nur Text. Keine Streaks, Fälligkeiten oder Lernhistorie (wie Vokora).
-- Fällt weg: Konten, Anmeldung, Admin und Backups von Vokora (hat Openote). Der .apkg-Import läuft lokal ohne Server. Neu: Vokora-Sammlung (ZIP-Export) importieren.
+- Fällt weg: Konten, Anmeldung, Admin und Backups von Vokora (hat Openote). Import nur eigener Formate (JSON aus Chatbot-Prompt, Kartensatz-JSON, Sammlungs-ZIP). Anki, Quizlet, CSV fallen weg: KI/MCP wandelt um (Daniel, 21.12.2026). Neu: Vokora-Sammlung (ZIP-Export) importieren.
 - Handy: dieselbe Seite in der Browser-Ansicht; dort werden Lernrunden gespeichert.
 - Speicher: eigene Tabelle im Buch-Container, keine Knoten in `nodes`. Für den Sync braucht der Server eine neue Art (heute nur notebook/node/page, `rust/onote_server/src/sync.rs`).
 - Reihenfolge: (1) Lernlogik, Speicher, Knopf, Sammlung, Kartensatz, Lernmodi · (2) Import/Export · (3) Flows · (4) Browser/Handy.
