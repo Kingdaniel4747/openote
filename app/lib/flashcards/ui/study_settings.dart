@@ -8,6 +8,16 @@ import '../../ui/onote_dialog.dart';
 import '../../ui/text_context_menu.dart';
 import '../learning.dart';
 
+/// An extra button under the settings (export, import …). The dialog closes
+/// first, then [run] starts, so its messages are not hidden behind the dialog.
+class StudyDialogAction {
+  const StudyDialogAction(this.label, this.icon, this.run, {this.hint});
+  final String label;
+  final IconData icon;
+  final String? hint;
+  final void Function() run;
+}
+
 /// Opens the settings dialog and returns the saved settings, or null when
 /// cancelled. [subtitle] sits under the title; [saveLabel] is the button.
 Future<StudySettings?> showStudySettingsDialog(
@@ -16,6 +26,7 @@ Future<StudySettings?> showStudySettingsDialog(
   required StudySettings initial,
   String? subtitle,
   String saveLabel = 'Save',
+  List<StudyDialogAction> actions = const [],
 }) =>
     showOnoteDialog<StudySettings>(
       context: context,
@@ -23,7 +34,8 @@ Future<StudySettings?> showStudySettingsDialog(
           title: title,
           subtitle: subtitle,
           initial: initial,
-          saveLabel: saveLabel),
+          saveLabel: saveLabel,
+          actions: actions),
     );
 
 class _StudySettingsDialog extends StatefulWidget {
@@ -31,7 +43,9 @@ class _StudySettingsDialog extends StatefulWidget {
       {required this.title,
       required this.subtitle,
       required this.initial,
-      required this.saveLabel});
+      required this.saveLabel,
+      required this.actions});
+  final List<StudyDialogAction> actions;
   final String title, saveLabel;
   final String? subtitle;
   final StudySettings initial;
@@ -127,6 +141,26 @@ class _StudySettingsDialogState extends State<_StudySettingsDialog> {
                             OnoteType.small.copyWith(color: s.textSecondary)),
                   ),
                 ]),
+                for (final a in widget.actions) ...[
+                  const SizedBox(height: OnoteSpace.x6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                        icon: Icon(a.icon, size: OnoteIcon.md),
+                        label: AppText(a.label),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          a.run();
+                        }),
+                  ),
+                  if (a.hint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: OnoteSpace.x2),
+                      child: AppText(a.hint!,
+                          style: OnoteType.caption
+                              .copyWith(color: s.textSecondary)),
+                    ),
+                ],
               ]),
         ),
       ),

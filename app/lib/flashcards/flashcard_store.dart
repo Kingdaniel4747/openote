@@ -10,6 +10,7 @@ import 'package:sqlite3/common.dart';
 
 import '../core/ids.dart';
 import '../store/repository.dart';
+import 'import/collection_archive.dart';
 import 'learning.dart';
 import 'study_source.dart';
 
@@ -313,6 +314,64 @@ class FlashcardStore {
       clean.add(FlashCard(id: c.id, front: front, back: back));
     }
     return _writeDeck(deck, cards: clean);
+  }
+
+  /// Adds a whole collection ZIP as a new top folder of [nb] (name [baseName],
+  /// numbered when taken), in one transaction, with new IDs. Existing items
+  /// stay. Parents that are not in the archive fall back to the new folder;
+  /// equal names next to each other get " (2)", " (3)" …
+  FlashcardItem importCollection(
+      String nb, String baseName, CollectionArchive archive) {
+    final taken = {
+      for (final c in children(nb, null))
+        if (c.isFolder) c.name
+    };
+    var rootName = baseName, n = 2;
+    while (taken.contains(rootName)) {
+      rootName = '$baseName ${n++}';
+    }
+    final rootId = newId();
+    final ids = {for (final f in archive.folders) f.id: newId()};
+    String parentOf(String? old) =>
+        old == null ? rootId : (ids[old] ?? rootId);
+    final used = <String, Set<String>>{};
+    String unique(String parent, String kind, String name) {
+      final set = used.putIfAbsent('$parent/$kind', () => {});
+      var out = name, i = 2;
+      while (!set.add(out)) {
+        out = '$name (${i++})';
+      }
+      return out;
+    }
+
+    final now = _now();
+    final db = _db(nb);
+    const sql = 'INSERT INTO flashcard_items(id,kind,parent_id,name,json,updated_at) '
+        'VALUES(?,?,?,?,?,?)';
+    _inTransaction(db, () {
+      db.execute(sql,
+          [rootId, 'folder', null, rootName, '{}', now]);
+      for (final f in archive.folders) {
+        final parent = parentOf(f.parent);
+        db.execute(sql, [
+          ids[f.id], 'folder', parent, unique(parent, 'folder', f.name), '{}', now
+        ]);
+      }
+      for (final d in archive.decks) {
+        final parent = parentOf(d.parent);
+        db.execute(sql, [
+          newId(), 'deck', parent, unique(parent, 'deck', d.name),
+          jsonEncode({
+            'cards': [
+              for (final c in d.cards) {'id': c.id, 'front': c.front, 'back': c.back}
+            ],
+            'settings': <String, Object?>{},
+          }),
+          now
+        ]);
+      }
+    });
+    return get(nb, rootId)!;
   }
 
   /// Stores [settings] as differences from the personal [defaults].

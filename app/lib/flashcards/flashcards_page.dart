@@ -3,6 +3,7 @@
 // folders and card sets. Opened from the navigator's "Flashcards" button.
 import 'package:flutter/material.dart';
 
+import '../core/ids.dart';
 import '../l10n/app_strings.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
@@ -17,7 +18,9 @@ import 'ui/deck_view.dart';
 import 'ui/dialogs.dart';
 import 'ui/study_modes.dart';
 import 'ui/study_settings.dart';
+import 'ui/import_dialog.dart';
 import 'ui/study_view.dart';
+import 'ui/transfer_actions.dart';
 
 class FlashcardsPage extends StatefulWidget {
   const FlashcardsPage({super.key, required this.app});
@@ -171,8 +174,50 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     }
   }
 
+  /// "Create → Import": a new deck from pasted text or a file.
+  Future<void> _importNew() async {
+    final destinations = importDestinations(store, app.notebooks);
+    if (destinations.isEmpty) return;
+    final nb = _nb ?? app.notebookId;
+    final parent = _nb == null ? null : _folder;
+    final initial = destinations.firstWhere(
+        (d) => d.notebookId == nb && d.parentId == parent,
+        orElse: () => destinations.first);
+    FlashcardItem? made;
+    final n = await showImportDialog(context,
+        destinations: destinations,
+        initialDestination: initial,
+        onSave: (draft) async {
+          final d = draft.destination!;
+          final deck = store.createDeck(d.notebookId, d.parentId, draft.name ?? '');
+          try {
+            made = store.saveCards(deck, [
+              for (final c in draft.cards)
+                FlashCard(id: newId(), front: c.front, back: c.back)
+            ]);
+          } catch (_) {
+            store.delete(deck);
+            rethrow;
+          }
+          return draft.cards.length;
+        });
+    if (n == null || made == null || !mounted) return;
+    ScaffoldMessenger.of(context).showToast(SnackBar(
+        content:
+            Text(tr(context, '{n} cards imported.').replaceAll('{n}', '$n'))));
+    _go(nb: made!.notebookId, folder: made!.parentId, deck: made);
+  }
+
   Future<void> _defaults() async {
     final value = await showStudySettingsDialog(context,
+        actions: [
+          StudyDialogAction('Export collection', Icons.file_upload_outlined,
+              () => exportCollection(context, app),
+              hint: 'All folders and decks in one ZIP file.'),
+          StudyDialogAction('Import ZIP', Icons.file_download_outlined,
+              () => importCollection(context, app,
+                  onDone: () => setState(() {}))),
+        ],
         title: 'Your study defaults',
         subtitle: 'For new decks and collections studied together.',
         saveLabel: 'Save defaults',
@@ -297,16 +342,21 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     );
     final create = app.readOnly
         ? const SizedBox.shrink()
-        : PopupMenuButton<FlashcardKind>(
+        : PopupMenuButton<String>(
             tooltip: tr(context, 'Create'),
-            onSelected: _create,
+            onSelected: (v) => v == 'import'
+                ? _importNew()
+                : _create(v == 'folder' ? FlashcardKind.folder : FlashcardKind.deck),
             itemBuilder: (_) => [
               PopupMenuItem(
-                  value: FlashcardKind.deck,
+                  value: 'deck',
                   child: _menuRow(Icons.style_outlined, 'Deck')),
               PopupMenuItem(
-                  value: FlashcardKind.folder,
+                  value: 'folder',
                   child: _menuRow(Icons.folder_outlined, 'Folder')),
+              PopupMenuItem(
+                  value: 'import',
+                  child: _menuRow(Icons.file_download_outlined, 'Import')),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(

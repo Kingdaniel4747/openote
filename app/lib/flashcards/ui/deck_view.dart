@@ -13,7 +13,9 @@ import '../../ui/toast.dart';
 import '../flashcard_store.dart';
 import '../learning.dart';
 import 'study_modes.dart';
+import 'import_dialog.dart';
 import 'study_settings.dart';
+import 'transfer_actions.dart';
 
 class DeckView extends StatefulWidget {
   const DeckView({
@@ -131,6 +133,33 @@ class _DeckViewState extends State<DeckView> {
     });
   }
 
+  /// Appends imported cards to this deck (with the edits on the page).
+  Future<void> _import() async {
+    final n = await showImportDialog(context,
+        existing: _cards,
+        onSave: (draft) async {
+          final saved = store.saveCards(widget.deck, [
+            ..._cards,
+            for (final c in draft.cards)
+              FlashCard(id: newId(), front: c.front, back: c.back)
+          ]);
+          setState(() {
+            for (var i = 0; i < _rows.length && i < saved.cards.length; i++) {
+              _rows[i].front.text = saved.cards[i].front;
+              _rows[i].back.text = saved.cards[i].back;
+            }
+            for (var i = _rows.length; i < saved.cards.length; i++) {
+              _rows.add(_Row(saved.cards[i]));
+            }
+          });
+          widget.onChanged();
+          return draft.cards.length;
+        });
+    if (n != null && mounted) {
+      _say(tr(context, '{n} cards imported.').replaceAll('{n}', '$n'));
+    }
+  }
+
   void _move(int i, int offset) => setState(() {
         final row = _rows.removeAt(i);
         _rows.insert(i + offset, row);
@@ -142,6 +171,10 @@ class _DeckViewState extends State<DeckView> {
     final defaults = app.flashcardDefaults;
     final value = await showStudySettingsDialog(context,
         title: 'Deck settings',
+        actions: [
+          StudyDialogAction('Export', Icons.file_upload_outlined,
+              () => exportDeck(context, widget.deck)),
+        ],
         initial: widget.deck.effectiveSettings(defaults));
     if (value == null || !mounted) return;
     try {
@@ -195,6 +228,11 @@ class _DeckViewState extends State<DeckView> {
               tooltip: tr(context, 'Add card'),
               icon: const Icon(Icons.add, size: OnoteIcon.lg),
               onPressed: _add),
+        if (!ro)
+          IconButton(
+              tooltip: tr(context, 'Import'),
+              icon: const Icon(Icons.file_download_outlined, size: OnoteIcon.lg),
+              onPressed: _import),
         IconButton(
             tooltip: tr(context, 'Search cards'),
             icon: const Icon(Icons.search, size: OnoteIcon.lg),
