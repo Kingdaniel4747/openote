@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openote/flashcards/flashcard_store.dart';
+import 'package:openote/flashcards/learning.dart';
 import 'package:openote/ink/ink_storage.dart';
 import 'package:openote/model/models.dart';
 import 'package:openote/store/notebook_writer.dart' show sha256Hex;
@@ -90,22 +92,27 @@ class FakeApi implements SyncApi {
 }
 
 class Device implements SyncHost {
-  Device(this.dir, this.repo, FakeServer server, {bool sendChanges = true}) {
+  Device(this.dir, this.repo, FakeServer server, {bool sendChanges = true, bool? sendFlashcards}) {
     sync = SyncService(repo, this,
         stateDir: Directory('${dir.path}/state'),
         apiFactory: (_, __) => FakeApi(server),
-        sendChanges: sendChanges);
+        sendChanges: sendChanges,
+        sendFlashcards: sendFlashcards);
+    sync.onFlashcardsChanged = flashcardsChanged.add;
+    cards = FlashcardStore(repo);
   }
+  late final FlashcardStore cards;
+  final flashcardsChanged = <String>[];
   final Directory dir;
   final Repository repo;
   late final SyncService sync;
   bool busy = false;
 
   /// [sendChanges] false is the browser view: it only reads.
-  static Future<Device> open(FakeServer server, {bool sendChanges = true}) async {
+  static Future<Device> open(FakeServer server, {bool sendChanges = true, bool? sendFlashcards}) async {
     final dir = Directory.systemTemp.createTempSync('onote_sync_');
     final repo = await Repository.openAt(Directory('${dir.path}/notes'));
-    final device = Device(dir, repo, server, sendChanges: sendChanges);
+    final device = Device(dir, repo, server, sendChanges: sendChanges, sendFlashcards: sendFlashcards);
     // Pretend we are signed in.
     device.sync.debugSignIn();
     return device;
@@ -375,5 +382,118 @@ void main() {
     await desktop.sync.syncNow();
     expect(desktop.sync.status, SyncStatus.idle);
     expect(desktop.repo.loadNodes(s.nb).map((n) => n.title), containsAll(['Analysis', 'Ableitungen']));
+  });
+
+  // ── Flashcards ──────────────────────────────────────────────────────
+
+  List<String> fronts(Device d, String nb, String id) => [for (final c in d.cards.get(nb, id)!.cards) c.front];
+
+  Future<String> seedDeck(String name) async {
+    final s = await seed();
+    final deck = laptop.cards.createDeck(s.nb, null, name);
+    laptop.cards.saveCards(deck, [const FlashCard(id: 'c1', front: 'Haus', back: 'house')]);
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    return '${s.nb}/${deck.id}';
+  }
+
+  test('a card set written on one device arrives on the other, and a delete follows', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('Lektion 8')).split('/');
+    expect(desktop.cards.get(key[0], key[1])!.name, 'Lektion 8');
+    expect(fronts(desktop, key[0], key[1]), ['Haus']);
+    expect(desktop.flashcardsChanged, contains(key[0]));
+
+    laptop.cards.delete(laptop.cards.get(key[0], key[1])!);
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    expect(desktop.cards.get(key[0], key[1]), isNull);
+    expect(desktop.cards.syncRows(key[0])[key[1]]!['deletedAt'], isNotNull);
+  });
+
+  test('cards added on both devices are merged', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('L')).split('/');
+    final ld = laptop.cards.get(key[0], key[1])!, dd = desktop.cards.get(key[0], key[1])!;
+    laptop.cards.saveCards(ld, [...ld.cards, const FlashCard(id: 'l', front: 'Laptop', back: 'l')]);
+    desktop.cards.saveCards(dd, [...dd.cards, const FlashCard(id: 'd', front: 'Desktop', back: 'd')]);
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    await laptop.sync.syncNow();
+    expect(fronts(desktop, key[0], key[1]), unorderedEquals(['Haus', 'Laptop', 'Desktop']));
+    expect(fronts(laptop, key[0], key[1]), fronts(desktop, key[0], key[1]));
+  });
+
+  test('the same card changed on both devices: newer stays, the other is a copy', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('L')).split('/');
+    final ld = laptop.cards.get(key[0], key[1])!, dd = desktop.cards.get(key[0], key[1])!;
+    laptop.cards.saveCards(ld, [const FlashCard(id: 'c1', front: 'Laptop', back: 'x')]);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    desktop.cards.saveCards(dd, [const FlashCard(id: 'c1', front: 'Desktop', back: 'y')]);
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    await laptop.sync.syncNow();
+    expect(fronts(desktop, key[0], key[1]), ['Desktop', 'Laptop']);
+    expect(fronts(laptop, key[0], key[1]), ['Desktop', 'Laptop']);
+  });
+
+  test('a second sync with nothing changed sends no flashcards', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await seedDeck('L');
+    final before = server.rev;
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    expect(server.rev, before);
+  });
+
+  test('the browser sends flashcards only, never notebooks, nodes or pages', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('L')).split('/');
+    final browser = await Device.open(server, sendChanges: false, sendFlashcards: true);
+    addTearDown(browser.close);
+    await browser.sync.syncNow();
+    final deck = browser.cards.get(key[0], key[1])!;
+    browser.cards.saveCards(deck, [...deck.cards, const FlashCard(id: 'b', front: 'Browser', back: 'b')]);
+    browser.repo.writePage(key[0], browser.repo.loadNodes(key[0]).firstWhere((n) => n.title == 'Ableitungen').id,
+        [text('z', 'must not travel', 9)], PageProps());
+    final revBefore = server.rev;
+    await browser.sync.syncNow();
+    final sent = server.items.values.where((i) => i.rev > revBefore).map((i) => i.kind).toSet();
+    expect(sent, {'flashcard'});
+    await laptop.sync.syncNow();
+    expect(fronts(laptop, key[0], key[1]), ['Haus', 'Browser']);
+  });
+
+  test('a browser without flashcard sending sends nothing', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('L')).split('/');
+    final browser = await Device.open(server, sendChanges: false);
+    addTearDown(browser.close);
+    await browser.sync.syncNow();
+    final deck = browser.cards.get(key[0], key[1])!;
+    browser.cards.saveCards(deck, [const FlashCard(id: 'c1', front: 'Haus!', back: 'house')]);
+    final revBefore = server.rev;
+    await browser.sync.syncNow();
+    expect(server.rev, revBefore);
+  });
+
+  test('flows renewed on two devices: the newer one wins', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final key = (await seedDeck('L')).split('/');
+    final row = Map<String, dynamic>.of(laptop.cards.syncRows(key[0])[key[1]]!);
+    Map<String, dynamic> flow(String mark, int at) =>
+        {...row, 'kind': 'flow', 'name': 'F', 'json': {'mark': mark}, 'updatedAt': at, 'deletedAt': null};
+    laptop.cards.applySyncedRow(key[0], 'flow1', flow('laptop', 100));
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    laptop.cards.applySyncedRow(key[0], 'flow1', flow('laptop-new', 200));
+    desktop.cards.applySyncedRow(key[0], 'flow1', flow('desktop-new', 300));
+    await laptop.sync.syncNow();
+    await desktop.sync.syncNow();
+    await laptop.sync.syncNow();
+    for (final d in [laptop, desktop]) {
+      expect(d.cards.syncRows(key[0])['flow1']!['json'], {'mark': 'desktop-new'});
+    }
   });
 }

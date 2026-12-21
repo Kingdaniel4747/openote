@@ -8,6 +8,7 @@ import 'package:sqlite3/common.dart';
 
 import '../store/sqlite_backend.dart';
 
+import '../flashcards/flashcard_store.dart';
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
 import '../store/notebook_writer.dart' show sha256Hex;
@@ -49,12 +50,26 @@ bool _changedHere(_Known? known, String? now) => known == null
 /// after a pause in writing, at start and when closing. Nothing runs while signed out.
 class SyncService extends ChangeNotifier {
   SyncService(this.repo, this.host,
-      {required this.stateDir, this.apiFactory = _defaultApi, this.sendChanges = true});
+      {required this.stateDir,
+      this.apiFactory = _defaultApi,
+      this.sendChanges = true,
+      bool? sendFlashcards})
+      : sendFlashcards = sendFlashcards ?? sendChanges;
 
-  /// False in the browser view: it only reads, so it never sends anything.
-  /// That also means a browser whose stored copy is incomplete can never
-  /// tell the server that something was deleted.
+  /// False in the browser view: it only reads, so it never sends notebooks,
+  /// sections or pages. That also means a browser whose stored copy is
+  /// incomplete can never tell the server that something was deleted.
   final bool sendChanges;
+
+  /// Whether flashcard rows are sent. The browser view sets this although
+  /// [sendChanges] is false: flashcards are small, always complete in the
+  /// browser and can be changed there.
+  final bool sendFlashcards;
+
+  /// Flashcards of a notebook were changed by a sync (rebuild the open page).
+  void Function(String notebookId)? onFlashcardsChanged;
+
+  late final FlashcardStore _cards = FlashcardStore(repo);
 
   final Repository repo;
   final SyncHost host;
@@ -274,7 +289,7 @@ class SyncService extends ChangeNotifier {
       do {
         _again = false;
         await _pull();
-        if (sendChanges) await _push();
+        if (sendChanges || sendFlashcards) await _push();
       } while (_again && ++rounds < 3);
       lastSync = DateTime.now();
       _set(SyncStatus.idle);
@@ -326,6 +341,7 @@ class SyncService extends ChangeNotifier {
   Future<void> _pull() async {
     var since = int.tryParse(_meta('rev') ?? '') ?? 0;
     final touched = <String>{};
+    final touchedCards = <String>{};
     // Items that need something arriving later (a page before its section).
     final waiting = <RemoteItem>[];
     try {
@@ -334,7 +350,7 @@ class SyncService extends ChangeNotifier {
         for (final item in batch.items) {
           bool applied;
           try {
-            applied = await _applyRemote(item, touched);
+            applied = await _applyRemote(item, touched, touchedCards);
           } on SqliteException {
             waiting.add(item);
             applied = true;
@@ -355,7 +371,7 @@ class SyncService extends ChangeNotifier {
       for (var round = 0; round < 3 && waiting.isNotEmpty; round++) {
         for (final item in waiting.toList()) {
           try {
-            await _applyRemote(item, touched);
+            await _applyRemote(item, touched, touchedCards);
             waiting.remove(item);
           } on SqliteException {
             // Try again after the others.
@@ -374,11 +390,14 @@ class SyncService extends ChangeNotifier {
       for (final nb in touched) {
         host.syncedTreeChanged(nb);
       }
+      for (final nb in touchedCards) {
+        onFlashcardsChanged?.call(nb);
+      }
     }
   }
 
   /// Returns false when the item could not be applied yet.
-  Future<bool> _applyRemote(RemoteItem item, Set<String> touched) async {
+  Future<bool> _applyRemote(RemoteItem item, Set<String> touched, Set<String> touchedCards) async {
     final known = _item(item.notebook, item.kind, item.id);
     if (known != null && known.server == item.hash) return true;
     switch (item.kind) {
@@ -393,6 +412,11 @@ class SyncService extends ChangeNotifier {
       case 'page':
         await _ensureNotebook(item.notebook);
         return _applyPage(item, known);
+      case 'flashcard':
+        await _ensureNotebook(item.notebook);
+        await _applyFlashcard(item, known);
+        touchedCards.add(item.notebook);
+        return true;
     }
     return true;
   }
@@ -449,6 +473,35 @@ class SyncService extends ChangeNotifier {
     _mute(() => repo.applySyncedNode(nb, (jsonDecode(merged) as Map).cast<String, dynamic>()));
     final now = _nodeRow(nb, item.id)!;
     _record(nb, 'node', item.id, local: merged == item.data ? _hash(now) : '', server: item.hash);
+  }
+
+  String? _cardRow(String nb, String id) {
+    final row = _cards.syncRow(nb, id);
+    return row == null ? null : canonicalJson(row);
+  }
+
+  /// A flashcard row: taken over, or merged when it also changed here. A study
+  /// round open in the study view is not touched (the view keeps its own
+  /// copy); the next time it is opened it reads the stored, merged state.
+  Future<void> _applyFlashcard(RemoteItem item, _Known? known) async {
+    final nb = item.notebook;
+    final local = _cardRow(nb, item.id);
+    final localChanged = _changedHere(known, local);
+    if (item.data == null) {
+      _record(nb, 'flashcard', item.id,
+          local: local == null ? _deleted : (localChanged ? '' : _hash(local)), server: item.hash);
+      return;
+    }
+    var target = item.data!;
+    if (local != null && localChanged) {
+      final base = (known == null || known.server == _deleted)
+          ? null
+          : await _api!.version(nb, 'flashcard', item.id, known.server);
+      target = mergeFlashcardJson(base, local, item.data!);
+    }
+    _mute(() => _cards.applySyncedRow(nb, item.id, (jsonDecode(target) as Map).cast<String, dynamic>()));
+    _record(nb, 'flashcard', item.id,
+        local: target == item.data ? _hash(_cardRow(nb, item.id)!) : '', server: item.hash);
   }
 
   static final _hashRe = RegExp(r'[0-9a-f]{64}');
@@ -541,6 +594,7 @@ class SyncService extends ChangeNotifier {
     for (final ref in local) {
       await _pushNotebook(ref);
     }
+    if (!sendChanges) return;
     // Notebooks erased here entirely.
     final ids = local.map((n) => n.id).toSet();
     final gone = _db.select("SELECT id,server FROM items WHERE kind='notebook' AND local!=?", [_deleted]);
@@ -559,6 +613,19 @@ class SyncService extends ChangeNotifier {
     String? base(String kind, String id) {
       final s = _item(nb, kind, id)?.server;
       return s == _deleted ? null : s;
+    }
+
+    if (sendFlashcards) {
+      for (final MapEntry(key: id, value: row) in _cards.syncRows(nb).entries) {
+        final data = canonicalJson(row);
+        if (_item(nb, 'flashcard', id)?.local != _hash(data)) {
+          items.add((notebook: nb, kind: 'flashcard', id: id, base: base('flashcard', id), data: data));
+        }
+      }
+    }
+    if (!sendChanges) {
+      if (items.isNotEmpty) await _send(items, mrevs);
+      return;
     }
 
     final nbData = _notebookData(ref);
@@ -602,7 +669,7 @@ class SyncService extends ChangeNotifier {
     }
 
     // Removed here since the last sync.
-    for (final r in _db.select("SELECT kind,id,server FROM items WHERE notebook=? AND kind!='notebook' AND local!=?",
+    for (final r in _db.select("SELECT kind,id,server FROM items WHERE notebook=? AND kind NOT IN ('notebook','flashcard') AND local!=?",
         [nb, _deleted])) {
       final kind = r['kind'] as String, id = r['id'] as String;
       final present = kind == 'node' ? byId.containsKey(id) : revs.containsKey(id);
