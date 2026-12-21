@@ -53,7 +53,7 @@ class _NameDialogState<T> extends State<_NameDialog<T>> {
     try {
       Navigator.pop(context, widget.action(_ctl.text));
     } on StudyException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = e.localized((s) => tr(context, s)));
     }
   }
 
@@ -208,7 +208,7 @@ class _MoveDialogState extends State<_MoveDialog> {
       Navigator.pop(context,
           widget.store.move(widget.item, _chosen.notebookId, _chosen.parentId));
     } on StudyException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = e.localized((s) => tr(context, s)));
     }
   }
 

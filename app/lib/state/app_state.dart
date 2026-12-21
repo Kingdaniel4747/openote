@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../flashcards/flashcard_store.dart';
+import '../flashcards/learning.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -1483,6 +1484,17 @@ class AppState extends ChangeNotifier
     if (sectionTabsAbovePage == value) return;
     sectionTabsAbovePage = value;
     _repo.setSetting('sectionTabsAbovePage', value);
+    notifyListeners();
+  }
+
+  /// Personal study defaults for flashcards (Vokora's "Deine Lernstandards");
+  /// a deck stores only its differences from these.
+  StudySettings flashcardDefaults = const StudySettings();
+
+  void setFlashcardDefaults(StudySettings value) {
+    if (flashcardDefaults == value) return;
+    flashcardDefaults = value;
+    _repo.setSetting('flashcardDefaults', value.toJson());
     notifyListeners();
   }
 
@@ -4080,6 +4092,8 @@ class AppState extends ChangeNotifier
       final v = _repo.getSetting(key);
       if (v is List) set.addAll(v.whereType<String>());
     }
+    flashcardDefaults =
+        StudySettings.fromJson(_repo.getSetting('flashcardDefaults'));
     final stap = _repo.getSetting('sectionTabsAbovePage');
     if (stap is bool) sectionTabsAbovePage = stap;
     final slp = _repo.getSetting('sectionLastPage');

@@ -24,6 +24,64 @@ class StudySettings {
   final StudyDirection direction;
   final bool caseSensitive;
   final int testCount;
+
+  static const _directionNames = {
+    StudyDirection.front: 'front',
+    StudyDirection.back: 'back',
+    StudyDirection.random: 'random',
+  };
+
+  StudySettings copyWith(
+          {StudyDirection? direction, bool? caseSensitive, int? testCount}) =>
+      StudySettings(
+        direction: direction ?? this.direction,
+        caseSensitive: caseSensitive ?? this.caseSensitive,
+        testCount: testCount ?? this.testCount,
+      );
+
+  /// All settings as JSON (a session keeps them all).
+  Map<String, Object?> toJson() => {
+        'direction': _directionNames[direction],
+        'caseSensitive': caseSensitive,
+        'testCount': testCount,
+      };
+
+  /// Reads settings; anything missing or invalid falls back to [base].
+  factory StudySettings.fromJson(Object? json,
+      [StudySettings base = const StudySettings()]) {
+    if (json is! Map) return base;
+    final dir = _directionNames.entries
+        .where((e) => e.value == json['direction'])
+        .map((e) => e.key)
+        .firstOrNull;
+    final count = json['testCount'];
+    final cs = json['caseSensitive'];
+    return StudySettings(
+      direction: dir ?? base.direction,
+      caseSensitive: cs is bool ? cs : base.caseSensitive,
+      testCount:
+          count is int && count >= 1 && count <= 5000 ? count : base.testCount,
+    );
+  }
+
+  /// Only the values that differ from [base] (what a card set stores; the
+  /// rest follows the personal defaults).
+  Map<String, Object?> overridesTo(StudySettings base) {
+    final all = toJson(), ref = base.toJson();
+    return {
+      for (final k in all.keys)
+        if (all[k] != ref[k]) k: all[k]
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is StudySettings &&
+      other.direction == direction &&
+      other.caseSensitive == caseSensitive &&
+      other.testCount == testCount;
+  @override
+  int get hashCode => Object.hash(direction, caseSensitive, testCount);
 }
 
 /// A card as asked in one round (direction already applied).
@@ -50,12 +108,23 @@ class StudySession {
   final List<int> mistakes;
 }
 
-/// Refusal with a user-facing (German) reason.
+/// Refusal with a user-facing reason. [message] is the English text (also the
+/// key in `german`); `{name}` placeholders are filled from [args]. Show it
+/// with [localized].
 class StudyException implements Exception {
-  const StudyException(this.message);
+  const StudyException(this.message, [this.args = const {}]);
   final String message;
+  final Map<String, Object> args;
+
+  /// The text for the UI; [translate] is `tr(context, …)`.
+  String localized(String Function(String) translate) {
+    var text = translate(message);
+    args.forEach((k, v) => text = text.replaceAll('{$k}', '$v'));
+    return text;
+  }
+
   @override
-  String toString() => message;
+  String toString() => localized((s) => s);
 }
 
 enum DiffKind { same, wrong, missing, extra }
@@ -113,12 +182,12 @@ StudySession createSession(
 ]) {
   final rnd = random ?? Random();
   if (cards.isEmpty) {
-    throw const StudyException('Dieser Kartensatz hat noch keine Karten.');
+    throw const StudyException('This deck has no cards yet.');
   }
   if (mode == StudyMode.test && cards.length < settings.testCount) {
     throw StudyException(
-        'Für den Test sind ${settings.testCount} Karten eingestellt. '
-        'Verfügbar sind ${cards.length}. Passe die Anzahl in den Einstellungen an.');
+        'The test is set to {count} cards. {available} are available. Change the number in the settings.',
+        {'count': settings.testCount, 'available': cards.length});
   }
   final take = mode == StudyMode.test ? settings.testCount : cards.length;
   final snapshot = <SessionCard>[
@@ -139,7 +208,7 @@ StudySession createSession(
     };
     if (distinct.length < 4) {
       throw const StudyException(
-          'Multiple Choice benötigt mindestens vier unterschiedliche Antworten.');
+          'Multiple choice needs at least four different answers.');
     }
   }
   return StudySession(

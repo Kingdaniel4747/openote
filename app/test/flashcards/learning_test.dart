@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/flashcards/learning.dart';
+import 'package:openote/l10n/app_strings.dart';
 
 /// Random that always returns the same value, so shuffles and gaps are fixed.
 class _Fixed implements Random {
@@ -117,7 +118,7 @@ void main() {
     test('test mode takes testCount cards; too few is refused with reason', () {
       expect(
         () => createSession(cards, StudyMode.test, const StudySettings(testCount: 6), null),
-        throwsA(isA<StudyException>().having((e) => e.message, 'message', contains('Verfügbar sind 5'))),
+        throwsA(isA<StudyException>().having((e) => e.toString(), 'text', contains('5 are available'))),
       );
       final s = createSession(cards, StudyMode.test, const StudySettings(testCount: 3), null);
       expect(s.cards.length, 3);
@@ -133,7 +134,7 @@ void main() {
   group('multiple choice', () {
     test('needs four distinct answers', () {
       expect(() => createSession(cards.sublist(0, 3), StudyMode.choice, const StudySettings(), null),
-          throwsA(isA<StudyException>().having((e) => e.message, 'message', contains('vier unterschiedliche'))));
+          throwsA(isA<StudyException>().having((e) => e.message, 'message', contains('four different'))));
       final same = [for (final c in cards) FlashCard(id: c.id, front: c.front, back: 'gleich')];
       expect(() => createSession(same, StudyMode.choice, const StudySettings(), null),
           throwsA(isA<StudyException>()));
@@ -171,6 +172,58 @@ void main() {
         (char: 'a', kind: DiffKind.same),
         (char: 'x', kind: DiffKind.wrong),
       ]);
+    });
+  });
+
+  group('settings', () {
+    test('overrides keep only what differs from the defaults', () {
+      const defaults = StudySettings();
+      expect(defaults.overridesTo(defaults), isEmpty);
+      const mine = StudySettings(
+          direction: StudyDirection.back, caseSensitive: true, testCount: 20);
+      expect(mine.overridesTo(defaults),
+          {'direction': 'back', 'caseSensitive': true});
+    });
+    test('fromJson applies overrides on the base and ignores bad values', () {
+      const base = StudySettings(testCount: 12);
+      expect(StudySettings.fromJson({}, base), base);
+      expect(StudySettings.fromJson(null, base), base);
+      final s = StudySettings.fromJson(
+          {'direction': 'random', 'testCount': 0, 'caseSensitive': 'x'}, base);
+      expect(s.direction, StudyDirection.random);
+      expect(s.testCount, 12);
+      expect(s.caseSensitive, isFalse);
+      expect(StudySettings.fromJson(s.toJson()), s);
+    });
+  });
+
+  group('StudyException', () {
+    test('every refusal text used by the app has a German translation', () {
+      for (final key in [
+        'This deck has no cards yet.',
+        'The test is set to {count} cards. {available} are available. Change the number in the settings.',
+        'Multiple choice needs at least four different answers.',
+        'Please enter a name.',
+        'The name may have at most 120 characters.',
+        '“{name}” already exists in the target folder.',
+        'This item no longer exists.',
+        'The target folder no longer exists.',
+        'A folder cannot be moved into itself or one of its subfolders.',
+        'Only a deck has cards.',
+        'A deck may contain at most 5,000 cards.',
+        'Card {n}: front and back must both contain text.',
+        'Card {n}: a side may contain at most 2,000 characters.',
+        'Invalid card ID.',
+      ]) {
+        expect(german[key], isNotNull, reason: key);
+      }
+    });
+
+    test('localized translates the key and fills placeholders', () {
+      const e = StudyException('{a} of {b}', {'a': 1, 'b': 2});
+      expect(e.localized((s) => s), '1 of 2');
+      expect(e.localized((s) => s == '{a} of {b}' ? '{a} von {b}' : s), '1 von 2');
+      expect(e.toString(), '1 of 2');
     });
   });
 }

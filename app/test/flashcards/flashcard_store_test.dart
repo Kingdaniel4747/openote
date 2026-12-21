@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openote/core/ids.dart';
 import 'package:openote/flashcards/flashcard_store.dart';
 import 'package:openote/flashcards/learning.dart';
 import 'package:openote/store/repository.dart';
@@ -139,5 +140,64 @@ void main() {
     store = FlashcardStore(repo);
     store.createDeck(a, null, 'Neu');
     expect(store.children(a, null).single.name, 'Neu');
+  });
+
+  group('cards and settings of a deck', () {
+    test('saveCards keeps order, trims and survives a reload', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = store.createDeck(a, null, 'D');
+      final saved = store.saveCards(d, [
+        FlashCard(id: newId(), front: ' la rue ', back: 'die Straße'),
+        FlashCard(id: newId(), front: 'aller', back: 'gehen'),
+      ]);
+      expect(saved.cards.map((c) => c.front), ['la rue', 'aller']);
+      final again = FlashcardStore(repo).get(a, d.id)!;
+      expect(again.cards.map((c) => c.back), ['die Straße', 'gehen']);
+      expect(again.cards.first.id, saved.cards.first.id);
+    });
+
+    test('saveCards refuses empty sides, long text, duplicate ids, folders', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = store.createDeck(a, null, 'D');
+      FlashCard c(String id, String f, String b) =>
+          FlashCard(id: id, front: f, back: b);
+      expect(() => store.saveCards(d, [c('1', 'x', '  ')]),
+          throwsA(isA<StudyException>()));
+      expect(() => store.saveCards(d, [c('1', 'x' * 2001, 'y')]),
+          throwsA(isA<StudyException>()));
+      expect(() => store.saveCards(d, [c('1', 'x', 'y'), c('1', 'a', 'b')]),
+          throwsA(isA<StudyException>()));
+      expect(
+          () => store.saveCards(d, [
+                for (var i = 0; i < 5001; i++) c('$i', 'f', 'b')
+              ]),
+          throwsA(isA<StudyException>()));
+      final f = store.createFolder(a, null, 'F');
+      expect(() => store.saveCards(f, [c('1', 'x', 'y')]),
+          throwsA(isA<StudyException>()));
+      // nothing was written by the refused calls
+      expect(store.get(a, d.id)!.cards, isEmpty);
+    });
+
+    test('saveDeckSettings stores only differences from the defaults', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = store.createDeck(a, null, 'D');
+      store.saveCards(d, [const FlashCard(id: '1', front: 'f', back: 'b')]);
+      const defaults = StudySettings(testCount: 30);
+      var s = store.saveDeckSettings(
+          d,
+          const StudySettings(
+              direction: StudyDirection.back, testCount: 30),
+          defaults);
+      expect(s.settings, {'direction': 'back'});
+      expect(s.cards, hasLength(1)); // cards untouched
+      expect(s.effectiveSettings(defaults).direction, StudyDirection.back);
+      // follows a changed personal default as long as it is not overridden
+      const other = StudySettings(testCount: 7);
+      expect(s.effectiveSettings(other).testCount, 7);
+      s = store.saveDeckSettings(s, other, other);
+      expect(s.settings, isEmpty);
+      expect(store.get(a, d.id)!.settings, isEmpty);
+    });
   });
 }

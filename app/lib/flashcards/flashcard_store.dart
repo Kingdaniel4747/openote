@@ -19,6 +19,7 @@ class FlashcardItem {
     required this.name,
     required this.cards,
     required this.updatedAt,
+    this.settings = const {},
   });
   final String id;
   final String notebookId;
@@ -32,7 +33,14 @@ class FlashcardItem {
   final List<FlashCard> cards;
   final int updatedAt;
 
+  /// Only what differs from the personal defaults (see [StudySettings.overridesTo]).
+  final Map<String, Object?> settings;
+
   bool get isFolder => kind == FlashcardKind.folder;
+
+  /// The settings this deck is studied with.
+  StudySettings effectiveSettings(StudySettings defaults) =>
+      StudySettings.fromJson(settings, defaults);
 }
 
 class FlashcardStore {
@@ -46,8 +54,12 @@ class FlashcardStore {
     final kind =
         r['kind'] == 'folder' ? FlashcardKind.folder : FlashcardKind.deck;
     var cards = <FlashCard>[];
+    var settings = <String, Object?>{};
     if (kind == FlashcardKind.deck) {
       final json = jsonDecode(r['json'] as String);
+      if (json is Map && json['settings'] is Map) {
+        settings = Map<String, Object?>.from(json['settings'] as Map);
+      }
       cards = [
         for (final c in (json is Map ? json['cards'] as List? : null) ?? [])
           FlashCard(
@@ -63,6 +75,7 @@ class FlashcardStore {
         parentId: r['parent_id'] as String?,
         name: r['name'] as String,
         cards: cards,
+        settings: settings,
         updatedAt: r['updated_at'] as int);
   }
 
@@ -122,9 +135,9 @@ class FlashcardStore {
 
   String _checkName(String raw) {
     final name = raw.trim();
-    if (name.isEmpty) throw const StudyException('Bitte einen Namen eingeben.');
+    if (name.isEmpty) throw const StudyException('Please enter a name.');
     if (name.length > 120) {
-      throw const StudyException('Der Name darf höchstens 120 Zeichen haben.');
+      throw const StudyException('The name may have at most 120 characters.');
     }
     return name;
   }
@@ -134,7 +147,7 @@ class FlashcardStore {
     final clash = children(nb, parentId).any(
         (c) => c.kind == kind && c.name == name && c.id != exceptId);
     if (clash) {
-      throw StudyException('Im Zielordner gibt es bereits „$name“.');
+      throw StudyException('“{name}” already exists in the target folder.', {'name': name});
     }
   }
 
@@ -198,17 +211,17 @@ class FlashcardStore {
     final dst = _db(targetNotebookId);
     final tree = _subtree(src, item.id);
     if (tree.isEmpty) {
-      throw const StudyException('Das Element ist nicht mehr vorhanden.');
+      throw const StudyException('This item no longer exists.');
     }
     if (targetParentId != null) {
       final target = get(targetNotebookId, targetParentId);
       if (target == null || !target.isFolder) {
-        throw const StudyException('Der Zielordner ist nicht mehr vorhanden.');
+        throw const StudyException('The target folder no longer exists.');
       }
       if (targetNotebookId == item.notebookId &&
           tree.any((r) => r['id'] == targetParentId)) {
         throw const StudyException(
-            'Ein Ordner kann nicht in sich selbst oder einen Unterordner verschoben werden.');
+            'A folder cannot be moved into itself or one of its subfolders.');
       }
     }
     _checkFree(targetNotebookId, targetParentId, item.kind, item.name, item.id);
@@ -243,6 +256,63 @@ class FlashcardStore {
       });
     }
     return get(targetNotebookId, item.id)!;
+  }
+
+  /// Replaces all cards of [deck] (order kept). Refuses the whole list when a
+  /// card is invalid, so nothing is half written.
+  FlashcardItem saveCards(FlashcardItem deck, List<FlashCard> cards) {
+    if (deck.isFolder) {
+      throw const StudyException('Only a deck has cards.');
+    }
+    if (cards.length > 5000) {
+      throw const StudyException('A deck may contain at most 5,000 cards.');
+    }
+    final ids = <String>{};
+    final clean = <FlashCard>[];
+    for (var i = 0; i < cards.length; i++) {
+      final c = cards[i];
+      final front = c.front.trim(), back = c.back.trim();
+      if (front.isEmpty || back.isEmpty) {
+        throw StudyException(
+            'Card {n}: front and back must both contain text.', {'n': i + 1});
+      }
+      if (front.length > 2000 || back.length > 2000) {
+        throw StudyException(
+            'Card {n}: a side may contain at most 2,000 characters.',
+            {'n': i + 1});
+      }
+      if (c.id.isEmpty || !ids.add(c.id)) {
+        throw const StudyException('Invalid card ID.');
+      }
+      clean.add(FlashCard(id: c.id, front: front, back: back));
+    }
+    return _writeDeck(deck, cards: clean);
+  }
+
+  /// Stores [settings] as differences from the personal [defaults].
+  FlashcardItem saveDeckSettings(
+          FlashcardItem deck, StudySettings settings, StudySettings defaults) =>
+      _writeDeck(deck, settings: settings.overridesTo(defaults));
+
+  FlashcardItem _writeDeck(FlashcardItem deck,
+      {List<FlashCard>? cards, Map<String, Object?>? settings}) {
+    final current = get(deck.notebookId, deck.id);
+    if (current == null || current.isFolder) {
+      throw const StudyException('This item no longer exists.');
+    }
+    final cs = cards ?? current.cards;
+    _db(deck.notebookId).execute(
+        'UPDATE flashcard_items SET json=?, updated_at=? WHERE id=?', [
+      jsonEncode({
+        'cards': [
+          for (final c in cs) {'id': c.id, 'front': c.front, 'back': c.back}
+        ],
+        'settings': settings ?? current.settings,
+      }),
+      _now(),
+      deck.id
+    ]);
+    return get(deck.notebookId, deck.id)!;
   }
 
   void delete(FlashcardItem item) {

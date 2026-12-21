@@ -11,6 +11,8 @@ import '../ui/text_context_menu.dart';
 import '../ui/toast.dart';
 import 'flashcard_store.dart';
 import 'ui/dialogs.dart';
+import 'ui/deck_view.dart';
+import 'ui/study_settings.dart';
 
 class FlashcardsPage extends StatefulWidget {
   const FlashcardsPage({super.key, required this.app});
@@ -75,6 +77,17 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     } else {
       _go(nb: nb, folder: parent, deck: made);
     }
+  }
+
+  Future<void> _defaults() async {
+    final value = await showStudySettingsDialog(context,
+        title: 'Your study defaults',
+        subtitle: 'For new decks and collections studied together.',
+        saveLabel: 'Save defaults',
+        initial: app.flashcardDefaults);
+    if (value == null || !mounted) return;
+    app.setFlashcardDefaults(value);
+    _say('Your defaults were saved.');
   }
 
   Future<void> _menu(String action, FlashcardItem item) async {
@@ -218,6 +231,11 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
               const Spacer()
             else
               Expanded(child: Center(child: field)),
+            if (!app.readOnly)
+              IconButton(
+                  tooltip: tr(context, 'Your study defaults'),
+                  icon: const Icon(Icons.settings_outlined, size: OnoteIcon.lg),
+                  onPressed: _defaults),
             if (compact)
               IconButton(
                   tooltip: tr(context, 'Search'),
@@ -257,18 +275,13 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         children.add(_notFound(context, 'Deck not found'));
       } else {
         children.add(_crumbs(context, d.notebookId, d.parentId, current: d.name));
-        children.add(_title(context, d.name, raw: true));
-        children.add(Text(
-            tr(context, '{n} cards').replaceAll('{n}', '${d.cards.length}'),
-            style: OnoteType.small.copyWith(color: s.textSecondary)));
-        children.add(const SizedBox(height: OnoteSpace.x7));
-        children.add(Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.arrow_back, size: OnoteIcon.md),
-            label: const AppText('Back'),
-            onPressed: () => _go(nb: d.notebookId, folder: d.parentId),
-          ),
+        children.add(DeckView(
+          key: ValueKey(d.id),
+          app: app,
+          deck: d,
+          activeModes: const {},
+          onStart: (mode) {},
+          onChanged: () => setState(() {}),
         ));
       }
     } else if (_nb == null) {
