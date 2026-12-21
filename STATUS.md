@@ -1,6 +1,7 @@
 # Status
 Stand: 21.12.2026
 ## Zuletzt gemacht
+- 21.12.2026: Karteikarten: Kartensatz-Seite (Kartenliste, Einstellungen, persönliche Standards) und Lernmodi (Karteikarten, Schreiben, Multiple Choice, Vokabeltest), fortsetzbare Runden mit Start-Tab, mehrere Sätze gemeinsam lernen. Branch feat/karteikarten-grundlage, noch nicht gemergt.
 - 21.12.2026: Karteikarten-Sammlung gebaut: Speicher-Tabelle im Buch, Knopf im Navigator, Seite mit Ordnern und Kartensätzen (Anlegen, Umbenennen, Verschieben, Löschen, Suche). Kartensatz zeigt vorerst nur Titel und Anzahl.
 - 21.12.2026: Entscheidungen zu Karteikarten (Vokora 1:1, docs/ideen.md Stufe 4) festgehalten, Lernlogik nach Dart (`app/lib/flashcards/learning.dart`, mit Tests). Branch feat/karteikarten-grundlage, noch nicht gemergt.
 - 17.12.2026 (Abend): Browser-Ansicht 100 % lokal (PR #14, #15): Zeichenmotor und alle 728 Ersatzschriften im Image, CSP nur `'self'`. Anmeldeseite „dunkel & schlicht“ statt KI-Look (PR #16). Alles gemergt. **Release v0.8.130** (Windows, macOS, Linux, Server-Image `:0.8.130` und `:latest`).
@@ -8,7 +9,7 @@ Stand: 21.12.2026
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.). Jedes Main release baut das Server-Image als `:latest` und `:X.Y.Z`.
 ## Nächste Schritte
 Reihenfolge laut Daniel (17.12.2026 abends):
-1. Stufe 4 Karteikarten, nächster Teil: Kartensatz-Seite (Liste, schnell eintragen, bearbeiten, umordnen, Einstellungen) und Lernmodi (docs/ideen.md Stufe 4).
+1. Karteikarten: Import/Export (JSON-Prompt, Quizlet/CSV/Anki, .apkg, Vokora-ZIP), danach Flows, dann Sync + Browser.
 2. (zurückgestellt 21.12.2026) Stufe 3b: Bearbeiten im Browser, nach den Karteikarten neu entscheiden (Konflikte, offline Bearbeitetes, Werkzeuge).
 3. Hinweis „Als App installieren“ am Handy: noch offen, Daniel fragen, ob er ihn noch will.
 - Daneben: Sync-Server mit zweitem Gerät, dann echte Notizen anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.

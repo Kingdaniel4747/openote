@@ -87,8 +87,12 @@ class StudySettings {
 /// A card as asked in one round (direction already applied).
 typedef SessionCard = ({String id, String question, String answer});
 
+const _keep = Object();
+
 /// One learning round. `queue`, `done` and `mistakes` hold indexes into
-/// [cards]. Immutable: [rateCard] returns a new session.
+/// [cards]. Immutable: [rateCard] and the `with…` methods return a new
+/// session. Everything needed to continue on another day is in here
+/// (see [toJson]): Vokora keeps the same fields.
 class StudySession {
   const StudySession({
     required this.source,
@@ -98,7 +102,14 @@ class StudySession {
     required this.queue,
     this.done = const [],
     this.mistakes = const [],
+    this.answers = const {},
+    this.index = 0,
+    this.input = '',
+    this.revealed = false,
+    this.selected,
   });
+
+  /// What is studied. Opaque JSON-able data owned by the caller.
   final Object? source;
   final StudyMode mode;
   final StudySettings settings;
@@ -106,7 +117,153 @@ class StudySession {
   final List<int> queue;
   final List<int> done;
   final List<int> mistakes;
+
+  /// Test only: typed answer per question index.
+  final Map<int, String> answers;
+
+  /// Test only: the question being shown.
+  final int index;
+
+  /// Writing mode: what was typed so far.
+  final String input;
+
+  /// Card turned over / writing answer shown / choice made.
+  final bool revealed;
+
+  /// Multiple choice: the answer text the user picked.
+  final String? selected;
+
+  /// The card asked now (index into [cards]); null when nothing is left.
+  int? get currentIndex => mode == StudyMode.test
+      ? (cards.isEmpty ? null : index)
+      : (queue.isEmpty ? null : queue.first);
+
+  /// Finished cards of the round, or non-empty answers of a test.
+  int get progress => mode == StudyMode.test
+      ? answers.values.where((v) => v.trim().isNotEmpty).length
+      : done.length;
+
+  StudySession copyWith({
+    List<int>? queue,
+    List<int>? done,
+    List<int>? mistakes,
+    Map<int, String>? answers,
+    int? index,
+    String? input,
+    bool? revealed,
+    Object? selected = _keep,
+  }) =>
+      StudySession(
+        source: source,
+        mode: mode,
+        settings: settings,
+        cards: cards,
+        queue: queue ?? this.queue,
+        done: done ?? this.done,
+        mistakes: mistakes ?? this.mistakes,
+        answers: answers ?? this.answers,
+        index: index ?? this.index,
+        input: input ?? this.input,
+        revealed: revealed ?? this.revealed,
+        selected: identical(selected, _keep) ? this.selected : selected as String?,
+      );
+
+  /// Test: stores the answer of question [i].
+  StudySession setAnswer(int i, String text) =>
+      copyWith(answers: {...answers, i: text});
+
+  /// Test: shows question [i] (kept inside the test).
+  StudySession goTo(int i) =>
+      copyWith(index: cards.isEmpty ? 0 : i.clamp(0, cards.length - 1));
+
+  Map<String, Object?> toJson() => {
+        'source': source,
+        'mode': mode.name,
+        'settings': settings.toJson(),
+        'cards': [
+          for (final c in cards)
+            {'id': c.id, 'question': c.question, 'answer': c.answer}
+        ],
+        'queue': queue,
+        'done': done,
+        'mistakes': mistakes,
+        'answers': {for (final e in answers.entries) '${e.key}': e.value},
+        'index': index,
+        'input': input,
+        'revealed': revealed,
+        'selected': selected,
+      };
+
+  /// Null when [json] is not a usable session (damaged or from the future).
+  static StudySession? tryFromJson(Object? json) {
+    try {
+      return StudySession.fromJson(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  factory StudySession.fromJson(Object? json) {
+    if (json is! Map) throw const FormatException('session');
+    final mode = StudyMode.values.where((m) => m.name == json['mode']).first;
+    final cards = [
+      for (final c in json['cards'] as List)
+        (
+          id: (c as Map)['id'] as String,
+          question: c['question'] as String,
+          answer: c['answer'] as String
+        )
+    ];
+    List<int> ints(Object? v) => [for (final i in v as List) i as int];
+    final queue = ints(json['queue']), done = ints(json['done']);
+    final mistakes = ints(json['mistakes']);
+    for (final i in [...queue, ...done, ...mistakes]) {
+      if (i < 0 || i >= cards.length) throw const FormatException('index');
+    }
+    final raw = (json['answers'] as Map?) ?? const {};
+    final index = (json['index'] as int?) ?? 0;
+    return StudySession(
+      source: json['source'],
+      mode: mode,
+      settings: StudySettings.fromJson(json['settings']),
+      cards: cards,
+      queue: queue,
+      done: done,
+      mistakes: mistakes,
+      answers: {for (final e in raw.entries) int.parse('${e.key}'): e.value as String},
+      index: cards.isEmpty ? 0 : index.clamp(0, cards.length - 1),
+      input: (json['input'] as String?) ?? '',
+      revealed: (json['revealed'] as bool?) ?? false,
+      selected: json['selected'] as String?,
+    );
+  }
 }
+
+/// One line of a handed-in test.
+typedef TestResultItem = ({
+  String question,
+  String answer,
+  String given,
+  bool correct,
+});
+
+class TestResult {
+  const TestResult(this.items);
+  final List<TestResultItem> items;
+  int get correct => items.where((i) => i.correct).length;
+}
+
+/// Scores a test: every question in test order, unanswered counts as wrong.
+TestResult gradeTest(StudySession session) => TestResult([
+      for (var i = 0; i < session.cards.length; i++)
+        (
+          question: session.cards[i].question,
+          answer: session.cards[i].answer,
+          given: session.answers[i] ?? '',
+          correct: isCorrect(session.answers[i] ?? '', session.cards[i].answer,
+              session.settings),
+        )
+    ]);
 
 /// Refusal with a user-facing reason. [message] is the English text (also the
 /// key in `german`); `{name}` placeholders are filled from [args]. Show it
@@ -235,14 +392,13 @@ StudySession rateCard(StudySession session, bool correct, [Random? random]) {
     final gap = min(remaining.length, 3 + ((random ?? Random()).nextDouble() * 5).floor());
     queue = [...remaining.take(gap), current, ...remaining.skip(gap)];
   }
-  return StudySession(
-    source: session.source,
-    mode: session.mode,
-    settings: session.settings,
-    cards: session.cards,
+  return session.copyWith(
     queue: queue,
     done: done,
     mistakes: mistakes,
+    input: '',
+    revealed: false,
+    selected: null,
   );
 }
 

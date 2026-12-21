@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/core/ids.dart';
 import 'package:openote/flashcards/flashcard_store.dart';
 import 'package:openote/flashcards/learning.dart';
+import 'package:openote/flashcards/study_source.dart';
 import 'package:openote/store/repository.dart';
 
 import '../support/sqlite.dart';
@@ -198,6 +199,152 @@ void main() {
       s = store.saveDeckSettings(s, other, other);
       expect(s.settings, isEmpty);
       expect(store.get(a, d.id)!.settings, isEmpty);
+    });
+  });
+
+  group('study rounds', () {
+    const defaults = StudySettings(testCount: 3);
+
+    FlashcardItem deckWith(String nb, String? parent, String name, int n,
+        {String prefix = 'w'}) {
+      final d = store.createDeck(nb, parent, name);
+      return store.saveCards(d, [
+        for (var i = 0; i < n; i++)
+          FlashCard(id: 'c$i', front: '$prefix-f$i', back: '$prefix-b$i')
+      ]);
+    }
+
+    StudySource one(FlashcardItem i) => StudySource(
+        [(id: i.id, folder: i.isFolder)],
+        title: i.name, deckCount: 1);
+
+    test('rounds do not show up as folders, decks, search hits or counts', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final f = store.createFolder(a, null, 'F');
+      final d = deckWith(a, f.id, 'Deck', 5);
+      final s1 = store.startSession(one(d), StudyMode.cards, defaults);
+      store.saveSession(s1);
+      store.saveSession(store.startSession(one(f), StudyMode.cards, defaults));
+      expect(store.children(a, null).map((i) => i.name), ['F']);
+      expect(store.children(a, f.id).map((i) => i.name), ['Deck']);
+      expect(store.children(a, d.id), isEmpty);
+      expect(store.folders(a).map((i) => i.name), ['F']);
+      expect(store.search('Deck').map((i) => i.name), ['Deck']);
+      expect(store.deckCount(f), 1);
+      expect(store.get(a, store.sessions().first.id), isNull);
+      expect(store.sessions(), hasLength(2));
+    });
+
+    test('card ids are prefixed with the deck, settings: own deck vs defaults',
+        () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = deckWith(a, null, 'D', 5);
+      store.saveDeckSettings(d,
+          const StudySettings(direction: StudyDirection.back, testCount: 3), defaults);
+      final s = store.startSession(one(d), StudyMode.cards, defaults);
+      expect(s.cards.every((c) => c.id.startsWith('${d.id}:c')), isTrue);
+      expect(s.settings.direction, StudyDirection.back);
+      final multi = StudySource(
+          [(id: d.id, folder: false), (id: deckWith(a, null, 'E', 4).id, folder: false)],
+          deckCount: 2);
+      expect(store.startSession(multi, StudyMode.cards, defaults)
+              .settings.direction,
+          StudyDirection.front);
+      expect(store.startSession(multi, StudyMode.cards, defaults).cards, hasLength(9));
+    });
+
+    test('a folder studies everything below, a deck in both is counted once',
+        () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final f = store.createFolder(a, null, 'F');
+      final g = store.createFolder(a, f.id, 'G');
+      final d1 = deckWith(a, f.id, 'D1', 3);
+      deckWith(a, g.id, 'D2', 2);
+      final src = StudySource([(id: f.id, folder: true), (id: d1.id, folder: false)]);
+      expect(store.startSession(src, StudyMode.cards, defaults).cards, hasLength(5));
+    });
+
+    test('refusals: empty, too few for the test, too few answers, deleted', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final empty = store.createDeck(a, null, 'Leer');
+      expect(() => store.startSession(one(empty), StudyMode.cards, defaults),
+          throwsA(isA<StudyException>()));
+      final three = deckWith(a, null, 'Drei', 3);
+      expect(() => store.startSession(one(three), StudyMode.choice, defaults),
+          throwsA(isA<StudyException>()));
+      expect(() => store.startSession(one(three), StudyMode.test,
+              const StudySettings(testCount: 9)),
+          throwsA(isA<StudyException>()));
+      final gone = deckWith(a, null, 'Weg', 5);
+      final src = one(gone);
+      store.delete(gone);
+      expect(() => store.startSession(src, StudyMode.cards, defaults),
+          throwsA(isA<StudyException>()));
+    });
+
+    test('one round per source and mode; saving again updates it', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = deckWith(a, null, 'D', 5);
+      var s = store.startSession(one(d), StudyMode.cards, defaults);
+      final saved = store.saveSession(s);
+      expect(store.findSession(one(d), StudyMode.cards)!.id, saved.id);
+      expect(store.findSession(one(d), StudyMode.write), isNull);
+      s = rateCard(s, true);
+      final again = store.saveSession(s, existing: saved);
+      expect(again.id, saved.id);
+      final reloaded =
+          FlashcardStore(repo).findSession(one(d), StudyMode.cards)!;
+      expect(reloaded.session.done, hasLength(1));
+      expect(reloaded.session.queue, hasLength(4));
+      expect(store.sessions(), hasLength(1));
+      // another mode is another round, the first stays
+      store.saveSession(store.startSession(one(d), StudyMode.write, defaults));
+      expect(store.sessions(), hasLength(2));
+      store.deleteSession(again);
+      expect(store.findSession(one(d), StudyMode.cards), isNull);
+      expect(store.sessions(), hasLength(1));
+    });
+
+    test('a round of one deck hangs below it: deleting the deck or its folder removes it',
+        () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final f = store.createFolder(a, null, 'F');
+      final d = deckWith(a, f.id, 'D', 5);
+      final other = deckWith(a, null, 'Other', 5);
+      store.saveSession(store.startSession(one(d), StudyMode.cards, defaults));
+      store.saveSession(store.startSession(one(f), StudyMode.write, defaults));
+      store.saveSession(store.startSession(one(other), StudyMode.cards, defaults));
+      expect(store.sessions(), hasLength(3));
+      store.delete(d);
+      expect(store.sessions(), hasLength(2));
+      store.delete(f);
+      expect(store.sessions().map((s) => s.parentId), [other.id]);
+    });
+
+    test('several items: kept in the first one\'s notebook, found in any order',
+        () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d1 = deckWith(a, null, 'D1', 3);
+      final d2 = deckWith(b, null, 'D2', 3);
+      final src = StudySource(
+          [(id: d2.id, folder: false), (id: d1.id, folder: false)],
+          deckCount: 2);
+      final saved = store.saveSession(store.startSession(src, StudyMode.cards, defaults));
+      expect(saved.notebookId, b);
+      expect(saved.parentId, isNull);
+      final swapped = StudySource(src.items.reversed.toList());
+      expect(store.findSession(swapped, StudyMode.cards)!.id, saved.id);
+      expect(store.sessions().single.session.cards, hasLength(6));
+      expect(store.children(b, null).map((i) => i.name), ['D2']);
+    });
+
+    test('a damaged round is skipped, not fatal', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = deckWith(a, null, 'D', 5);
+      store.saveSession(store.startSession(one(d), StudyMode.cards, defaults));
+      repo.containerFor(a).execute(
+          "UPDATE flashcard_items SET json='{broken' WHERE kind='session'");
+      expect(store.sessions(), isEmpty);
     });
   });
 }

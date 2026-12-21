@@ -7,18 +7,30 @@ import '../l10n/app_strings.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import '../ui/onote_dialog.dart';
 import '../ui/text_context_menu.dart';
 import '../ui/toast.dart';
 import 'flashcard_store.dart';
-import 'ui/dialogs.dart';
+import 'learning.dart';
+import 'study_source.dart';
 import 'ui/deck_view.dart';
+import 'ui/dialogs.dart';
+import 'ui/study_modes.dart';
 import 'ui/study_settings.dart';
+import 'ui/study_view.dart';
 
 class FlashcardsPage extends StatefulWidget {
   const FlashcardsPage({super.key, required this.app});
   final AppState app;
   @override
   State<FlashcardsPage> createState() => _FlashcardsPageState();
+}
+
+/// The round on screen: its state and where it is stored (null = not saved).
+class _Active {
+  _Active(this.session, this.saved);
+  final StudySession session;
+  final SavedSession? saved;
 }
 
 class _FlashcardsPageState extends State<FlashcardsPage> {
@@ -30,6 +42,13 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   String? _folder;
   FlashcardItem? _deck;
   bool _home = false;
+  _Active? _study;
+
+  /// Tiles ticked for "study together": id → is a folder (in tick order).
+  final Map<String, bool> _selected = {};
+
+  /// Saved rounds, read once per build.
+  List<SavedSession> _rounds = const [];
   bool _searchOpen = false;
   final _search = TextEditingController();
 
@@ -53,6 +72,79 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         _search.clear();
         _searchOpen = false;
       });
+
+  // ── Study ─────────────────────────────────────────────────────────────
+
+  /// Opens the saved round of [source] in [mode], or starts a new one. With
+  /// [restart] a saved round is replaced.
+  void _startStudy(StudySource source, StudyMode mode, {bool restart = false}) {
+    try {
+      final existing = app.readOnly ? null : store.findSession(source, mode);
+      if (existing != null && !restart) {
+        _openSaved(existing);
+        return;
+      }
+      final session = store.startSession(source, mode, app.flashcardDefaults);
+      final saved =
+          app.readOnly ? null : store.saveSession(session, existing: existing);
+      setState(() => _study = _Active(session, saved));
+    } on StudyException catch (e) {
+      ScaffoldMessenger.of(context).showToast(SnackBar(
+          content: Text(e.localized((s) => tr(context, s)))));
+    }
+  }
+
+  void _openSaved(SavedSession saved) =>
+      setState(() => _study = _Active(saved.session, saved));
+
+  void _restartStudy(_Active a) {
+    final src = StudySource.tryFromJson(a.session.source);
+    if (src == null) {
+      setState(() => _study = null);
+      return;
+    }
+    _startStudy(src, a.session.mode, restart: true);
+  }
+
+  StudySource get _selection => StudySource(
+      [for (final e in _selected.entries) (id: e.key, folder: e.value)]);
+
+  void _toggle(String id, bool folder) => setState(() {
+        if (_selected.remove(id) == null) _selected[id] = folder;
+      });
+
+  Future<void> _endRound(SavedSession r) async {
+    final src = r.source;
+    final title = src?.title ??
+        tr(context, (src?.deckCount ?? 0) == 1 ? '{n} deck' : '{n} decks')
+            .replaceAll('{n}', '${src?.deckCount ?? 0}');
+    final ok = await showOnoteDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const AppText('End study round?'),
+        content: SizedBox(
+            width: 360,
+            child: Text(tr(ctx,
+                    'The progress for “{title}” will be removed. Your cards are kept.')
+                .replaceAll('{title}', title))),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const AppText('Cancel')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const AppText('End')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    store.deleteSession(r);
+    _say('Study round ended.');
+    setState(() {});
+  }
 
   void _say(String key) => ScaffoldMessenger.of(context)
       .showToast(SnackBar(content: Text(tr(context, key))));
@@ -118,6 +210,20 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   @override
   Widget build(BuildContext context) {
     final s = context.surfaces;
+    final study = _study;
+    if (study != null) {
+      return StudyView(
+        key: ObjectKey(study),
+        store: store,
+        session: study.session,
+        saved: study.saved,
+        persist: !app.readOnly,
+        onExit: () => setState(() => _study = null),
+        onRestart: () => _restartStudy(study),
+      );
+    }
+    _rounds = app.readOnly ? const [] : store.sessions();
+    _selected.removeWhere((id, _) => store.findItem(id) == null);
     return ColoredBox(
       color: s.canvas,
       child: LayoutBuilder(builder: (context, c) {
@@ -125,6 +231,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         return Column(children: [
           _bar(context, compact),
           Expanded(child: _body(context, c.maxWidth)),
+          if (_selected.isNotEmpty) _selectionBar(context, compact),
         ]);
       }),
     );
@@ -252,6 +359,49 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     );
   }
 
+  /// Vokora's study bar: the ticked card sets / folders, one button per mode.
+  Widget _selectionBar(BuildContext context, bool compact) {
+    final s = context.surfaces;
+    final scheme = Theme.of(context).colorScheme;
+    final decks = store.decksOf(_selection).length;
+    return Container(
+      key: const ValueKey('selection-bar'),
+      padding: const EdgeInsets.symmetric(
+          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x4),
+      decoration: BoxDecoration(
+          color: s.chrome, border: Border(top: BorderSide(color: s.border))),
+      child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: OnoteSpace.x5,
+          runSpacing: OnoteSpace.x3,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('$decks', style: OnoteType.uiStrong),
+              const SizedBox(width: OnoteSpace.x3),
+              const AppText('decks selected'),
+            ]),
+            Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: OnoteSpace.x3,
+                children: [
+                  for (final mode in StudyMode.values)
+                    OutlinedButton.icon(
+                      key: ValueKey('study-${mode.name}'),
+                      icon: Icon(studyModeIcons[mode]!, size: OnoteIcon.md),
+                      label: AppText(studyModeLabels[mode]!),
+                      onPressed: () => _startStudy(_selection, mode),
+                    ),
+                  TextButton(
+                      style: TextButton.styleFrom(
+                          foregroundColor: scheme.primary),
+                      onPressed: () => setState(_selected.clear),
+                      child: const AppText('Clear')),
+                ]),
+          ]),
+    );
+  }
+
   Widget _menuRow(IconData icon, String label) => Row(children: [
         Icon(icon, size: OnoteIcon.md),
         const SizedBox(width: OnoteSpace.x5),
@@ -279,12 +429,23 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           key: ValueKey(d.id),
           app: app,
           deck: d,
-          activeModes: const {},
-          onStart: (mode) {},
+          activeModes: {
+            for (final r in _rounds)
+              if (r.source?.key == 'd:${d.id}') r.session.mode
+          },
+          onStart: (mode) => _startStudy(
+              StudySource([(id: d.id, folder: false)]), mode),
           onChanged: () => setState(() {}),
         ));
       }
     } else if (_nb == null) {
+      if (_home && _rounds.isNotEmpty) {
+        children.add(_title(context, 'Continue where you were'));
+        children.add(_grid(width, [
+          for (final r in _rounds) _roundTile(context, r),
+        ]));
+        children.add(const SizedBox(height: OnoteSpace.x9));
+      }
       children.add(_title(context, 'Your collection'));
       final books = app.notebooks;
       children.add(_grid(width, [
@@ -423,6 +584,59 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     );
   }
 
+  Widget _roundTile(BuildContext context, SavedSession r) {
+    final src = r.source;
+    final st = r.session;
+    final n = src?.deckCount ?? 0;
+    final title = src?.title ??
+        tr(context, n == 1 ? '{n} deck' : '{n} decks').replaceAll('{n}', '$n');
+    final label = tr(context, studyModeLabels[st.mode]!);
+    return _Tile(
+      icon: studyModeIcons[st.mode]!,
+      title: title,
+      subtitle:
+          '$label · ${tr(context, '{count} of {n}').replaceAll('{count}', '${st.progress}').replaceAll('{n}', '${st.cards.length}')}',
+      progress: st.cards.isEmpty ? 0 : st.progress / st.cards.length,
+      onTap: () => _openSaved(r),
+      menu: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+            tooltip: tr(context, 'Restart'),
+            icon: const Icon(Icons.restart_alt, size: OnoteIcon.lg),
+            onPressed: () => _restartRound(r)),
+        IconButton(
+            tooltip: tr(context, '{title} – {mode}: end study round')
+                .replaceAll('{title}', title)
+                .replaceAll('{mode}', label),
+            icon: const Icon(Icons.close, size: OnoteIcon.lg),
+            onPressed: () => _endRound(r)),
+      ]),
+    );
+  }
+
+  Future<void> _restartRound(SavedSession r) async {
+    final ok = await showOnoteDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const AppText('Restart this round?'),
+        content: const SizedBox(
+            width: 360,
+            child: AppText(
+                'The current session in this mode will be replaced. Your other sessions are kept.')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const AppText('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const AppText('Restart')),
+        ],
+      ),
+    );
+    final src = r.source;
+    if (ok != true || !mounted || src == null) return;
+    _startStudy(src, r.session.mode, restart: true);
+  }
+
   Widget _bookTile(BuildContext context, NotebookRef b) {
     final items = store.children(b.id, null);
     final folders = items.where((i) => i.isFolder).length;
@@ -451,6 +665,12 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       folder: i.isFolder,
       title: i.name,
       subtitle: where == null ? n : '$where · $n',
+      selected: _selected.containsKey(i.id),
+      onSelect: (!i.isFolder || store.deckCount(i) > 0)
+          ? () => _toggle(i.id, i.isFolder)
+          : null,
+      selectLabel: tr(context, 'Select {name} to study together')
+          .replaceAll('{name}', i.name),
       onTap: () => i.isFolder
           ? _go(nb: i.notebookId, folder: i.id)
           : _go(nb: i.notebookId, folder: i.parentId, deck: i),
@@ -483,12 +703,24 @@ class _Tile extends StatefulWidget {
       required this.subtitle,
       required this.onTap,
       this.menu,
-      this.folder = false});
+      this.folder = false,
+      this.progress,
+      this.selected = false,
+      this.onSelect,
+      this.selectLabel = ''});
   final IconData icon;
   final String title, subtitle;
   final VoidCallback onTap;
   final Widget? menu;
   final bool folder;
+
+  /// 0..1: a thin bar under the subtitle (a saved round).
+  final double? progress;
+
+  /// "Study together" tick; null hides the box.
+  final bool selected;
+  final VoidCallback? onSelect;
+  final String selectLabel;
   @override
   State<_Tile> createState() => _TileState();
 }
@@ -510,7 +742,9 @@ class _TileState extends State<_Tile> {
         decoration: BoxDecoration(
           color: s.raised,
           borderRadius: OnoteRadius.xlAll,
-          border: Border.all(color: _hover ? scheme.primary : s.border),
+          border: Border.all(
+              color: _hover || widget.selected ? scheme.primary : s.border,
+              width: widget.selected ? 2 : 1),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -539,6 +773,14 @@ class _TileState extends State<_Tile> {
                                 : s.textSecondary),
                       ),
                       const Spacer(),
+                      if (widget.onSelect != null)
+                        Semantics(
+                          label: widget.selectLabel,
+                          child: Checkbox(
+                              key: ValueKey('select-${widget.title}'),
+                              value: widget.selected,
+                              onChanged: (_) => widget.onSelect!()),
+                        ),
                       if (widget.menu != null) widget.menu!,
                     ]),
                     const Spacer(),
@@ -551,6 +793,17 @@ class _TileState extends State<_Tile> {
                         style: OnoteType.small.copyWith(color: s.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
+                    if (widget.progress != null) ...[
+                      const SizedBox(height: OnoteSpace.x3),
+                      ClipRRect(
+                        borderRadius: OnoteRadius.smAll,
+                        child: LinearProgressIndicator(
+                            value: widget.progress,
+                            minHeight: 4,
+                            color: scheme.primary,
+                            backgroundColor: s.chrome2),
+                      ),
+                    ],
                   ]),
             ),
           ),

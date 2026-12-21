@@ -792,4 +792,6 @@ const german = <String, String>{
   'The name may have at most 120 characters.': 'Der Name darf höchstens 120 Zeichen haben.',
   'Only a deck has cards.': 'Nur ein Kartensatz hat Karten.',
   '{count} of {n}': '{count} von {n}',
+  'Progress could not be saved.': 'Der Fortschritt konnte nicht gespeichert werden.',
+  'Save again': 'Erneut speichern',
 };

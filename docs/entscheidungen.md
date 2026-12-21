@@ -63,3 +63,5 @@
 - Anmeldeseite „dunkel & schlicht“: neutrale Flächen, Violett nur im Logo und Fokusrahmen, kein Leuchten/Glas (wirkte wie KI-Look; Daniel, 17.12.2026).
 - Karteikarten = Vokora 1:1 als ganze Seite in Openote; die Vokora-Referenzen sind die Vorgabe (21.12.2026).
 - Kartensätze liegen pro Buch in einer eigenen Tabelle des Containers, nicht in `nodes`: `nodes.kind` erlaubt nur section_group/section/page, und die Seitenliste bleibt für Notizen.
+- Lernrunden liegen in derselben Tabelle wie Ordner und Kartensätze (`kind = session`, `parent_id` = Quelle, bei mehreren Quellen NULL im Buch des ersten Elements): kein Schemawechsel, löschen mit der Quelle geht über den Teilbaum. Alle Listen blenden `session` aus (21.12.2026).
+- Kartensatz-Einstellungen speichern nur Abweichungen von den persönlichen Standards, damit geänderte Standards weiter wirken (Vokora: Standards gelten für neue Sätze; hier bewusst auch für nicht überschriebene Werte).

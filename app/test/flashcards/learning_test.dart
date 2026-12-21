@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,9 @@ const cards = [
 
 List<FlashCard> many(int n) =>
     [for (var i = 0; i < n; i++) FlashCard(id: 'c$i', front: 'f$i', back: 'b$i')];
+
+StudySession startTest(int n) => createSession(
+    many(n), StudyMode.test, StudySettings(testCount: n), null, _Fixed(0.5));
 
 StudySession start(List<FlashCard> c, StudyMode mode, {double r = 0.5}) =>
     createSession(c, mode, const StudySettings(), null, _Fixed(r));
@@ -224,6 +228,149 @@ void main() {
       expect(e.localized((s) => s), '1 of 2');
       expect(e.localized((s) => s == '{a} of {b}' ? '{a} von {b}' : s), '1 von 2');
       expect(e.toString(), '1 of 2');
+    });
+  });
+
+  group('session state', () {
+    test('a new session starts at the first question, nothing entered', () {
+      final s = start(many(3), StudyMode.write);
+      expect(s.index, 0);
+      expect(s.input, '');
+      expect(s.revealed, isFalse);
+      expect(s.selected, isNull);
+      expect(s.answers, isEmpty);
+      expect(s.currentIndex, s.queue.first);
+    });
+
+    test('toJson / fromJson round trip, also in the middle of a round', () {
+      var s = createSession(
+          many(6),
+          StudyMode.choice,
+          const StudySettings(direction: StudyDirection.random, testCount: 4),
+          {'title': 'Lektion', 'items': []},
+          _Fixed(0.3));
+      s = rateCard(s, false, _Fixed(0.3));
+      s = rateCard(s, true, _Fixed(0.3));
+      s = s.copyWith(input: 'abc', revealed: true, selected: 'b2');
+      final json = jsonDecode(jsonEncode(s.toJson()));
+      final back = StudySession.fromJson(json);
+      expect(back.toJson(), s.toJson());
+      expect(back.queue, s.queue);
+      expect(back.done, s.done);
+      expect(back.mistakes, s.mistakes);
+      expect(back.cards, s.cards);
+      expect(back.mode, StudyMode.choice);
+      expect(back.settings, s.settings);
+      expect(back.source, {'title': 'Lektion', 'items': []});
+      expect(back.input, 'abc');
+      expect(back.revealed, isTrue);
+      expect(back.selected, 'b2');
+    });
+
+    test('test answers survive a round trip with their numeric keys', () {
+      var s = startTest(5);
+      s = s.setAnswer(0, 'x').setAnswer(3, 'y').goTo(3);
+      final back =
+          StudySession.fromJson(jsonDecode(jsonEncode(s.toJson())));
+      expect(back.answers, {0: 'x', 3: 'y'});
+      expect(back.index, 3);
+    });
+
+    test('fromJson refuses damaged data with null', () {
+      expect(StudySession.tryFromJson({'mode': 'nope'}), isNull);
+      expect(StudySession.tryFromJson('x'), isNull);
+      expect(StudySession.tryFromJson({}), isNull);
+    });
+
+    test('rating clears input, reveal and choice but keeps test answers', () {
+      var s = start(many(3), StudyMode.write)
+          .copyWith(input: 'x', revealed: true, selected: 'y');
+      s = rateCard(s, true);
+      expect(s.input, '');
+      expect(s.revealed, isFalse);
+      expect(s.selected, isNull);
+    });
+
+    test('progress: finished cards, or answered questions in a test', () {
+      var s = start(many(4), StudyMode.cards);
+      expect(s.progress, 0);
+      s = rateCard(s, true);
+      s = rateCard(s, false, _Fixed(0.5));
+      expect(s.progress, 1);
+      var t = startTest(4)
+          .setAnswer(0, 'a')
+          .setAnswer(1, '   ')
+          .setAnswer(2, 'c');
+      expect(t.progress, 2);
+    });
+
+    test('a wrong card is asked again until it is right', () {
+      var s = start(many(2), StudyMode.cards);
+      s = rateCard(s, false, _Fixed(0));
+      expect(s.done, isEmpty);
+      expect(s.queue.length, 2);
+      s = rateCard(s, true);
+      s = rateCard(s, true);
+      expect(s.queue, isEmpty);
+      expect(s.done.length, 2);
+      expect(s.progress, 2);
+      expect(s.mistakes.length, 1);
+    });
+  });
+
+  group('vocabulary test', () {
+    test('change answers, jump between questions, hand in', () {
+      final c = [
+        const FlashCard(id: 'a', front: 'la rue', back: 'die Straße'),
+        const FlashCard(id: 'b', front: 'aller', back: 'gehen, laufen'),
+        const FlashCard(id: 'c', front: 'le soleil', back: 'die Sonne'),
+      ];
+      var s = createSession(c, StudyMode.test, const StudySettings(testCount: 3),
+          null, _Fixed(0));
+      expect(s.cards, hasLength(3));
+      String answerOf(String question) =>
+          s.cards.firstWhere((x) => x.question == question).answer;
+      int at(String question) =>
+          s.cards.indexWhere((x) => x.question == question);
+      s = s.setAnswer(at('la rue'), 'die strasse'); // wrong
+      s = s.setAnswer(at('la rue'), 'die straße'); // changed: right (no case)
+      s = s.goTo(at('aller')).setAnswer(at('aller'), 'gehen laufen');
+      expect(s.index, at('aller'));
+      final result = gradeTest(s);
+      expect(result.items, hasLength(3));
+      expect(result.correct, 2);
+      final byQ = {for (final i in result.items) i.question: i};
+      expect(byQ['la rue']!.correct, isTrue);
+      expect(byQ['la rue']!.given, 'die straße');
+      expect(byQ['aller']!.correct, isTrue); // separators do not matter
+      expect(byQ['le soleil']!.correct, isFalse); // unanswered = wrong
+      expect(byQ['le soleil']!.given, '');
+      expect(byQ['le soleil']!.answer, answerOf('le soleil'));
+      // results come in test order
+      expect([for (final i in result.items) i.question],
+          [for (final x in s.cards) x.question]);
+    });
+
+    test('case matters when the setting says so', () {
+      final s = createSession(
+              many(1), StudyMode.test,
+              const StudySettings(testCount: 1, caseSensitive: true), null)
+          .setAnswer(0, 'B0');
+      expect(gradeTest(s).correct, 0);
+    });
+
+    test('goTo stays inside the questions', () {
+      final s = startTest(3);
+      expect(s.goTo(9).index, 2);
+      expect(s.goTo(-4).index, 0);
+    });
+
+    test('too few cards is refused with the numbers', () {
+      expect(
+          () => createSession(many(2), StudyMode.test,
+              const StudySettings(testCount: 5), null),
+          throwsA(isA<StudyException>().having(
+              (e) => e.toString(), 'text', allOf(contains('5'), contains('2')))));
     });
   });
 }

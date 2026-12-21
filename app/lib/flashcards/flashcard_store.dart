@@ -1,12 +1,17 @@
-// Flashcard folders and card sets, stored in the notebook container's own
-// table `flashcard_items` (see store/database.dart). Not part of `nodes`.
+// Flashcard folders, card sets and study rounds (kind 'session'), stored in
+// the notebook container's own table `flashcard_items` (see
+// store/database.dart). Not part of `nodes`. Rounds never show up as items
+// of the collection: every listing below leaves kind 'session' out.
 import 'dart:convert';
+
+import 'dart:math';
 
 import 'package:sqlite3/common.dart';
 
 import '../core/ids.dart';
 import '../store/repository.dart';
 import 'learning.dart';
+import 'study_source.dart';
 
 enum FlashcardKind { folder, deck }
 
@@ -41,6 +46,26 @@ class FlashcardItem {
   /// The settings this deck is studied with.
   StudySettings effectiveSettings(StudySettings defaults) =>
       StudySettings.fromJson(settings, defaults);
+}
+
+/// A study round as stored: [session] holds the whole state (see
+/// [StudySession.toJson]); [parentId] is the card set or folder it belongs to,
+/// null for a round over several items.
+class SavedSession {
+  const SavedSession({
+    required this.id,
+    required this.notebookId,
+    required this.parentId,
+    required this.session,
+    required this.updatedAt,
+  });
+  final String id;
+  final String notebookId;
+  final String? parentId;
+  final StudySession session;
+  final int updatedAt;
+
+  StudySource? get source => StudySource.tryFromJson(session.source);
 }
 
 class FlashcardStore {
@@ -81,7 +106,8 @@ class FlashcardStore {
 
   List<FlashcardItem> _select(String nb, String where, [List<Object?> args = const []]) {
     final rows = _db(nb).select(
-        'SELECT * FROM flashcard_items WHERE deleted_at IS NULL AND ($where)',
+        "SELECT * FROM flashcard_items WHERE deleted_at IS NULL "
+        "AND kind <> 'session' AND ($where)",
         args);
     final items = [for (final r in rows) _row(nb, r)];
     items.sort((a, b) {
@@ -326,6 +352,151 @@ class FlashcardStore {
           'WHERE id IN (${ids.map((_) => '?').join(',')})',
           [now, now, ...ids]);
     });
+  }
+
+  // ── Study rounds ──────────────────────────────────────────────────────
+
+  /// The item with [id] in any notebook (ids are unique).
+  FlashcardItem? findItem(String id) {
+    for (final nb in repo.notebooks) {
+      final it = get(nb.id, id);
+      if (it != null) return it;
+    }
+    return null;
+  }
+
+  void _decksBelow(FlashcardItem folder, Map<String, FlashcardItem> out) {
+    for (final c in children(folder.notebookId, folder.id)) {
+      if (c.isFolder) {
+        _decksBelow(c, out);
+      } else {
+        out.putIfAbsent(c.id, () => c);
+      }
+    }
+  }
+
+  /// The card sets a source stands for (folders resolved, each set once).
+  List<FlashcardItem> decksOf(StudySource source) {
+    final out = <String, FlashcardItem>{};
+    for (final it in source.items) {
+      final item = findItem(it.id);
+      if (item == null) {
+        throw const StudyException('A selected deck no longer exists.');
+      }
+      if (item.isFolder) {
+        _decksBelow(item, out);
+      } else {
+        out.putIfAbsent(item.id, () => item);
+      }
+    }
+    return out.values.toList();
+  }
+
+  /// A fresh round (not saved). One card set studies with its own settings,
+  /// anything else with the personal [defaults]. Card ids become
+  /// "deckId:cardId", so equal ids in two sets stay apart.
+  StudySession startSession(
+      StudySource source, StudyMode mode, StudySettings defaults,
+      [Random? random]) {
+    final decks = decksOf(source);
+    final single = source.items.length == 1 && !source.items.first.folder;
+    final settings = single ? decks.first.effectiveSettings(defaults) : defaults;
+    final title = source.items.length == 1 ? findItem(source.items.first.id)!.name : null;
+    return createSession(
+      [
+        for (final d in decks)
+          for (final c in d.cards)
+            FlashCard(id: '${d.id}:${c.id}', front: c.front, back: c.back)
+      ],
+      mode,
+      settings,
+      StudySource(source.items, title: title, deckCount: decks.length).toJson(),
+      random,
+    );
+  }
+
+  SavedSession? _session(String nb, Row r) {
+    try {
+      final session = StudySession.tryFromJson(jsonDecode(r['json'] as String));
+      if (session == null) return null;
+      return SavedSession(
+          id: r['id'] as String,
+          notebookId: nb,
+          parentId: r['parent_id'] as String?,
+          session: session,
+          updatedAt: r['updated_at'] as int);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// All saved rounds of all notebooks, newest first. Damaged ones are left out.
+  List<SavedSession> sessions() {
+    final all = <SavedSession>[];
+    for (final nb in repo.notebooks) {
+      final rows = _db(nb.id).select(
+          "SELECT * FROM flashcard_items WHERE kind = 'session' "
+          'AND deleted_at IS NULL');
+      for (final r in rows) {
+        final s = _session(nb.id, r);
+        if (s != null) all.add(s);
+      }
+    }
+    all.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return all;
+  }
+
+  /// The round of [source] in [mode], if one was started.
+  SavedSession? findSession(StudySource source, StudyMode mode) {
+    for (final s in sessions()) {
+      if (s.session.mode == mode && s.source?.key == source.key) return s;
+    }
+    return null;
+  }
+
+  /// Writes the round; a new one is kept in the notebook of its first item,
+  /// below that item when it is the only one. Pass [existing] to update.
+  SavedSession saveSession(StudySession session, {SavedSession? existing}) {
+    final source = StudySource.tryFromJson(session.source);
+    if (source == null || source.items.isEmpty) {
+      throw const StudyException('This item no longer exists.');
+    }
+    final json = jsonEncode(session.toJson());
+    if (existing != null) {
+      _db(existing.notebookId).execute(
+          'UPDATE flashcard_items SET json=?, updated_at=? WHERE id=?',
+          [json, _now(), existing.id]);
+      return _reload(existing.notebookId, existing.id);
+    }
+    final first = findItem(source.items.first.id);
+    if (first == null) {
+      throw const StudyException('A selected deck no longer exists.');
+    }
+    final id = newId();
+    _db(first.notebookId).execute(
+        'INSERT INTO flashcard_items(id,kind,parent_id,name,json,updated_at) '
+        "VALUES(?,'session',?,?,?,?)",
+        [
+          id,
+          source.items.length == 1 ? first.id : null,
+          source.title ?? '',
+          json,
+          _now()
+        ]);
+    return _reload(first.notebookId, id);
+  }
+
+  SavedSession _reload(String nb, String id) => _session(
+      nb,
+      _db(nb)
+          .select('SELECT * FROM flashcard_items WHERE id = ?', [id]).first)!;
+
+  /// Removes a round (a finished or ended one).
+  void deleteSession(SavedSession s) {
+    final now = _now();
+    _db(s.notebookId).execute(
+        'UPDATE flashcard_items SET deleted_at=?, updated_at=? WHERE id=?',
+        [now, now, s.id]);
   }
 
   /// Name search over all notebooks not in the trash, like Vokora
