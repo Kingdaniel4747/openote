@@ -11,7 +11,7 @@ import '../l10n/app_strings.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
-import '../ui/onote_dialog.dart';
+import '../ui/roomy_buttons.dart';
 import '../ui/text_context_menu.dart';
 import '../ui/toast.dart';
 import 'flashcard_store.dart';
@@ -161,7 +161,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     final title = src?.title ??
         tr(context, (src?.deckCount ?? 0) == 1 ? '{n} deck' : '{n} decks')
             .replaceAll('{n}', '${src?.deckCount ?? 0}');
-    final ok = await showOnoteDialog<bool>(
+    final ok = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const AppText('End study round?'),
@@ -314,16 +314,18 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     _flows = app.flows.list();
     _rounds = !app.flashcardsWritable ? const [] : store.sessions();
     _selected.removeWhere((id, _) => store.findItem(id) == null);
-    return ColoredBox(
-      color: s.canvas,
-      child: LayoutBuilder(builder: (context, c) {
-        final compact = c.maxWidth < 600;
-        return Column(children: [
-          _bar(context, compact),
-          Expanded(child: _body(context, c.maxWidth)),
-          if (_selected.isNotEmpty) _selectionBar(context, compact),
-        ]);
-      }),
+    return RoomyButtons(
+      child: ColoredBox(
+        color: s.canvas,
+        child: LayoutBuilder(builder: (context, c) {
+          final compact = c.maxWidth < 600;
+          return Column(children: [
+            _bar(context, compact),
+            Expanded(child: _body(context, c.maxWidth)),
+            if (_selected.isNotEmpty) _selectionBar(context, compact),
+          ]);
+        }),
+      ),
     );
   }
 
@@ -335,7 +337,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           onTap: onTap,
           child: Container(
             padding: EdgeInsets.symmetric(
-                horizontal: compact ? OnoteSpace.x3 : OnoteSpace.x5),
+                horizontal: compact ? OnoteSpace.x5 : OnoteSpace.x7),
             decoration: BoxDecoration(
                 border: Border(
                     bottom: BorderSide(
@@ -405,7 +407,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: OnoteSpace.x5, vertical: OnoteSpace.x4),
+                  horizontal: OnoteSpace.x6, vertical: OnoteSpace.x5),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.add, size: OnoteIcon.lg, color: scheme.primary),
                 if (!compact) ...[
@@ -425,7 +427,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           horizontal: compact ? OnoteSpace.x5 : OnoteSpace.x8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          height: 48,
+          height: OnoteSize.ribbon,
           child: Row(children: [
             tabs,
             SizedBox(width: compact ? OnoteSpace.x2 : OnoteSpace.x6),
@@ -461,15 +463,16 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     final decks = store.decksOf(_selection).length;
     return Container(
       key: const ValueKey('selection-bar'),
-      padding: const EdgeInsets.symmetric(
-          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x4),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? OnoteSpace.x6 : OnoteSpace.x9,
+          vertical: OnoteSpace.x5),
       decoration: BoxDecoration(
           color: s.chrome, border: Border(top: BorderSide(color: s.border))),
       child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: OnoteSpace.x5,
-          runSpacing: OnoteSpace.x3,
+          spacing: OnoteSpace.x7,
+          runSpacing: OnoteSpace.x5,
           children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
               Text('$decks', style: OnoteType.uiStrong),
@@ -478,7 +481,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             ]),
             Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: OnoteSpace.x3,
+                spacing: OnoteSpace.x4,
+                runSpacing: OnoteSpace.x4,
                 children: [
                   for (final mode in StudyMode.values)
                     OutlinedButton.icon(
@@ -569,14 +573,14 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         children.add(_title(context, folder?.name ?? book.title, raw: true));
         children.add(Text(_counts(context, folders, decks),
             style: OnoteType.small.copyWith(color: s.textSecondary)));
-        children.add(const SizedBox(height: OnoteSpace.x7));
+        children.add(const SizedBox(height: OnoteSpace.x8));
         children.add(items.isEmpty
             ? _empty(context)
             : _grid(width, [for (final i in items) _itemTile(context, i)]));
       }
     }
     return ListView(
-      padding: EdgeInsets.symmetric(horizontal: pad, vertical: OnoteSpace.x8),
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: OnoteSpace.x9),
       children: [
         Center(
           child: ConstrainedBox(
@@ -596,7 +600,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
 
   Widget _title(BuildContext context, String text, {bool raw = false}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: OnoteSpace.x3),
+        padding: const EdgeInsets.only(bottom: OnoteSpace.x7),
         child: raw
             ? Text(text, style: OnoteType.display)
             : AppText(text, style: OnoteType.display),
@@ -636,7 +640,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       if (current != null) ...[sep(), Text(current, style: OnoteType.small)],
     ];
     return Padding(
-      padding: const EdgeInsets.only(bottom: OnoteSpace.x6),
+      padding: const EdgeInsets.only(bottom: OnoteSpace.x7),
       child: Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: OnoteSpace.x3,
@@ -681,9 +685,9 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,
-        mainAxisSpacing: OnoteSpace.x7,
-        crossAxisSpacing: OnoteSpace.x7,
-        mainAxisExtent: 156,
+        mainAxisSpacing: OnoteSpace.x8,
+        crossAxisSpacing: OnoteSpace.x8,
+        mainAxisExtent: 168,
       ),
       children: tiles,
     );
@@ -719,7 +723,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   }
 
   Future<void> _restartRound(SavedSession r) async {
-    final ok = await showOnoteDialog<bool>(
+    final ok = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const AppText('Restart this round?'),
@@ -857,7 +861,7 @@ class _TileState extends State<_Tile> {
             borderRadius: OnoteRadius.xlAll,
             onTap: widget.onTap,
             child: Padding(
-              padding: const EdgeInsets.all(OnoteSpace.x6),
+              padding: const EdgeInsets.all(OnoteSpace.x7),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

@@ -1,6 +1,7 @@
 # Status
 Stand: 21.12.2026
 ## Zuletzt gemacht
+- 21.12.2026: Karteikarten-Design-Runde und Vokora-Bezug entfernt: Format `openote-flashcards` (ZIP und Kartensatz-JSON), keine Vokora-Importe. Einstellungen (inkl. Sync, MCP) in Gruppen mit einheitlicher Schrift, Karteikarten-Knöpfe höher (`RoomyButtons`), Start/Sammlung luftiger, Kartensatz-/Zahnrad-Einstellungen im selben Stil. Branch feat/karteikarten-design (aufbauend auf feat/karteikarten-sync).
 - 21.12.2026: Karteikarten-Sync: Server-Art `flashcard`, automatisches Zusammenführen (`mergeFlashcardJson`), Browser bearbeitet und sendet Karteikarten (nur diese). Branch feat/karteikarten-sync (aufbauend auf feat/karteikarten-flows).
 - 21.12.2026: Karteikarten-Flows: Quellen aus allen Büchern, eigenständige Kartenkopie mit Auswahlgedächtnis, Zeitplan (Erneuerung lokal, Gerätezeit), Neu mischen mit Warnung, Runden in drei Modi, „Deine Flows“ auf dem Start-Tab; keine MCP-Werkzeuge, im Browser nur ansehen und lernen. Branch feat/karteikarten-flows (aufbauend auf feat/karteikarten-mcp).
 - 21.12.2026: Karteikarten-MCP: fünf Werkzeuge (list_flashcards, read_flashcard_deck, create_flashcard_folder, create_flashcard_deck, edit_flashcards) mit Tests, Anleitungsabschnitt, offene Kartensatz-Seite zeigt Änderungen live. Branch feat/karteikarten-mcp (aufbauend auf PR #20).
@@ -14,7 +15,7 @@ Stand: 21.12.2026
 - 17.12.2026: Release v0.8.129 (Sync-Server, Handy-Scan ohne App, MCP u. a.). Jedes Main release baut das Server-Image als `:latest` und `:X.Y.Z`.
 ## Nächste Schritte
 Reihenfolge laut Daniel (17.12.2026 abends):
-1. PRs #20–#23 testen und mergen, dann Release (Server-Image).
+1. PRs #20–#24 mergen, dann Release (Server-Image).
 2. (zurückgestellt 21.12.2026) Stufe 3b: Bearbeiten im Browser, nach den Karteikarten neu entscheiden (Konflikte, offline Bearbeitetes, Werkzeuge).
 3. Hinweis „Als App installieren“ am Handy: noch offen, Daniel fragen, ob er ihn noch will.
 - Daneben: Sync-Server mit zweitem Gerät, dann echte Notizen anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.

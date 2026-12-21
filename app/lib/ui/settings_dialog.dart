@@ -12,6 +12,8 @@ import '../core/test_workspace.dart';
 import 'learning_access_dialog.dart';
 import 'sync_settings_panel.dart';
 import 'onote_dialog.dart';
+import 'roomy_buttons.dart';
+import 'settings_group.dart';
 import 'pen_test_dialog.dart';
 import 'update_dialog.dart';
 
@@ -124,56 +126,18 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     'About': 'Keep Openote up to date or get help.',
   };
 
-  Widget _group(String title, List<Widget> children) => Padding(
-        padding: const EdgeInsets.only(bottom: OnoteSpace.x8),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: OnoteSpace.x4),
-            child: AppText(title, style: OnoteType.uiStrong),
-          ),
-          Material(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: OnoteRadius.lgAll,
-              side: BorderSide(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: OnoteAlpha.borderOnTint)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    children[i],
-                  ],
-                ]),
-          ),
-        ]),
-      );
+  Widget _group(String title, List<Widget> children) =>
+      SettingsGroup(title: title, children: children);
 
-  Widget _label(String title, String? subtitle) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppText(title, style: OnoteType.uiStrong),
-          if (subtitle != null) ...[
-            const SizedBox(height: OnoteSpace.x2),
-            AppText(subtitle,
-                style: OnoteType.small.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ],
-        ],
-      );
+  Widget _label(String title, String? subtitle) =>
+      SettingsLabel(title, help: subtitle);
 
   Widget _row(String title, Widget control, {String? subtitle}) => Padding(
-        padding: const EdgeInsets.all(OnoteSpace.x6),
+        padding: OnoteSpace.settingsRow,
         child: LayoutBuilder(builder: (context, constraints) {
           final label = _label(title, subtitle);
           final field = Semantics(label: tr(context, title), child: control);
-          if (constraints.maxWidth < 440) {
+          if (constraints.maxWidth < 480) {
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -185,7 +149,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           return Row(children: [
             Expanded(child: label),
             const SizedBox(width: OnoteSpace.x8),
-            SizedBox(width: 180, child: field),
+            SizedBox(width: OnoteSize.settingsControlWidth, child: field),
           ]);
         }),
       );
@@ -194,13 +158,15 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           {String? subtitle}) =>
       SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(
-            horizontal: OnoteSpace.x6, vertical: OnoteSpace.x4),
+            horizontal: OnoteSpace.x8, vertical: OnoteSpace.x4),
         title: AppText(title, style: OnoteType.uiStrong),
         subtitle: subtitle == null
             ? null
             : Padding(
                 padding: const EdgeInsets.only(top: OnoteSpace.x2),
-                child: AppText(subtitle, style: OnoteType.small),
+                child: AppText(subtitle,
+                    style: OnoteType.small
+                        .copyWith(color: context.surfaces.textSecondary)),
               ),
         value: value,
         onChanged: onChanged,
@@ -220,8 +186,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                     .withValues(alpha: OnoteAlpha.borderOnTint)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: OnoteSpace.x5),
+            padding: const EdgeInsets.symmetric(horizontal: OnoteSpace.x6),
             child: DropdownButton<T>(
+              itemHeight: OnoteSize.buttonRoomy + OnoteSpace.x2,
               key: key,
               value: value,
               isExpanded: true,
@@ -241,7 +208,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       );
 
   Widget _themePicker() => Padding(
-        padding: const EdgeInsets.all(OnoteSpace.x6),
+        padding: const EdgeInsets.symmetric(
+            horizontal: OnoteSpace.x6, vertical: OnoteSpace.x7),
         child: Row(children: [
           for (final (mode, label, icon) in [
             (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
@@ -252,10 +220,12 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             if (mode != ThemeMode.system) const SizedBox(width: OnoteSpace.x4),
             Expanded(
                 child: Semantics(
-              selected: (app.themeMode == mode && app.midnight == (label == 'Midnight')),
+              selected: (app.themeMode == mode &&
+                  app.midnight == (label == 'Midnight')),
               button: true,
               child: Material(
-                color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
+                color: (app.themeMode == mode &&
+                        app.midnight == (label == 'Midnight'))
                     ? Theme.of(context)
                         .colorScheme
                         .primary
@@ -265,7 +235,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   borderRadius: OnoteRadius.mdAll,
                   side: BorderSide(
                       width: 2,
-                      color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
+                      color: (app.themeMode == mode &&
+                              app.midnight == (label == 'Midnight'))
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context)
                               .colorScheme
@@ -274,21 +245,25 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  key: ValueKey('settings-theme-${label == 'Midnight' ? 'midnight' : mode.name}'),
-                  onTap: () => app.setThemeMode(mode, midnight: label == 'Midnight'),
+                  key: ValueKey(
+                      'settings-theme-${label == 'Midnight' ? 'midnight' : mode.name}'),
+                  onTap: () =>
+                      app.setThemeMode(mode, midnight: label == 'Midnight'),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: OnoteSpace.x4, vertical: OnoteSpace.x6),
+                        horizontal: OnoteSpace.x2, vertical: OnoteSpace.x7),
                     child: Column(children: [
                       Icon(icon,
                           size: 24,
-                          color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
+                          color: (app.themeMode == mode &&
+                                  app.midnight == (label == 'Midnight'))
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(height: OnoteSpace.x4),
                       AppText(label,
                           style: OnoteType.uiStrong.copyWith(
-                              color: (app.themeMode == mode && app.midnight == (label == 'Midnight'))
+                              color: (app.themeMode == mode &&
+                                      app.midnight == (label == 'Midnight'))
                                   ? Theme.of(context).colorScheme.primary
                                   : Theme.of(context).colorScheme.onSurface),
                           textAlign: TextAlign.center),
@@ -308,7 +283,11 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   'Interface language',
                   _select(
                       app.interfaceLanguage,
-                      [('system', 'System default'), ('en', 'English'), ('de', 'Deutsch')],
+                      [
+                        ('system', 'System default'),
+                        ('en', 'English'),
+                        ('de', 'Deutsch')
+                      ],
                       app.setInterfaceLanguage)),
             ]),
             _group('Interface size', [
@@ -316,24 +295,37 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 valueListenable: app.interfaceScale,
                 builder: (context, scale, _) {
                   final actual = InterfaceScale.actualOf(context);
-                  return Column(children: [
-                    _select(
-                      scale,
-                      [for (final value in AppState.interfaceScales)
-                        (value, interfaceScaleLabel(value))],
-                      app.setInterfaceScale,
-                    ),
-                    if (actual < scale)
-                      Text(tr(context, 'Showing {size}: this window is too small for more.')
-                          .replaceFirst('{size}', interfaceScaleLabel(actual))),
-                  ]);
+                  return Padding(
+                      padding: OnoteSpace.settingsRow,
+                      child: Column(children: [
+                        _select(
+                          scale,
+                          [
+                            for (final value in AppState.interfaceScales)
+                              (value, interfaceScaleLabel(value))
+                          ],
+                          app.setInterfaceScale,
+                        ),
+                        if (actual < scale)
+                          Padding(
+                            padding: const EdgeInsets.only(top: OnoteSpace.x5),
+                            child: AppText(
+                                tr(context,
+                                        'Showing {size}: this window is too small for more.')
+                                    .replaceFirst(
+                                        '{size}', interfaceScaleLabel(actual)),
+                                style: OnoteType.small.copyWith(
+                                    color: context.surfaces.textSecondary)),
+                          ),
+                      ]));
                 },
               ),
             ]),
             _group('Theme', [
               _themePicker(),
               Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: OnoteSpace.x8, vertical: OnoteSpace.x5),
                   child: AppText(
                       'System follows the light or dark appearance in Windows.',
                       style: OnoteType.small.copyWith(
@@ -365,11 +357,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   'Pen and touch test',
                   OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 44)),
+                          minimumSize: const Size(0, OnoteSize.buttonRoomy)),
                       onPressed: () => showPenTestDialog(context, app),
                       child: const AppText('Open test')),
-                  subtitle:
-                      'See what your pen, finger and buttons report.'),
+                  subtitle: 'See what your pen, finger and buttons report.'),
             ]),
             _group('Writing assistance', [
               _row(
@@ -387,28 +378,31 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                       ? 'Suggest spelling checks for handwriting. Recognition can make mistakes.'
                       : 'Turn on spell check to check handwriting too.'),
             ]),
-            if (!kIsWeb) _group('Windows language support', [
-              Padding(
-                padding: const EdgeInsets.all(OnoteSpace.x6),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const AppText(
-                          'Local Windows language packs are required. No notes are uploaded.',
-                          style: OnoteType.small),
-                      const SizedBox(height: OnoteSpace.x4),
-                      TextButton.icon(
-                          style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 44)),
-                          onPressed: _checkingLanguage ? null : _checkLanguage,
-                          icon: const Icon(Icons.spellcheck, size: 20),
-                          label: const AppText('Check language support')),
-                      if (app.writingServiceProblem != null)
-                        AppText(app.writingServiceProblem!,
+            if (!kIsWeb)
+              _group('Windows language support', [
+                Padding(
+                  padding: OnoteSpace.settingsRow,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const AppText(
+                            'Local Windows language packs are required. No notes are uploaded.',
                             style: OnoteType.small),
-                    ]),
-              ),
-            ]),
+                        const SizedBox(height: OnoteSpace.x6),
+                        TextButton.icon(
+                            style: TextButton.styleFrom(
+                                minimumSize:
+                                    const Size(0, OnoteSize.buttonRoomy)),
+                            onPressed:
+                                _checkingLanguage ? null : _checkLanguage,
+                            icon: const Icon(Icons.spellcheck, size: 20),
+                            label: const AppText('Check language support')),
+                        if (app.writingServiceProblem != null)
+                          AppText(app.writingServiceProblem!,
+                              style: OnoteType.small),
+                      ]),
+                ),
+              ]),
           ],
         'Navigation' => [
             _group('Sections', [
@@ -423,7 +417,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             ]),
             _group('Page movement', [
               Padding(
-                padding: const EdgeInsets.all(OnoteSpace.x6),
+                padding: OnoteSpace.settingsRow,
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -439,14 +433,16 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                           semanticFormatterCallback: (value) =>
                               '${value.toStringAsFixed(1)}×',
                           onChanged: app.setPanSensitivity),
-                      Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const AppText('Slower', style: OnoteType.small),
-                            Text('${app.panSensitivity.toStringAsFixed(1)}×',
-                                style: OnoteType.uiStrong),
-                            const AppText('Faster', style: OnoteType.small),
-                          ]),
+                      Row(children: [
+                        const Expanded(
+                            child: AppText('Slower', style: OnoteType.small)),
+                        Text('${app.panSensitivity.toStringAsFixed(1)}×',
+                            style: OnoteType.uiStrong),
+                        const Expanded(
+                            child: AppText('Faster',
+                                style: OnoteType.small,
+                                textAlign: TextAlign.end)),
+                      ]),
                     ]),
               ),
             ]),
@@ -455,22 +451,20 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           ],
         'MCP connection' => [LearningConnectionPanel(access: app.learning)],
         'Sync server' => [
-            if (kDebugMode && !kIsWeb) ...[
-              _switch(
-                  'Test folder (development only)',
-                  _testFolder ?? TestWorkspace.active,
-                  (on) async {
-                    await TestWorkspace.choose(on);
-                    if (mounted) setState(() => _testFolder = on);
-                  },
-                  subtitle: (_testFolder ?? TestWorkspace.active) ==
-                          TestWorkspace.active
-                      ? (TestWorkspace.active
-                          ? 'Active: notes and sync use Documents\\Openote Test.'
-                          : 'Use Documents\\Openote Test instead of your notes.')
-                      : 'Restart Openote to switch folders.'),
-              const SizedBox(height: OnoteSpace.x6),
-            ],
+            if (kDebugMode && !kIsWeb)
+              SettingsGroup(children: [
+                _switch('Test folder (development only)',
+                    _testFolder ?? TestWorkspace.active, (on) async {
+                  await TestWorkspace.choose(on);
+                  if (mounted) setState(() => _testFolder = on);
+                },
+                    subtitle: (_testFolder ?? TestWorkspace.active) ==
+                            TestWorkspace.active
+                        ? (TestWorkspace.active
+                            ? 'Active: notes and sync use Documents\\Openote Test.'
+                            : 'Use Documents\\Openote Test instead of your notes.')
+                        : 'Restart Openote to switch folders.'),
+              ]),
             if (app.sync case final sync?)
               SyncSettingsPanel(sync: sync)
             else
@@ -498,27 +492,28 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         _ => [
             _group('Updates', [
               Padding(
-                padding: const EdgeInsets.all(OnoteSpace.x6),
+                padding: OnoteSpace.settingsRow,
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text('Openote $kAppVersion',
-                          style: OnoteType.title),
-                      const SizedBox(height: OnoteSpace.x5),
+                          style: OnoteType.uiStrong),
+                      const SizedBox(height: OnoteSpace.x6),
                       if (kIsWeb)
                         // The browser view comes with the server image.
                         const AppText(
                             'The browser view is updated with the server: run docker compose pull, then docker compose up -d.',
                             style: OnoteType.small)
                       else
-                      OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 44)),
-                          onPressed: _checking ? null : _checkNow,
-                          icon: const Icon(Icons.refresh, size: 20),
-                          label: AppText(_checking
-                              ? 'Checking for updates…'
-                              : 'Check for updates')),
+                        OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                                minimumSize:
+                                    const Size(0, OnoteSize.buttonRoomy)),
+                            onPressed: _checking ? null : _checkNow,
+                            icon: const Icon(Icons.refresh, size: 20),
+                            label: AppText(_checking
+                                ? 'Checking for updates…'
+                                : 'Check for updates')),
                       if (_updateNote != null)
                         Padding(
                             padding: const EdgeInsets.only(top: OnoteSpace.x4),
@@ -529,14 +524,19 @@ class _SettingsDialogState extends State<_SettingsDialog> {
             ]),
             _group('Help and feedback', [
               ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: OnoteSpace.x8, vertical: OnoteSpace.x2),
                   leading: const Icon(Icons.new_releases_outlined),
-                  title: const AppText("What's new", style: OnoteType.ui),
+                  title: const AppText("What's new", style: OnoteType.uiStrong),
                   trailing: const Icon(Icons.open_in_new, size: 16),
                   onTap: () => PlatformOpen.url(
                       'https://github.com/$kUpdateRepository/releases')),
               ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: OnoteSpace.x8, vertical: OnoteSpace.x2),
                   leading: const Icon(Icons.bug_report_outlined),
-                  title: const AppText('Report a bug', style: OnoteType.ui),
+                  title:
+                      const AppText('Report a bug', style: OnoteType.uiStrong),
                   trailing: const Icon(Icons.open_in_new, size: 16),
                   onTap: () => PlatformOpen.url(
                       'https://github.com/$kUpdateRepository/issues/new')),
@@ -549,11 +549,11 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant));
 
   Widget _navigation() => ListView(
-        padding: const EdgeInsets.all(OnoteSpace.x5),
+        padding: const EdgeInsets.all(OnoteSpace.x6),
         children: [
           for (final entry in _shown.entries)
             Padding(
-              padding: const EdgeInsets.only(bottom: OnoteSpace.x2),
+              padding: const EdgeInsets.only(bottom: OnoteSpace.x3),
               child: Semantics(
                 selected: _category == entry.key,
                 button: true,
@@ -570,7 +570,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                     borderRadius: OnoteRadius.mdAll,
                     onTap: () => _chooseCategory(entry.key),
                     child: Padding(
-                      padding: const EdgeInsets.all(OnoteSpace.x5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x6),
                       child: Row(children: [
                         Icon(entry.value,
                             size: 20,
@@ -600,17 +601,19 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
-        builder: (context, _) => Dialog(
+        builder: (context, _) => RoomyButtons(
+            child: Dialog(
           insetPadding: const EdgeInsets.all(OnoteSpace.x8),
           clipBehavior: Clip.antiAlias,
           child: SizedBox(
-            width: 880,
-            height: 640,
+            width: OnoteSize.settingsDialogWidth,
+            height: OnoteSize.settingsDialogHeight,
             child: LayoutBuilder(builder: (context, constraints) {
-              final compact = constraints.maxWidth < 700;
+              final compact = constraints.maxWidth < 720;
               return Column(children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
+                  padding: const EdgeInsets.fromLTRB(OnoteSpace.x9,
+                      OnoteSpace.x6, OnoteSpace.x6, OnoteSpace.x6),
                   child: Row(children: [
                     const Expanded(
                         child: AppText('Settings', style: OnoteType.headline)),
@@ -623,7 +626,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 const Divider(height: 1),
                 if (compact)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                    padding: const EdgeInsets.all(OnoteSpace.x7),
                     child: Semantics(
                       label: tr(context, 'Settings category'),
                       child: _select(
@@ -642,7 +645,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                       if (!compact) ...[
-                        SizedBox(width: 208, child: _navigation()),
+                        SizedBox(
+                            width: OnoteSize.settingsNavWidth,
+                            child: _navigation()),
                         const VerticalDivider(width: 1),
                       ],
                       Expanded(
@@ -652,12 +657,13 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                               child: ListView(
                                 controller: _contentScroll,
                                 key: ValueKey('settings-content-$_category'),
-                                padding: const EdgeInsets.all(OnoteSpace.x8),
+                                padding: EdgeInsets.all(
+                                    compact ? OnoteSpace.x7 : OnoteSpace.x9),
                                 children: [
                                   AppText(_category, style: OnoteType.headline),
-                                  const SizedBox(height: OnoteSpace.x4),
+                                  const SizedBox(height: OnoteSpace.x3),
                                   _hint(_descriptions[_category]!),
-                                  const SizedBox(height: OnoteSpace.x8),
+                                  const SizedBox(height: OnoteSpace.x9),
                                   ..._content(),
                                 ],
                               ))),
@@ -665,7 +671,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 const Divider(height: 1),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: OnoteSpace.x8, vertical: OnoteSpace.x5),
+                      horizontal: OnoteSpace.x9, vertical: OnoteSpace.x6),
                   child: Row(children: [
                     Icon(Icons.save_outlined,
                         size: 16,
@@ -679,6 +685,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ]);
             }),
           ),
-        ),
+        )),
       );
 }

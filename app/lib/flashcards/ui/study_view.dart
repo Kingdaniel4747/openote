@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/onote_theme.dart' show OnoteColors;
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/text_context_menu.dart';
 import '../flashcard_store.dart';
 import '../learning.dart';
@@ -174,7 +174,7 @@ class _StudyViewState extends State<StudyView> {
       required String cancel,
       required String ok}) async {
     final s = context.surfaces;
-    final r = await showOnoteDialog<bool>(
+    final r = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: AppText(title),

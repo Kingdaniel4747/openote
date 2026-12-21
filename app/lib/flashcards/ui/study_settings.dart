@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
+import '../../ui/settings_group.dart';
 import '../../ui/text_context_menu.dart';
 import '../learning.dart';
 
@@ -28,7 +29,7 @@ Future<StudySettings?> showStudySettingsDialog(
   String saveLabel = 'Save',
   List<StudyDialogAction> actions = const [],
 }) =>
-    showOnoteDialog<StudySettings>(
+    showRoomyDialog<StudySettings>(
       context: context,
       builder: (_) => _StudySettingsDialog(
           title: title,
@@ -75,95 +76,113 @@ class _StudySettingsDialogState extends State<_StudySettingsDialog> {
   @override
   Widget build(BuildContext context) {
     final s = context.surfaces;
+    Widget help(String text) => Padding(
+          padding: const EdgeInsets.only(top: OnoteSpace.x4),
+          child: AppText(text,
+              style: OnoteType.small.copyWith(color: s.textSecondary)),
+        );
+    Widget row(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: OnoteSpace.x6, vertical: OnoteSpace.x6),
+        child: child);
     return AlertDialog(
-      title: AppText(widget.title),
+      title: AppText(widget.title, style: OnoteType.headline),
       content: SizedBox(
-        width: 400,
+        width: OnoteSize.dialogFormWidth,
         child: SingleChildScrollView(
           child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.subtitle != null) ...[
-                  AppText(widget.subtitle!,
-                      style: OnoteType.small.copyWith(color: s.textSecondary)),
-                  const SizedBox(height: OnoteSpace.x6),
-                ],
-                DropdownButtonFormField<StudyDirection>(
-                  initialValue: _value.direction,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: tr(context, 'Study direction')),
-                  items: [
-                    for (final (d, label) in [
-                      (StudyDirection.front, 'Front → back'),
-                      (StudyDirection.back, 'Back → front'),
-                      (StudyDirection.random, 'Both directions mixed'),
-                    ])
-                      DropdownMenuItem(value: d, child: AppText(label)),
-                  ],
-                  onChanged: (d) => setState(
-                      () => _value = _value.copyWith(direction: d)),
-                ),
-                const SizedBox(height: OnoteSpace.x2),
-                AppText(
-                    'For example: French on the front, English on the back.',
-                    style: OnoteType.caption.copyWith(color: s.textSecondary)),
-                const SizedBox(height: OnoteSpace.x6),
-                TextField(
-                  contextMenuBuilder: onoteDefaultTextContextMenu,
-                  controller: _count,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                      labelText: tr(context, 'Cards in the vocabulary test'),
-                      errorText: _countInvalid ? '1 – 5000' : null),
-                  onChanged: _setCount,
-                ),
-                const SizedBox(height: OnoteSpace.x4),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  dense: true,
-                  value: _value.caseSensitive,
-                  title: const AppText('Match upper and lower case'),
-                  onChanged: (v) => setState(
-                      () => _value = _value.copyWith(caseSensitive: v ?? false)),
-                ),
-                const SizedBox(height: OnoteSpace.x4),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.shuffle,
-                      size: OnoteIcon.sm, color: s.textSecondary),
-                  const SizedBox(width: OnoteSpace.x4),
-                  Expanded(
-                    child: AppText(
-                        'Cards are always shuffled. Commas, full stops, semicolons and extra spaces do not affect the score.',
+                if (widget.subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: OnoteSpace.x7),
+                    child: AppText(widget.subtitle!,
                         style:
                             OnoteType.small.copyWith(color: s.textSecondary)),
                   ),
-                ]),
-                for (final a in widget.actions) ...[
-                  const SizedBox(height: OnoteSpace.x6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                        icon: Icon(a.icon, size: OnoteIcon.md),
-                        label: AppText(a.label),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          a.run();
-                        }),
-                  ),
-                  if (a.hint != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: OnoteSpace.x2),
-                      child: AppText(a.hint!,
-                          style: OnoteType.caption
-                              .copyWith(color: s.textSecondary)),
-                    ),
-                ],
+                SettingsGroup(
+                    gap: widget.actions.isEmpty ? OnoteSpace.x0 : OnoteSpace.x7,
+                    children: [
+                      row(Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DropdownButtonFormField<StudyDirection>(
+                              initialValue: _value.direction,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                  labelText: tr(context, 'Study direction')),
+                              items: [
+                                for (final (d, label) in [
+                                  (StudyDirection.front, 'Front → back'),
+                                  (StudyDirection.back, 'Back → front'),
+                                  (StudyDirection.random,
+                                      'Both directions mixed'),
+                                ])
+                                  DropdownMenuItem(
+                                      value: d, child: AppText(label)),
+                              ],
+                              onChanged: (d) => setState(
+                                  () => _value = _value.copyWith(direction: d)),
+                            ),
+                            help(
+                                'For example: French on the front, English on the back.'),
+                          ])),
+                      row(TextField(
+                        contextMenuBuilder: onoteDefaultTextContextMenu,
+                        controller: _count,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                            labelText:
+                                tr(context, 'Cards in the vocabulary test'),
+                            errorText: _countInvalid ? '1 – 5000' : null),
+                        onChanged: _setCount,
+                      )),
+                      CheckboxListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: OnoteSpace.x6, vertical: OnoteSpace.x3),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _value.caseSensitive,
+                        title: const AppText('Match upper and lower case',
+                            style: OnoteType.uiStrong),
+                        onChanged: (v) => setState(() =>
+                            _value = _value.copyWith(caseSensitive: v ?? false)),
+                      ),
+                      row(Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.shuffle,
+                                size: OnoteIcon.md, color: s.textSecondary),
+                            const SizedBox(width: OnoteSpace.x5),
+                            Expanded(
+                              child: AppText(
+                                  'Cards are always shuffled. Commas, full stops, semicolons and extra spaces do not affect the score.',
+                                  style: OnoteType.small
+                                      .copyWith(color: s.textSecondary)),
+                            ),
+                          ])),
+                    ]),
+                if (widget.actions.isNotEmpty)
+                  SettingsGroup(gap: OnoteSpace.x0, children: [
+                    for (final a in widget.actions)
+                      row(Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OutlinedButton.icon(
+                                icon: Icon(a.icon, size: OnoteIcon.lg),
+                                label: AppText(a.label),
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                  a.run();
+                                }),
+                            if (a.hint != null) help(a.hint!),
+                          ])),
+                  ]),
               ]),
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+          OnoteSpace.x9, OnoteSpace.x3, OnoteSpace.x9, OnoteSpace.x8),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),

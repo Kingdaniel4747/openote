@@ -239,9 +239,9 @@ class _DeckViewState extends State<DeckView> {
           tr(context, '{n} cards')
               .replaceAll('{n}', '${widget.deck.cards.length}'),
           style: OnoteType.small.copyWith(color: s.textSecondary)),
-      const SizedBox(height: OnoteSpace.x7),
+      const SizedBox(height: OnoteSpace.x8),
       ModeButtonGrid(activeModes: widget.activeModes, onStart: _begin),
-      const SizedBox(height: OnoteSpace.x9),
+      const SizedBox(height: OnoteSpace.x9 + OnoteSpace.x6),
       Row(children: [
         const AppText('Cards', style: OnoteType.headline),
         const SizedBox(width: OnoteSpace.x4),
@@ -413,7 +413,7 @@ class _DeckViewState extends State<DeckView> {
     return Container(
       key: ValueKey('card-row-${_rows[i].id}'),
       padding: const EdgeInsets.symmetric(
-          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x4),
+          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x5),
       decoration: BoxDecoration(
           border: Border(top: BorderSide(color: s.border))),
       child: stacked
@@ -459,8 +459,8 @@ class ModeButtonGrid extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 760 ? 4 : 2;
-      final w = (c.maxWidth - (cols - 1) * OnoteSpace.x5) / cols;
-      return Wrap(spacing: OnoteSpace.x5, runSpacing: OnoteSpace.x5, children: [
+      final w = (c.maxWidth - (cols - 1) * OnoteSpace.x6) / cols;
+      return Wrap(spacing: OnoteSpace.x6, runSpacing: OnoteSpace.x6, children: [
         for (final mode in StudyMode.values)
           SizedBox(
             width: w,
@@ -474,7 +474,7 @@ class ModeButtonGrid extends StatelessWidget {
                 borderRadius: OnoteRadius.xlAll,
                 onTap: () => onStart(mode),
                 child: Padding(
-                  padding: const EdgeInsets.all(OnoteSpace.x5),
+                  padding: const EdgeInsets.all(OnoteSpace.x6),
                   child: Row(children: [
                     Container(
                       width: 36,

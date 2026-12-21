@@ -191,6 +191,13 @@ abstract final class OnoteSpace {
 
   /// A list row inside a panel: comfortable to hit, tight enough to scan.
   static const row = EdgeInsets.symmetric(horizontal: x5, vertical: x3);
+
+  /// A row inside a settings group: a title, its help line and a control with
+  /// room to breathe.
+  static const settingsRow = EdgeInsets.symmetric(horizontal: x8, vertical: x7);
+
+  /// Padding of the roomy buttons ([OnoteSize.buttonRoomy]).
+  static const controlRoomy = EdgeInsets.symmetric(horizontal: x8, vertical: x5);
 }
 
 /// State overlay opacities (style guide §3.7).
@@ -246,6 +253,20 @@ abstract final class OnoteSize {
   /// Default button height; [buttonCompact] for dense toolbars.
   static const button = 32.0;
   static const buttonCompact = 28.0;
+
+  /// Buttons on the flashcards page and in settings: easy to hit, clearly
+  /// buttons.
+  static const buttonRoomy = 44.0;
+
+  /// Settings dialog: whole dialog, category list, and the control column of
+  /// a row.
+  static const settingsDialogWidth = 960.0;
+  static const settingsDialogHeight = 700.0;
+  static const settingsNavWidth = 232.0;
+  static const settingsControlWidth = 220.0;
+
+  /// Content width of a form dialog (study settings, flow editor).
+  static const dialogFormWidth = 480.0;
   static const ribbon = 60.0;
   static const ribbonCompact = 44.0;
   static const ribbonLabelWidth = 1280.0;

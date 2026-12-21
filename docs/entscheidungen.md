@@ -69,3 +69,4 @@
 - Flows: Erneuerung lokal und Gerätezeit statt Server und IANA-Zone, Grund: kein Server nötig, kein neues Paket (21.12.2026).
 - Karteikarten-Konflikte automatisch wie Notizseiten statt Auswahl wie Vokora, Grund: kein Dialog, nichts geht verloren (Daniel, 21.12.2026).
 - Keine Vokora-Kompatibilität (Formate, Import), nur eigene Formate (`openote-flashcards`); Grund: Daniel will nichts mehr mit Vokora zu tun haben (21.12.2026).
+- Einstellungen und Karteikarten: ein gemeinsames Gruppen-Muster (3 Schriftstufen: Überschrift, Zeilentitel, Hilfetext) und eine höhere Knopfgröße (44 px) nur dort, nicht global, Grund: Daniel fand beides zu schmal und zu zusammengepresst (21.12.2026).
