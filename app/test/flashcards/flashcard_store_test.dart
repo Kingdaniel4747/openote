@@ -347,4 +347,50 @@ void main() {
       expect(store.sessions(), isEmpty);
     });
   });
+
+  group('sync rows', () {
+    test('syncRows lists every row with parsed json, deleted ones too', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final f = store.createFolder(a, null, 'F');
+      final d = store.createDeck(a, f.id, 'D');
+      final gone = store.createDeck(a, null, 'Gone');
+      store.delete(gone);
+      final rows = store.syncRows(a);
+      expect(rows.keys, containsAll([f.id, d.id, gone.id]));
+      expect(rows[d.id]!['kind'], 'deck');
+      expect(rows[d.id]!['parentId'], f.id);
+      expect(rows[d.id]!['json'], isA<Map>());
+      expect(rows[d.id]!['deletedAt'], isNull);
+      expect(rows[gone.id]!['deletedAt'], isNotNull);
+      expect(store.syncRows(b), isEmpty);
+    });
+
+    test('applySyncedRow inserts, replaces and keeps tombstones', () {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final d = store.createDeck(a, null, 'D');
+      final row = Map<String, dynamic>.of(store.syncRows(a)[d.id]!);
+      row['name'] = 'Renamed';
+      row['json'] = {
+        'cards': [
+          {'id': 'c1', 'front': 'Haus', 'back': 'house'}
+        ],
+        'settings': {}
+      };
+      row['updatedAt'] = 99;
+      store.applySyncedRow(a, d.id, row);
+      final got = store.get(a, d.id)!;
+      expect((got.name, got.cards.single.front, got.updatedAt), ('Renamed', 'Haus', 99));
+
+      store.applySyncedRow(b, 'new-id', {
+        'kind': 'folder', 'parentId': null, 'name': 'Elsewhere',
+        'json': <String, dynamic>{}, 'updatedAt': 5, 'deletedAt': null,
+      });
+      expect(store.get(b, 'new-id')!.name, 'Elsewhere');
+
+      row['deletedAt'] = 120;
+      store.applySyncedRow(a, d.id, row);
+      expect(store.get(a, d.id), isNull);
+      expect(store.syncRows(a)[d.id]!['deletedAt'], 120);
+    });
+  });
 }

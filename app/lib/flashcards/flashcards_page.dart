@@ -1,8 +1,9 @@
-// The flashcard collection as a whole page in the content area (Vokora's
-// "Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
+// The flashcard collection as a whole page in the content area
+// ("Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
 // folders and card sets. Opened from the navigator's "Flashcards" button.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/ids.dart';
@@ -10,7 +11,7 @@ import '../l10n/app_strings.dart';
 import '../model/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
-import '../ui/onote_dialog.dart';
+import '../ui/roomy_buttons.dart';
 import '../ui/text_context_menu.dart';
 import '../ui/toast.dart';
 import 'flashcard_store.dart';
@@ -80,7 +81,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   }
 
   bool _renewDue() {
-    if (app.readOnly) return false;
+    if (!app.flashcardsWritable) return false;
     try {
       return app.flows.renewDue() > 0;
     } catch (_) {
@@ -110,7 +111,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   void _startStudy(StudySource source, StudyMode mode, {bool restart = false}) {
     try {
       _renewDue();
-      final existing = app.readOnly ? null : store.findSession(source, mode);
+      final existing = !app.flashcardsWritable ? null : store.findSession(source, mode);
       if (existing != null && !restart) {
         _openSaved(existing);
         return;
@@ -120,7 +121,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           ? _flowSession(flowId, mode)
           : store.startSession(source, mode, app.flashcardDefaults);
       final saved =
-          app.readOnly ? null : store.saveSession(session, existing: existing);
+          !app.flashcardsWritable ? null : store.saveSession(session, existing: existing);
       setState(() => _study = _Active(session, saved));
     } on StudyException catch (e) {
       ScaffoldMessenger.of(context).showToast(SnackBar(
@@ -160,7 +161,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     final title = src?.title ??
         tr(context, (src?.deckCount ?? 0) == 1 ? '{n} deck' : '{n} decks')
             .replaceAll('{n}', '${src?.deckCount ?? 0}');
-    final ok = await showOnoteDialog<bool>(
+    final ok = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const AppText('End study round?'),
@@ -249,14 +250,17 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
 
   Future<void> _defaults() async {
     final value = await showStudySettingsDialog(context,
-        actions: [
-          StudyDialogAction('Export collection', Icons.file_upload_outlined,
-              () => exportCollection(context, app),
-              hint: 'All folders and decks in one ZIP file.'),
-          StudyDialogAction('Import ZIP', Icons.file_download_outlined,
-              () => importCollection(context, app,
-                  onDone: () => setState(() {}))),
-        ],
+        // File dialogs (ZIP) do not exist in the browser view.
+        actions: kIsWeb
+            ? const []
+            : [
+                StudyDialogAction('Export collection', Icons.file_upload_outlined,
+                    () => exportCollection(context, app),
+                    hint: 'All folders and decks in one ZIP file.'),
+                StudyDialogAction('Import ZIP', Icons.file_download_outlined,
+                    () => importCollection(context, app,
+                        onDone: () => setState(() {}))),
+              ],
         title: 'Your study defaults',
         subtitle: 'For new decks and collections studied together.',
         saveLabel: 'Save defaults',
@@ -301,25 +305,27 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         store: store,
         session: study.session,
         saved: study.saved,
-        persist: !app.readOnly,
+        persist: app.flashcardsWritable,
         onExit: () => setState(() => _study = null),
         onRestart: () => _restartStudy(study),
       );
     }
     _renewDue();
     _flows = app.flows.list();
-    _rounds = app.readOnly ? const [] : store.sessions();
+    _rounds = !app.flashcardsWritable ? const [] : store.sessions();
     _selected.removeWhere((id, _) => store.findItem(id) == null);
-    return ColoredBox(
-      color: s.canvas,
-      child: LayoutBuilder(builder: (context, c) {
-        final compact = c.maxWidth < 600;
-        return Column(children: [
-          _bar(context, compact),
-          Expanded(child: _body(context, c.maxWidth)),
-          if (_selected.isNotEmpty) _selectionBar(context, compact),
-        ]);
-      }),
+    return RoomyButtons(
+      child: ColoredBox(
+        color: s.canvas,
+        child: LayoutBuilder(builder: (context, c) {
+          final compact = c.maxWidth < 600;
+          return Column(children: [
+            _bar(context, compact),
+            Expanded(child: _body(context, c.maxWidth)),
+            if (_selected.isNotEmpty) _selectionBar(context, compact),
+          ]);
+        }),
+      ),
     );
   }
 
@@ -331,7 +337,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           onTap: onTap,
           child: Container(
             padding: EdgeInsets.symmetric(
-                horizontal: compact ? OnoteSpace.x3 : OnoteSpace.x5),
+                horizontal: compact ? OnoteSpace.x5 : OnoteSpace.x7),
             decoration: BoxDecoration(
                 border: Border(
                     bottom: BorderSide(
@@ -381,7 +387,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         ),
       ),
     );
-    final create = app.readOnly
+    final create = !app.flashcardsWritable
         ? const SizedBox.shrink()
         : PopupMenuButton<String>(
             tooltip: tr(context, 'Create'),
@@ -401,7 +407,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: OnoteSpace.x5, vertical: OnoteSpace.x4),
+                  horizontal: OnoteSpace.x6, vertical: OnoteSpace.x5),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.add, size: OnoteIcon.lg, color: scheme.primary),
                 if (!compact) ...[
@@ -421,7 +427,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           horizontal: compact ? OnoteSpace.x5 : OnoteSpace.x8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          height: 48,
+          height: OnoteSize.ribbon,
           child: Row(children: [
             tabs,
             SizedBox(width: compact ? OnoteSpace.x2 : OnoteSpace.x6),
@@ -429,7 +435,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
               const Spacer()
             else
               Expanded(child: Center(child: field)),
-            if (!app.readOnly)
+            if (app.flashcardsWritable)
               IconButton(
                   tooltip: tr(context, 'Your study defaults'),
                   icon: const Icon(Icons.settings_outlined, size: OnoteIcon.lg),
@@ -450,22 +456,23 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     );
   }
 
-  /// Vokora's study bar: the ticked card sets / folders, one button per mode.
+  /// Study bar: the ticked card sets / folders, one button per mode.
   Widget _selectionBar(BuildContext context, bool compact) {
     final s = context.surfaces;
     final scheme = Theme.of(context).colorScheme;
     final decks = store.decksOf(_selection).length;
     return Container(
       key: const ValueKey('selection-bar'),
-      padding: const EdgeInsets.symmetric(
-          horizontal: OnoteSpace.x6, vertical: OnoteSpace.x4),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? OnoteSpace.x6 : OnoteSpace.x9,
+          vertical: OnoteSpace.x5),
       decoration: BoxDecoration(
           color: s.chrome, border: Border(top: BorderSide(color: s.border))),
       child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: OnoteSpace.x5,
-          runSpacing: OnoteSpace.x3,
+          spacing: OnoteSpace.x7,
+          runSpacing: OnoteSpace.x5,
           children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
               Text('$decks', style: OnoteType.uiStrong),
@@ -474,7 +481,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             ]),
             Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: OnoteSpace.x3,
+                spacing: OnoteSpace.x4,
+                runSpacing: OnoteSpace.x4,
                 children: [
                   for (final mode in StudyMode.values)
                     OutlinedButton.icon(
@@ -565,14 +573,14 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         children.add(_title(context, folder?.name ?? book.title, raw: true));
         children.add(Text(_counts(context, folders, decks),
             style: OnoteType.small.copyWith(color: s.textSecondary)));
-        children.add(const SizedBox(height: OnoteSpace.x7));
+        children.add(const SizedBox(height: OnoteSpace.x8));
         children.add(items.isEmpty
             ? _empty(context)
             : _grid(width, [for (final i in items) _itemTile(context, i)]));
       }
     }
     return ListView(
-      padding: EdgeInsets.symmetric(horizontal: pad, vertical: OnoteSpace.x8),
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: OnoteSpace.x9),
       children: [
         Center(
           child: ConstrainedBox(
@@ -592,7 +600,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
 
   Widget _title(BuildContext context, String text, {bool raw = false}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: OnoteSpace.x3),
+        padding: const EdgeInsets.only(bottom: OnoteSpace.x7),
         child: raw
             ? Text(text, style: OnoteType.display)
             : AppText(text, style: OnoteType.display),
@@ -632,7 +640,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       if (current != null) ...[sep(), Text(current, style: OnoteType.small)],
     ];
     return Padding(
-      padding: const EdgeInsets.only(bottom: OnoteSpace.x6),
+      padding: const EdgeInsets.only(bottom: OnoteSpace.x7),
       child: Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: OnoteSpace.x3,
@@ -658,7 +666,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         const SizedBox(height: OnoteSpace.x6),
         AppText(searching ? 'No results' : 'No decks yet',
             style: OnoteType.headline),
-        if (!searching && !app.readOnly) ...[
+        if (!searching && app.flashcardsWritable) ...[
           const SizedBox(height: OnoteSpace.x7),
           FilledButton.icon(
               icon: const Icon(Icons.add, size: OnoteIcon.md),
@@ -677,9 +685,9 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,
-        mainAxisSpacing: OnoteSpace.x7,
-        crossAxisSpacing: OnoteSpace.x7,
-        mainAxisExtent: 156,
+        mainAxisSpacing: OnoteSpace.x8,
+        crossAxisSpacing: OnoteSpace.x8,
+        mainAxisExtent: 168,
       ),
       children: tiles,
     );
@@ -715,7 +723,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   }
 
   Future<void> _restartRound(SavedSession r) async {
-    final ok = await showOnoteDialog<bool>(
+    final ok = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const AppText('Restart this round?'),
@@ -775,7 +783,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       onTap: () => i.isFolder
           ? _go(nb: i.notebookId, folder: i.id)
           : _go(nb: i.notebookId, folder: i.parentId, deck: i),
-      menu: app.readOnly
+      menu: !app.flashcardsWritable
           ? null
           : PopupMenuButton<String>(
               tooltip: tr(context, 'Actions'),
@@ -853,7 +861,7 @@ class _TileState extends State<_Tile> {
             borderRadius: OnoteRadius.xlAll,
             onTap: widget.onTap,
             child: Padding(
-              padding: const EdgeInsets.all(OnoteSpace.x6),
+              padding: const EdgeInsets.all(OnoteSpace.x7),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

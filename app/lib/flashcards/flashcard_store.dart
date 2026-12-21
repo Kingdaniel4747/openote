@@ -580,7 +580,56 @@ class FlashcardStore {
         [now, now, s.id]);
   }
 
-  /// Name search over all notebooks not in the trash, like Vokora
+  // ── Sync (lib/sync/) ──────────────────────────────────────────────────
+
+  /// Every row of the notebook's `flashcard_items` (folders, sets, rounds,
+  /// flows, and soft-deleted ones as tombstones), by id. Shape: `{kind,
+  /// parentId, name, json (decoded), updatedAt, deletedAt}`.
+  Map<String, Map<String, dynamic>> syncRows(String notebookId) => {
+        for (final r in _db(notebookId).select('SELECT * FROM flashcard_items'))
+          r['id'] as String: _syncMap(r)
+      };
+
+  /// One row as [syncRows] gives it, null when there is none.
+  Map<String, dynamic>? syncRow(String notebookId, String id) {
+    final r = _db(notebookId)
+        .select('SELECT * FROM flashcard_items WHERE id = ?', [id]);
+    return r.isEmpty ? null : _syncMap(r.first);
+  }
+
+  Map<String, dynamic> _syncMap(Row r) => {
+        'kind': r['kind'],
+        'parentId': r['parent_id'],
+        'name': r['name'],
+        'json': _decode(r['json'] as String),
+        'updatedAt': r['updated_at'],
+        'deletedAt': r['deleted_at'],
+      };
+
+  static Object? _decode(String json) {
+    try {
+      return jsonDecode(json);
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
+  /// Writes a row as another device (or a merge) made it, timestamps kept.
+  void applySyncedRow(String notebookId, String id, Map<String, dynamic> row) =>
+      _db(notebookId).execute(
+          'INSERT OR REPLACE INTO flashcard_items'
+          '(id,kind,parent_id,name,json,updated_at,deleted_at) VALUES(?,?,?,?,?,?,?)',
+          [
+            id,
+            row['kind'],
+            row['parentId'],
+            row['name'],
+            jsonEncode(row['json'] ?? {}),
+            row['updatedAt'],
+            row['deletedAt'],
+          ]);
+
+  /// Name search over all notebooks not in the trash
   /// (case-insensitive substring; folders and card sets, any depth).
   List<FlashcardItem> search(String query) {
     final q = query.trim().toLowerCase();

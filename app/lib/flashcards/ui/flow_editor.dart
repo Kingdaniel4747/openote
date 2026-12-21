@@ -1,12 +1,12 @@
 // Dialog to create or change a flow: name, number of cards, sources (any
 // folders, card sets and single cards of any notebook), renewal schedule and
-// study direction. Vokora: src/Flows.jsx, src/ScheduleFields.jsx.
+// study direction.
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/text_context_menu.dart';
 import '../flashcard_store.dart';
 import '../flow_schedule.dart';
@@ -17,7 +17,7 @@ import '../learning.dart';
 /// Opens the editor; true when a flow was saved.
 Future<bool> showFlowEditor(BuildContext context, AppState app,
     {StudyFlow? flow}) async {
-  final saved = await showOnoteDialog<bool>(
+  final saved = await showRoomyDialog<bool>(
       context: context, builder: (_) => FlowEditor(app: app, flow: flow));
   return saved == true;
 }
@@ -89,7 +89,7 @@ class _FlowEditorState extends State<FlowEditor> {
     }
     final old = widget.flow;
     if (old != null) {
-      final ok = await showOnoteDialog<bool>(
+      final ok = await showRoomyDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const AppText('Replace selection?'),
@@ -141,9 +141,10 @@ class _FlowEditorState extends State<FlowEditor> {
     final s = context.surfaces;
     final pool = widget.app.flows.pool(_sources).length;
     return AlertDialog(
-      title: AppText(widget.flow == null ? 'Create flow' : 'Edit flow'),
+      title: AppText(widget.flow == null ? 'Create flow' : 'Edit flow',
+          style: OnoteType.headline),
       content: SizedBox(
-        width: 520,
+        width: OnoteSize.dialogFormWidth + OnoteSpace.x9,
         child: SingleChildScrollView(
           child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -157,6 +158,7 @@ class _FlowEditorState extends State<FlowEditor> {
                   maxLength: 120,
                   decoration: InputDecoration(labelText: tr(context, 'Name')),
                 ),
+                const SizedBox(height: OnoteSpace.x6),
                 TextField(
                   key: const ValueKey('flow-count'),
                   contextMenuBuilder: onoteDefaultTextContextMenu,
@@ -165,12 +167,12 @@ class _FlowEditorState extends State<FlowEditor> {
                   decoration:
                       InputDecoration(labelText: tr(context, 'Number of cards')),
                 ),
-                const SizedBox(height: OnoteSpace.x6),
+                const SizedBox(height: OnoteSpace.x8),
                 Text(
                     tr(context, 'Sources · {n} cards')
                         .replaceAll('{n}', '$pool'),
                     style: OnoteType.uiStrong),
-                const SizedBox(height: OnoteSpace.x3),
+                const SizedBox(height: OnoteSpace.x5),
                 Container(
                   constraints: const BoxConstraints(maxHeight: 260),
                   decoration: BoxDecoration(
@@ -183,9 +185,9 @@ class _FlowEditorState extends State<FlowEditor> {
                     ]),
                   ),
                 ),
-                const SizedBox(height: OnoteSpace.x6),
+                const SizedBox(height: OnoteSpace.x8),
                 _scheduleFields(context),
-                const SizedBox(height: OnoteSpace.x4),
+                const SizedBox(height: OnoteSpace.x6),
                 DropdownButtonFormField<StudyDirection>(
                   initialValue: _direction,
                   isExpanded: true,
@@ -212,6 +214,8 @@ class _FlowEditorState extends State<FlowEditor> {
               ]),
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+          OnoteSpace.x9, OnoteSpace.x3, OnoteSpace.x9, OnoteSpace.x8),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -254,7 +258,7 @@ class _FlowEditorState extends State<FlowEditor> {
         }),
       ),
       if (plan != null) ...[
-        const SizedBox(height: OnoteSpace.x4),
+        const SizedBox(height: OnoteSpace.x6),
         Row(children: [
           OutlinedButton.icon(
               icon: const Icon(Icons.schedule, size: OnoteIcon.md),

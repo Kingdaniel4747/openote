@@ -265,10 +265,15 @@ class AppState extends ChangeNotifier
   /// The browser view: pages can be read, never changed or sent.
   bool get readOnly => kIsWeb;
 
+  /// Flashcards can be changed: always in the apps, in the browser view while
+  /// signed in (it sends flashcards, and only those; see [SyncService]).
+  bool get flashcardsWritable => !readOnly || (sync?.signedIn ?? false);
+
   void startSync(Directory stateDir) {
     final owner = _editorOwner ?? this;
-    owner._sync ??= SyncService(_repo, owner,
-        stateDir: stateDir, sendChanges: !readOnly)
+    owner._sync ??= (SyncService(_repo, owner,
+        stateDir: stateDir, sendChanges: !readOnly, sendFlashcards: true)
+      ..onFlashcardsChanged = (_) => owner.flashcardsChanged())
       ..start();
   }
 
@@ -1497,7 +1502,7 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Personal study defaults for flashcards (Vokora's "Deine Lernstandards");
+  /// Personal study defaults for flashcards ("Deine Lernstandards");
   /// a deck stores only its differences from these.
   StudySettings flashcardDefaults = const StudySettings();
 

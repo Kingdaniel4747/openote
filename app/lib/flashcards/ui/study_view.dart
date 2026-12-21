@@ -1,4 +1,4 @@
-// The study screen of Vokora (Study.jsx): flashcards, writing, multiple
+// The study screen: flashcards, writing, multiple
 // choice and the vocabulary test, with progress, restart, hand-in and result.
 // All learning rules come from learning.dart; this file only shows and
 // saves the state. Progress is saved after every rating / choice / question
@@ -12,7 +12,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/app_strings.dart';
 import '../../theme/onote_theme.dart' show OnoteColors;
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/text_context_menu.dart';
 import '../flashcard_store.dart';
 import '../learning.dart';
@@ -174,7 +174,7 @@ class _StudyViewState extends State<StudyView> {
       required String cancel,
       required String ok}) async {
     final s = context.surfaces;
-    final r = await showOnoteDialog<bool>(
+    final r = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: AppText(title),
@@ -828,7 +828,7 @@ class _StudyViewState extends State<StudyView> {
 
 // ── Pieces ──────────────────────────────────────────────────────────────
 
-/// Answer box: Enter submits, Shift+Enter breaks the line (like Vokora).
+/// Answer box: Enter submits, Shift+Enter breaks the line.
 class _AnswerField extends StatefulWidget {
   const _AnswerField(
       {super.key,

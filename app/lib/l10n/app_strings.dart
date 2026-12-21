@@ -641,7 +641,7 @@ const german = <String, String>{
       'Server nicht erreichbar. Prüfe die Adresse und deine Verbindung.',
   'Signed out by the server. Please sign in again.':
       'Vom Server abgemeldet. Bitte melde dich neu an.',
-  // Flashcards (texts from Vokora)
+  // Flashcards (texts)
   'Flashcards': 'Karteikarten',
   'Collection': 'Sammlung',
   'Search collection': 'Sammlung durchsuchen',
@@ -682,7 +682,7 @@ const german = <String, String>{
   'Deck not found': 'Kartensatz nicht gefunden',
   '“{name}”, all subfolders and {n} contained decks will be deleted.': '„{name}“, alle Unterordner und {n} enthaltene Kartensätze werden gelöscht.',
   '“{name}” and {n} cards will be deleted.': '„{name}“ und {n} Karten werden gelöscht.',
-  // Flashcards: card list, study modes, settings (texts from Vokora)
+  // Flashcards: card list, study modes, settings (texts)
   'Cards': 'Karten',
   'Add card': 'Karte hinzufügen',
   'Search cards': 'Karten durchsuchen',
@@ -831,7 +831,7 @@ const german = <String, String>{
   'Progress could not be saved.': 'Der Fortschritt konnte nicht gespeichert werden.',
   'Save again': 'Erneut speichern',
 
-  // Flashcards: import and export (texts from Vokora)
+  // Flashcards: import and export (texts)
   'Import vocabulary': 'Vokabeln importieren',
   'Copy prompt': 'Prompt kopieren',
   'Open file': 'Datei öffnen',
@@ -861,7 +861,7 @@ const german = <String, String>{
   'Imported collection': 'Importierte Sammlung',
   'Collection imported. Your existing decks are kept.': 'Sammlung importiert. Deine bisherigen Kartensätze bleiben erhalten.',
   'This version imports ZIP files up to 8 MB.': 'Diese Testversion importiert ZIP-Dateien bis 8 MB.',
-  'This ZIP does not contain a supported Vokora collection.': 'Diese ZIP enthält keine unterstützte Vokora-Sammlung.',
+  'This ZIP does not contain a supported collection.': 'Diese ZIP enthält keine unterstützte Sammlung.',
   'This collection format is not supported.': 'Das Sammlungsformat wird nicht unterstützt.',
   'The ZIP file is damaged.': 'Die ZIP-Datei ist beschädigt.',
   'At least one card is required.': 'Es wird mindestens eine Karte benötigt.',

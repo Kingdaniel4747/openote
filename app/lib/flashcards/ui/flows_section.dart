@@ -1,13 +1,13 @@
 // "Your flows" on the Start tab: one tile per flow with direct start buttons
 // for flashcards, writing and multiple choice, reshuffle, edit and delete.
-// Vokora: src/Flows.jsx. In the browser (read-only) flows can be studied but
+// In the browser (read-only) flows can be studied but
 // not created, changed, reshuffled or deleted.
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/toast.dart';
 import '../flashcard_store.dart';
 import '../flow_store.dart';
@@ -36,13 +36,13 @@ class FlowsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (flows.isEmpty && app.readOnly) return const SizedBox.shrink();
+    if (flows.isEmpty && !app.flashcardsWritable) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: OnoteSpace.x9),
+      padding: const EdgeInsets.only(bottom: OnoteSpace.x9 + OnoteSpace.x6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Expanded(child: AppText('Your flows', style: OnoteType.display)),
-          if (!app.readOnly)
+          if (app.flashcardsWritable)
             FilledButton.icon(
                 key: const ValueKey('create-flow'),
                 icon: const Icon(Icons.add, size: OnoteIcon.md),
@@ -51,12 +51,12 @@ class FlowsSection extends StatelessWidget {
                   if (await showFlowEditor(context, app)) onChanged();
                 }),
         ]),
-        const SizedBox(height: OnoteSpace.x6),
+        const SizedBox(height: OnoteSpace.x7),
         LayoutBuilder(builder: (context, c) {
           final w = c.maxWidth;
           final cols = w >= 760 ? 3 : (w >= 460 ? 2 : 1);
-          final tile = (w - (cols - 1) * OnoteSpace.x7) / cols;
-          return Wrap(spacing: OnoteSpace.x7, runSpacing: OnoteSpace.x7, children: [
+          final tile = (w - (cols - 1) * OnoteSpace.x8) / cols;
+          return Wrap(spacing: OnoteSpace.x8, runSpacing: OnoteSpace.x8, children: [
             for (final f in flows)
               SizedBox(
                   width: tile,
@@ -98,7 +98,7 @@ class _FlowTile extends StatelessWidget {
       {required String title,
       required String ok,
       bool danger = false}) async {
-    final yes = await showOnoteDialog<bool>(
+    final yes = await showRoomyDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: AppText(title),
@@ -165,7 +165,7 @@ class _FlowTile extends StatelessWidget {
     final s = context.surfaces;
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(OnoteSpace.x6),
+      padding: const EdgeInsets.all(OnoteSpace.x7),
       decoration: BoxDecoration(
           color: s.raised,
           borderRadius: OnoteRadius.xlAll,
@@ -187,7 +187,7 @@ class _FlowTile extends StatelessWidget {
                   style: OnoteType.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis)),
-          if (!app.readOnly)
+          if (app.flashcardsWritable)
             IconButton(
                 key: ValueKey('flow-edit-${flow.id}'),
                 tooltip: tr(context, 'Edit {name}').replaceAll('{name}', flow.name),
@@ -207,8 +207,8 @@ class _FlowTile extends StatelessWidget {
               key: ValueKey('flow-error-${flow.id}'),
               style: OnoteType.small.copyWith(color: scheme.error)),
         ],
-        const SizedBox(height: OnoteSpace.x5),
-        Wrap(spacing: OnoteSpace.x3, runSpacing: OnoteSpace.x3, children: [
+        const SizedBox(height: OnoteSpace.x6),
+        Wrap(spacing: OnoteSpace.x4, runSpacing: OnoteSpace.x4, children: [
           for (final mode in flowModes)
             OutlinedButton.icon(
               key: ValueKey('flow-${flow.id}-${mode.name}'),
@@ -217,8 +217,8 @@ class _FlowTile extends StatelessWidget {
               onPressed: flow.cards.isEmpty ? null : () => onStart(flow, mode),
             ),
         ]),
-        if (!app.readOnly) ...[
-          const SizedBox(height: OnoteSpace.x4),
+        if (app.flashcardsWritable) ...[
+          const SizedBox(height: OnoteSpace.x5),
           Row(children: [
             TextButton.icon(
                 key: ValueKey('flow-reshuffle-${flow.id}'),

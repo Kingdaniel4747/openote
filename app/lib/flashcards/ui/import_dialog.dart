@@ -1,4 +1,4 @@
-// The import flow of Vokora: paste JSON or open a .json file -> check -> editable
+// The import flow: paste JSON or open a .json file -> check -> editable
 // preview (front, back, count, exact duplicates) -> save. The input is kept
 // when something is refused. For a new deck it also asks for name and
 // destination; for an existing deck it appends.
@@ -11,7 +11,7 @@ import 'package:path/path.dart' as p;
 import '../../l10n/app_strings.dart';
 import '../../model/models.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/text_context_menu.dart';
 import '../../ui/toast.dart';
 import '../flashcard_store.dart';
@@ -76,7 +76,7 @@ Future<int?> showImportDialog(
   ImportDestination? initialDestination,
   List<FlashCard> existing = const [],
 }) =>
-    showOnoteDialog<int>(
+    showRoomyDialog<int>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _ImportDialog(

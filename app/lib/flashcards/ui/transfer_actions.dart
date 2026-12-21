@@ -10,7 +10,7 @@ import '../../export/md_common.dart' show safeFilename;
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/toast.dart';
 import '../flashcard_store.dart';
 import '../import/collection_archive.dart';
@@ -75,7 +75,7 @@ Future<void> importCollection(BuildContext context, AppState app,
     return;
   }
   if (!context.mounted) return;
-  final nb = await showOnoteDialog<String>(
+  final nb = await showRoomyDialog<String>(
       context: context,
       builder: (_) => _CollectionConfirm(app: app, archive: archive));
   if (nb == null || !context.mounted) return;

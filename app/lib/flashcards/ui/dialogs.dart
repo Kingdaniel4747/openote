@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_strings.dart';
 import '../../model/models.dart';
 import '../../theme/tokens.dart';
-import '../../ui/onote_dialog.dart';
+import '../../ui/roomy_buttons.dart';
 import '../../ui/text_context_menu.dart';
 import '../flashcard_store.dart';
 import '../learning.dart';
@@ -21,7 +21,7 @@ Future<T?> showNameDialog<T>(
   required T Function(String name) action,
   String initial = '',
 }) =>
-    showOnoteDialog<T>(
+    showRoomyDialog<T>(
       context: context,
       builder: (_) => _NameDialog<T>(
           title: title, okLabel: okLabel, initial: initial, action: action),
@@ -95,7 +95,7 @@ Future<bool> confirmDelete(BuildContext context, FlashcardItem item,
               : '“{name}” and {n} cards will be deleted.')
       .replaceAll('{name}', item.name)
       .replaceAll('{n}', '${item.isFolder ? deckCount : item.cards.length}');
-  final ok = await showOnoteDialog<bool>(
+  final ok = await showRoomyDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: AppText(item.isFolder ? 'Delete folder?' : 'Delete deck?'),
@@ -129,7 +129,7 @@ class _Target {
 /// returns the moved item, or null when cancelled.
 Future<FlashcardItem?> showMoveDialog(BuildContext context,
         FlashcardStore store, List<NotebookRef> notebooks, FlashcardItem item) =>
-    showOnoteDialog<FlashcardItem>(
+    showRoomyDialog<FlashcardItem>(
       context: context,
       builder: (_) => _MoveDialog(store: store, notebooks: notebooks, item: item),
     );

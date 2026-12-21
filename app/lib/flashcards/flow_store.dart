@@ -1,4 +1,4 @@
-// Flows (Vokora's "Flows"): a named, repeatable selection of cards drawn from
+// Flows ("Flows"): a named, repeatable selection of cards drawn from
 // any folders, card sets and single cards, with an optional renewal
 // schedule. A flow is one row of `flashcard_items` with kind 'flow' and no
 // parent, in the notebook of its first source. Its card copy is independent
