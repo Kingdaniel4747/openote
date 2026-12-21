@@ -834,12 +834,6 @@ const german = <String, String>{
   'Please import at most 5,000 cards at once.': 'Bitte höchstens 5.000 Karten auf einmal importieren.',
   'This is not valid JSON. Copy the complete code block from the chat.': 'Das Format ist kein gültiges JSON. Kopiere den vollständigen Codeblock aus dem Chat.',
   'A “cards” list with at least one card is required.': 'Es wird eine Liste „cards“ mit mindestens einer Karte benötigt.',
-  'No collection was found in the Anki package.': 'Im Anki-Paket wurde keine Sammlung gefunden.',
-  'The Anki collection in the package cannot be unpacked.': 'Die Anki-Sammlung im Paket lässt sich nicht entpacken.',
-  'The Anki collection in the package is damaged or has an unknown format.': 'Die Anki-Sammlung im Paket ist beschädigt oder hat ein unbekanntes Format.',
-  'The Anki package has no notes with a text front and back.': 'Das Anki-Paket enthält keine Notizen mit Vorder- und Rückseite als Text.',
-  'The Anki package contains {n} cards. A deck holds at most 5,000.': 'Das Anki-Paket enthält {n} Karten. Ein Kartensatz fasst höchstens 5.000.',
-  'This Anki package uses the newer compressed format, which this version cannot read yet. In Anki, export again with “Support older Anki versions” ticked.': 'Dieses Anki-Paket nutzt das neuere komprimierte Format, das diese Version noch nicht lesen kann. Exportiere es in Anki erneut mit dem Haken bei „Ältere Anki-Versionen unterstützen“.',
   'Exported.': 'Exportiert.',
   importPromptEn: importPromptDe,
 };
