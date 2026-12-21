@@ -10,19 +10,21 @@ Vor dem nächsten manuellen Hauptrelease die folgenden Punkte durch die dann akt
 sonst werden Wartungshinweis und neue Commits ausgegeben.
 
 <!-- release-notes:start -->
-- Openote im Browser: Der eigene Sync-Server zeigt deine Notizbücher jetzt
-  auch im Browser, auf dem PC und am Handy (dort als Liste oder Seite, auch
-  auf dem Startbildschirm). Im Browser liest du nur; ändern geht weiter in der
-  App. Bilder und PDF-Seiten werden erst geladen, wenn du sie ansiehst,
-  Handschrift wird gezeichnet.
-- Anmeldung im Browser als eigene Seite, mit Zwei-Faktor-Schritt. Passwort-
-  manager füllen sie aus, Einfügen mit Rechtsklick geht.
-- Der Browser lädt nichts von Google oder anderen Seiten: Zeichenmotor und
-  Schriften (auch Emoji, Chinesisch, Japanisch, Koreanisch) kommen vom eigenen
-  Server.
-- Konten verwaltet der Admin jetzt im Browser; die App verweist dorthin.
-- Server-Update: `docker compose pull`, dann `docker compose up -d`. Jedes
-  Release hat ein passendes Server-Image (`:latest` und die Versionsnummer).
+- Karteikarten: Neuer Knopf „Karteikarten“ im Navigator. In jedem Buch legst du
+  Ordner und Kartensätze an und lernst mit Karteikarten, Schreiben, Multiple
+  Choice oder Vokabeltest. Angefangene Runden setzt du auf „Start“ fort.
+- Flows: Karten aus mehreren Büchern zusammenstellen, auf Wunsch täglich,
+  wöchentlich oder monatlich neu gemischt.
+- Karten aus einem Foto: Prompt kopieren, mit dem Foto an einen Chatbot geben,
+  Ergebnis einfügen. Die ganze Sammlung lässt sich als ZIP sichern und laden.
+- MCP: Claude kann deine Karteikarten lesen, Kartensätze anlegen und Karten
+  eintragen, zum Beispiel direkt aus einem Foto.
+- Sync: Karteikarten, Runden und Flows werden über deinen Server abgeglichen.
+  Im Browser und am Handy kannst du lernen und Karten bearbeiten.
+- Einstellungen übersichtlicher, mit klaren Gruppen.
+- Server-Update: vorher ein Backup machen, dann `docker compose pull` und
+  `docker compose up -d`. Beim ersten Start baut der Server seine Datenbank
+  einmal für die Karteikarten um.
 <!-- release-notes:end -->
 
 ## macOS-Erstprüfung
