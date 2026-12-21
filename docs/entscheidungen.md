@@ -61,3 +61,5 @@
 - Der Browser sendet nie etwas an den Server: ein unvollständiger Browserspeicher darf dort nichts löschen. Bearbeiten im Browser erst mit Stufe 3b (17.12.2026).
 - Browser-Ansicht 100 % lokal: Zeichenmotor und alle Ersatzschriften (~37 MB) liegen im Image, CSP nur `'self'`. Nichts soll an Google gehen, die Größe ist egal (Daniel, 17.12.2026).
 - Anmeldeseite „dunkel & schlicht“: neutrale Flächen, Violett nur im Logo und Fokusrahmen, kein Leuchten/Glas (wirkte wie KI-Look; Daniel, 17.12.2026).
+- Karteikarten = Vokora 1:1 als ganze Seite in Openote; die Vokora-Referenzen sind die Vorgabe (21.12.2026).
+- Kartensätze liegen pro Buch in einer eigenen Tabelle des Containers, nicht in `nodes`: `nodes.kind` erlaubt nur section_group/section/page, und die Seitenliste bleibt für Notizen.

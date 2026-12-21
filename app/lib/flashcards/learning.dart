@@ -1,0 +1,267 @@
+// Flashcard learning logic, ported 1:1 from Vokora (shared/learning.js).
+// Pure Dart, no Flutter imports. Randomness is injectable for tests.
+import 'dart:math';
+
+import 'compose_pairs.dart';
+
+enum StudyMode { cards, write, choice, test }
+
+enum StudyDirection { front, back, random }
+
+class FlashCard {
+  const FlashCard({required this.id, required this.front, required this.back});
+  final String id;
+  final String front;
+  final String back;
+}
+
+class StudySettings {
+  const StudySettings({
+    this.direction = StudyDirection.front,
+    this.caseSensitive = false,
+    this.testCount = 20,
+  });
+  final StudyDirection direction;
+  final bool caseSensitive;
+  final int testCount;
+}
+
+/// A card as asked in one round (direction already applied).
+typedef SessionCard = ({String id, String question, String answer});
+
+/// One learning round. `queue`, `done` and `mistakes` hold indexes into
+/// [cards]. Immutable: [rateCard] returns a new session.
+class StudySession {
+  const StudySession({
+    required this.source,
+    required this.mode,
+    required this.settings,
+    required this.cards,
+    required this.queue,
+    this.done = const [],
+    this.mistakes = const [],
+  });
+  final Object? source;
+  final StudyMode mode;
+  final StudySettings settings;
+  final List<SessionCard> cards;
+  final List<int> queue;
+  final List<int> done;
+  final List<int> mistakes;
+}
+
+/// Refusal with a user-facing (German) reason.
+class StudyException implements Exception {
+  const StudyException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+enum DiffKind { same, wrong, missing, extra }
+
+typedef DiffPart = ({String char, DiffKind kind});
+
+// Dart has no built-in NFC: compose base + combining mark pairs (Latin only).
+String _nfc(String text) {
+  final out = <String>[];
+  for (final r in text.runes) {
+    final ch = String.fromCharCode(r);
+    final composed = out.isEmpty ? null : composePairs[out.last + ch];
+    if (composed != null) {
+      out[out.length - 1] = composed;
+    } else {
+      out.add(ch);
+    }
+  }
+  return out.join();
+}
+
+String normalizeAnswer(String value, [bool caseSensitive = false]) {
+  final text = _nfc(value)
+      .replaceAll(RegExp('[\u2019\u2018\u02bc]'), "'")
+      .replaceAll(RegExp('[.,;\\-\u2010\u2011\u2013\u2014]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
+  return caseSensitive ? text : text.toLowerCase();
+}
+
+bool isCorrect(String answer, String expected,
+    [StudySettings settings = const StudySettings()]) {
+  return normalizeAnswer(answer, settings.caseSensitive) ==
+      normalizeAnswer(expected, settings.caseSensitive);
+}
+
+List<T> shuffle<T>(Iterable<T> items, [Random? random]) {
+  final rnd = random ?? Random();
+  final result = [...items];
+  for (var i = result.length - 1; i > 0; i--) {
+    final j = (rnd.nextDouble() * (i + 1)).floor();
+    final tmp = result[i];
+    result[i] = result[j];
+    result[j] = tmp;
+  }
+  return result;
+}
+
+StudySession createSession(
+  List<FlashCard> cards,
+  StudyMode mode,
+  StudySettings settings,
+  Object? source, [
+  Random? random,
+]) {
+  final rnd = random ?? Random();
+  if (cards.isEmpty) {
+    throw const StudyException('Dieser Kartensatz hat noch keine Karten.');
+  }
+  if (mode == StudyMode.test && cards.length < settings.testCount) {
+    throw StudyException(
+        'Für den Test sind ${settings.testCount} Karten eingestellt. '
+        'Verfügbar sind ${cards.length}. Passe die Anzahl in den Einstellungen an.');
+  }
+  final take = mode == StudyMode.test ? settings.testCount : cards.length;
+  final snapshot = <SessionCard>[
+    for (final card in shuffle(cards, rnd).take(take))
+      () {
+        final reverse = settings.direction == StudyDirection.back ||
+            (settings.direction == StudyDirection.random && rnd.nextDouble() < 0.5);
+        return (
+          id: card.id,
+          question: reverse ? card.back : card.front,
+          answer: reverse ? card.front : card.back,
+        );
+      }(),
+  ];
+  if (mode == StudyMode.choice) {
+    final distinct = {
+      for (final c in snapshot) normalizeAnswer(c.answer, settings.caseSensitive)
+    };
+    if (distinct.length < 4) {
+      throw const StudyException(
+          'Multiple Choice benötigt mindestens vier unterschiedliche Antworten.');
+    }
+  }
+  return StudySession(
+    source: source,
+    mode: mode,
+    settings: settings,
+    cards: snapshot,
+    queue: [for (var i = 0; i < snapshot.length; i++) i],
+  );
+}
+
+StudySession rateCard(StudySession session, bool correct, [Random? random]) {
+  if (session.queue.isEmpty) return session;
+  final current = session.queue.first;
+  final remaining = session.queue.sublist(1);
+  var queue = remaining;
+  var done = session.done;
+  var mistakes = session.mistakes;
+  if (correct) {
+    done = [...done, current];
+  } else {
+    if (!mistakes.contains(current)) mistakes = [...mistakes, current];
+    // Back after 3-7 other cards, fewer when little is left.
+    final gap = min(remaining.length, 3 + ((random ?? Random()).nextDouble() * 5).floor());
+    queue = [...remaining.take(gap), current, ...remaining.skip(gap)];
+  }
+  return StudySession(
+    source: session.source,
+    mode: session.mode,
+    settings: session.settings,
+    cards: session.cards,
+    queue: queue,
+    done: done,
+    mistakes: mistakes,
+  );
+}
+
+// 32-bit multiply that stays exact in JS number precision (web build).
+int _imul(int a, int b) {
+  final lo = (a & 0xFFFF) * b;
+  final hi = (((a >> 16) & 0xFFFF) * b) & 0xFFFF;
+  return (lo + (hi << 16)) & 0xFFFFFFFF;
+}
+
+/// Deterministic generator (same seed as Vokora), so the answer order of a
+/// question is stable across devices.
+class _Seeded implements Random {
+  _Seeded(this._seed);
+  int _seed;
+  @override
+  double nextDouble() {
+    _seed = (_imul(_seed, 1664525) + 1013904223) & 0xFFFFFFFF;
+    return _seed / 4294967296;
+  }
+
+  @override
+  int nextInt(int max) => (nextDouble() * max).floor();
+  @override
+  bool nextBool() => nextDouble() >= 0.5;
+}
+
+List<String> choiceOptions(StudySession session, int index) {
+  final current = session.cards[index];
+  var seed = 2166136261;
+  final text = '${current.id}:${session.cards.map((c) => c.id).join(',')}';
+  for (final r in text.runes) {
+    // JS charCodeAt(0) of a code point: first UTF-16 unit.
+    final unit = r > 0xFFFF ? 0xD800 + ((r - 0x10000) >> 10) : r;
+    seed = _imul(seed ^ unit, 16777619);
+  }
+  final random = _Seeded(seed);
+  final caseSensitive = session.settings.caseSensitive;
+  final own = normalizeAnswer(current.answer, caseSensitive);
+  final distinct = <String, String>{};
+  for (final card in session.cards) {
+    final key = normalizeAnswer(card.answer, caseSensitive);
+    if (key != own) distinct.putIfAbsent(key, () => card.answer);
+  }
+  String? first(String s) => s.isEmpty ? null : s[0].toLowerCase();
+  int rank(String t) =>
+      (first(t) == first(current.answer) ? 10 : 0) - (t.length - current.answer.length).abs();
+  // Stable sort by rank, best first (Dart's sort is not guaranteed stable).
+  final shuffled = shuffle(distinct.values, random);
+  final order = [for (var i = 0; i < shuffled.length; i++) i]
+    ..sort((a, b) {
+      final c = rank(shuffled[b]).compareTo(rank(shuffled[a]));
+      return c != 0 ? c : a.compareTo(b);
+    });
+  final distractors = [for (final i in order.take(3)) shuffled[i]];
+  return shuffle([current.answer, ...distractors], random);
+}
+
+List<DiffPart> characterDiff(String expected, String actual) {
+  final a = [for (final r in _nfc(expected).runes) String.fromCharCode(r)];
+  final b = [for (final r in _nfc(actual).runes) String.fromCharCode(r)];
+  final m = [for (var i = 0; i <= a.length; i++) List<int>.filled(b.length + 1, 0)];
+  for (var i = 0; i <= a.length; i++) {
+    m[i][0] = i;
+  }
+  for (var j = 0; j <= b.length; j++) {
+    m[0][j] = j;
+  }
+  for (var i = 1; i <= a.length; i++) {
+    for (var j = 1; j <= b.length; j++) {
+      m[i][j] = min(min(m[i - 1][j] + 1, m[i][j - 1] + 1),
+          m[i - 1][j - 1] + (a[i - 1] != b[j - 1] ? 1 : 0));
+    }
+  }
+  final result = <DiffPart>[];
+  var i = a.length, j = b.length;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i - 1] == b[j - 1]) {
+      result.add((char: b[--j], kind: DiffKind.same));
+      i--;
+    } else if (i > 0 && j > 0 && m[i][j] == m[i - 1][j - 1] + 1) {
+      result.add((char: b[--j], kind: DiffKind.wrong));
+      i--;
+    } else if (i > 0 && m[i][j] == m[i - 1][j] + 1) {
+      result.add((char: a[--i], kind: DiffKind.missing));
+    } else {
+      result.add((char: b[--j], kind: DiffKind.extra));
+    }
+  }
+  return result.reversed.toList();
+}
