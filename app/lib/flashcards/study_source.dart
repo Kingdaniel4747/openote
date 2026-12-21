@@ -1,10 +1,19 @@
 // What a learning round studies: one card set, one folder (with everything
-// below it) or any mix of them. Pure Dart; stored inside the session JSON.
+// below it), any mix of them, or the card copy of a flow. Pure Dart; stored
+// inside the session JSON.
 
 typedef SourceItem = ({String id, bool folder});
 
 class StudySource {
-  const StudySource(this.items, {this.title, this.deckCount = 0});
+  const StudySource(this.items, {this.title, this.deckCount = 0, this.flowId});
+
+  /// The card copy of flow [flowId]; [items] stays empty.
+  const StudySource.flow(String this.flowId, {this.title})
+      : items = const [],
+        deckCount = 0;
+
+  /// Set for a flow round.
+  final String? flowId;
 
   /// In the order the user picked them; the first one decides which notebook
   /// keeps the saved round.
@@ -17,8 +26,9 @@ class StudySource {
   final int deckCount;
 
   /// Same source = same key, whatever the order was.
-  String get key =>
-      ([for (final i in items) '${i.folder ? 'f' : 'd'}:${i.id}']..sort())
+  String get key => flowId != null
+      ? 'w:$flowId'
+      : ([for (final i in items) '${i.folder ? 'f' : 'd'}:${i.id}']..sort())
           .join(',');
 
   Map<String, Object?> toJson() => {
@@ -27,6 +37,7 @@ class StudySource {
         ],
         'title': title,
         'decks': deckCount,
+        if (flowId != null) 'flow': flowId,
       };
 
   static StudySource? tryFromJson(Object? json) {
@@ -39,6 +50,7 @@ class StudySource {
         ],
         title: m['title'] as String?,
         deckCount: (m['decks'] as int?) ?? 0,
+        flowId: m['flow'] as String?,
       );
     } catch (_) {
       return null;

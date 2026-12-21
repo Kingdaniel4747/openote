@@ -66,3 +66,4 @@
 - Lernrunden liegen in derselben Tabelle wie Ordner und Kartensätze (`kind = session`, `parent_id` = Quelle, bei mehreren Quellen NULL im Buch des ersten Elements): kein Schemawechsel, löschen mit der Quelle geht über den Teilbaum. Alle Listen blenden `session` aus (21.12.2026).
 - Kartensatz-Einstellungen speichern nur Abweichungen von den persönlichen Standards, damit geänderte Standards weiter wirken (Vokora: Standards gelten für neue Sätze; hier bewusst auch für nicht überschriebene Werte).
 - Karteikarten importieren nur eigene Formate (JSON, Sammlungs-ZIP); Anki (.apkg, Klartext), Quizlet und CSV fallen weg, weil eine KI/MCP alles in unser Format umwandeln kann und das Code, zstd-Abhängigkeit und Tests spart (Daniel, 21.12.2026).
+- Flows: Erneuerung lokal und Gerätezeit statt Server und IANA-Zone, Grund: kein Server nötig, kein neues Paket (21.12.2026).

@@ -258,6 +258,7 @@ mit `CREATE TABLE IF NOT EXISTS` angelegt, alte Bücher bekommen sie also ohne
 Formatänderung. Löschen setzt nur `deleted_at` (weich, für den späteren Sync);
 der Server kennt die Art noch nicht, es wird noch nichts synchronisiert.
 Zugriff über `flashcards/flashcard_store.dart`.
+Ein Flow ist eine Zeile mit `kind = 'flow'` (ohne Eltern, im Buch seiner ersten Quelle; `json` = Quellen, Kartenkopie, Zeitplan, Auswahlgedächtnis); seine Runden sind `kind = 'session'` mit dem Flow als `parent_id`. Alle Listen und die Suche blenden `flow` aus; Zugriff über `flashcards/flow_store.dart`.
 
 Importe verwenden eine gemeinsame Namensvergabe (`Informatik`, `Informatik 2`,
 `Informatik 3`); Papierkorb und vorhandene Ordner zählen bei Kollisionen mit.
@@ -386,6 +387,13 @@ PDF-Folie über PDFium und gibt Positionen in Seitenkoordinaten zurück. Nach
 der Extraktion werden Zugriff und Revision erneut geprüft. Bei Scans kann
 der Client stattdessen denselben Bildausschnitt anfordern. Der kompakte
 Lern-Skill wird über `get_openote_guide` geladen.
+
+Karteikarten-Werkzeuge (`app/lib/api/flashcard_tools.dart`): `list_flashcards`,
+`read_flashcard_deck` (lesend), `create_flashcard_folder`,
+`create_flashcard_deck`, `edit_flashcards` (schreibend, alles oder nichts, Fehler
+mit Index). Nur Bücher außerhalb des Papierkorbs; Runden werden nie gezeigt.
+Karteikarten haben keinen Passcode-Schutz (nur Seiten, Abschnitte, Gruppen). Nach
+dem Schreiben meldet `AppState.flashcardsChanged()` die offene Seite neu.
 
 ## Build und Abhängigkeiten
 

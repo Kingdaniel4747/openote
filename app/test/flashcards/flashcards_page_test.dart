@@ -231,4 +231,18 @@ void main() {
     final deck = seedDeck('D', [('a', '1')]);
     expect(deck.effectiveSettings(app.flashcardDefaults).testCount, 7);
   });
+
+  testWidgets('cards written from outside (MCP) show up in the open deck',
+      (tester) async {
+    await start(tester);
+    final deck = app.flashcards.createDeck(app.notebookId!, null, 'Lektion 8');
+    await openDeck(tester, 'Lektion 8');
+    expect(find.text('No cards yet'), findsOneWidget);
+    app.flashcards.saveCards(deck,
+        [const FlashCard(id: 'c1', front: 'la mesa', back: 'der Tisch')]);
+    app.flashcardsChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('la mesa'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+  });
 }

@@ -24,6 +24,18 @@ const openoteGuide = '''
    handwriting use text, math/graph use latex, table uses cells, flashcard
    uses front/back, code uses source, frame uses title. Update/move/delete
    use blockId. For long text, use replaceText {from,to}. Verify with one crop.
+
+# Flashcards
+1. Find the target notebook and folder with list_flashcards; ask which one if
+   unclear. Read a set with read_flashcard_deck before changing it.
+2. For a photo of a book page, copy the text carefully. Never invent
+   meanings. Keep several meanings completely on one side of one card. Mark
+   unreadable text with [UNLESERLICH] in that text and ask the user instead of
+   guessing.
+3. A new set: create_flashcard_deck with notebookId, parentId, name and all
+   cards [{front, back}] in ONE call. Corrections: edit_flashcards with
+   add/update/delete. Identical pairs are skipped and reported. Invalid input
+   saves nothing and names the index.
 ''';
 
 const _fields = {

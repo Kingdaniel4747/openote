@@ -1,6 +1,8 @@
 // The flashcard collection as a whole page in the content area (Vokora's
 // "Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
 // folders and card sets. Opened from the navigator's "Flashcards" button.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/ids.dart';
@@ -12,10 +14,12 @@ import '../ui/onote_dialog.dart';
 import '../ui/text_context_menu.dart';
 import '../ui/toast.dart';
 import 'flashcard_store.dart';
+import 'flow_store.dart';
 import 'learning.dart';
 import 'study_source.dart';
 import 'ui/deck_view.dart';
 import 'ui/dialogs.dart';
+import 'ui/flows_section.dart';
 import 'ui/study_modes.dart';
 import 'ui/study_settings.dart';
 import 'ui/import_dialog.dart';
@@ -55,10 +59,33 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   bool _searchOpen = false;
   final _search = TextEditingController();
 
+  /// Flows, read once per build. Renewal that has come due runs here (also
+  /// every 30 s while the page is open), never in the browser.
+  List<StudyFlow> _flows = const [];
+  Timer? _renewTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _renewTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_renewDue() && mounted) setState(() {});
+    });
+  }
+
   @override
   void dispose() {
+    _renewTimer?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  bool _renewDue() {
+    if (app.readOnly) return false;
+    try {
+      return app.flows.renewDue() > 0;
+    } catch (_) {
+      return false; // a damaged flow must not break the page
+    }
   }
 
   String get _q => _search.text.trim();
@@ -82,12 +109,16 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   /// [restart] a saved round is replaced.
   void _startStudy(StudySource source, StudyMode mode, {bool restart = false}) {
     try {
+      _renewDue();
       final existing = app.readOnly ? null : store.findSession(source, mode);
       if (existing != null && !restart) {
         _openSaved(existing);
         return;
       }
-      final session = store.startSession(source, mode, app.flashcardDefaults);
+      final flowId = source.flowId;
+      final session = flowId != null
+          ? _flowSession(flowId, mode)
+          : store.startSession(source, mode, app.flashcardDefaults);
       final saved =
           app.readOnly ? null : store.saveSession(session, existing: existing);
       setState(() => _study = _Active(session, saved));
@@ -95,6 +126,14 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       ScaffoldMessenger.of(context).showToast(SnackBar(
           content: Text(e.localized((s) => tr(context, s)))));
     }
+  }
+
+  StudySession _flowSession(String flowId, StudyMode mode) {
+    final flow = app.flows.get(flowId);
+    if (flow == null) {
+      throw const StudyException('This item no longer exists.');
+    }
+    return app.flows.startSession(flow, mode, app.flashcardDefaults);
   }
 
   void _openSaved(SavedSession saved) =>
@@ -267,6 +306,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         onRestart: () => _restartStudy(study),
       );
     }
+    _renewDue();
+    _flows = app.flows.list();
     _rounds = app.readOnly ? const [] : store.sessions();
     _selected.removeWhere((id, _) => store.findItem(id) == null);
     return ColoredBox(
@@ -489,6 +530,16 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
         ));
       }
     } else if (_nb == null) {
+      if (_home) {
+        children.add(FlowsSection(
+          app: app,
+          flows: _flows,
+          rounds: _rounds,
+          onStart: (flow, mode) => _startStudy(
+              StudySource.flow(flow.id, title: flow.name), mode),
+          onChanged: () => setState(() {}),
+        ));
+      }
       if (_home && _rounds.isNotEmpty) {
         children.add(_title(context, 'Continue where you were'));
         children.add(_grid(width, [

@@ -1,7 +1,8 @@
 // Flashcard folders, card sets and study rounds (kind 'session'), stored in
 // the notebook container's own table `flashcard_items` (see
-// store/database.dart). Not part of `nodes`. Rounds never show up as items
-// of the collection: every listing below leaves kind 'session' out.
+// store/database.dart). Not part of `nodes`. Rounds (kind 'session') and
+// flows (kind 'flow', see flow_store.dart) never show up as items of the
+// collection: every listing below leaves both out.
 import 'dart:convert';
 
 import 'dart:math';
@@ -108,7 +109,7 @@ class FlashcardStore {
   List<FlashcardItem> _select(String nb, String where, [List<Object?> args = const []]) {
     final rows = _db(nb).select(
         "SELECT * FROM flashcard_items WHERE deleted_at IS NULL "
-        "AND kind <> 'session' AND ($where)",
+        "AND kind NOT IN ('session','flow') AND ($where)",
         args);
     final items = [for (final r in rows) _row(nb, r)];
     items.sort((a, b) {
@@ -117,6 +118,9 @@ class FlashcardStore {
     });
     return items;
   }
+
+  /// Every folder and card set of the notebook, any depth (no rounds, no flows).
+  List<FlashcardItem> all(String notebookId) => _select(notebookId, '1');
 
   /// Folders first, then card sets, each by name (case-insensitive).
   List<FlashcardItem> children(String notebookId, String? parentId) =>
@@ -517,7 +521,7 @@ class FlashcardStore {
   /// below that item when it is the only one. Pass [existing] to update.
   SavedSession saveSession(StudySession session, {SavedSession? existing}) {
     final source = StudySource.tryFromJson(session.source);
-    if (source == null || source.items.isEmpty) {
+    if (source == null || (source.items.isEmpty && source.flowId == null)) {
       throw const StudyException('This item no longer exists.');
     }
     final json = jsonEncode(session.toJson());
@@ -526,6 +530,24 @@ class FlashcardStore {
           'UPDATE flashcard_items SET json=?, updated_at=? WHERE id=?',
           [json, _now(), existing.id]);
       return _reload(existing.notebookId, existing.id);
+    }
+    final flowId = source.flowId;
+    if (flowId != null) {
+      // A flow round lives in the flow's notebook, below the flow.
+      for (final nb in repo.notebooks) {
+        final found = _db(nb.id).select(
+            "SELECT 1 FROM flashcard_items WHERE id = ? AND kind = 'flow' "
+            'AND deleted_at IS NULL',
+            [flowId]);
+        if (found.isEmpty) continue;
+        final id = newId();
+        _db(nb.id).execute(
+            'INSERT INTO flashcard_items(id,kind,parent_id,name,json,updated_at) '
+            "VALUES(?,'session',?,?,?,?)",
+            [id, flowId, source.title ?? '', json, _now()]);
+        return _reload(nb.id, id);
+      }
+      throw const StudyException('This item no longer exists.');
     }
     final first = findItem(source.items.first.id);
     if (first == null) {
