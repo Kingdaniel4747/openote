@@ -258,6 +258,7 @@ mit `CREATE TABLE IF NOT EXISTS` angelegt, alte Bücher bekommen sie also ohne
 Formatänderung. Löschen setzt nur `deleted_at` (weich, für den späteren Sync);
 der Server kennt die Art noch nicht, es wird noch nichts synchronisiert.
 Zugriff über `flashcards/flashcard_store.dart`.
+Ein Flow ist eine Zeile mit `kind = 'flow'` (ohne Eltern, im Buch seiner ersten Quelle; `json` = Quellen, Kartenkopie, Zeitplan, Auswahlgedächtnis); seine Runden sind `kind = 'session'` mit dem Flow als `parent_id`. Alle Listen und die Suche blenden `flow` aus; Zugriff über `flashcards/flow_store.dart`.
 
 Importe verwenden eine gemeinsame Namensvergabe (`Informatik`, `Informatik 2`,
 `Informatik 3`); Papierkorb und vorhandene Ordner zählen bei Kollisionen mit.

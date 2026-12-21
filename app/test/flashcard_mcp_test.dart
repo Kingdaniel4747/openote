@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openote/api/learning_access.dart';
+import 'package:openote/flashcards/flow_selection.dart';
+import 'package:openote/flashcards/flow_store.dart';
 import 'package:openote/flashcards/learning.dart';
 import 'package:openote/flashcards/study_source.dart';
 import 'package:openote/state/app_state.dart';
@@ -87,6 +89,20 @@ void main() {
     expect(
         (await call('list_flashcards', {'notebookId': nb}))['notebooks'],
         hasLength(1));
+  });
+
+  test('a flow is not listed', () async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    final id = await deck([
+      {'front': 'casa', 'back': 'Haus'}
+    ]);
+    FlowStore(app.flashcards).create(name: 'Mein Flow', count: 1, sources: [
+      FlowSource(kind: FlowSourceKind.deck, notebookId: nb, itemId: id)
+    ]);
+    final tree = await call('list_flashcards', {});
+    expect(jsonEncode(tree).contains('Mein Flow'), isFalse);
+    final book = (tree['notebooks'] as List).single as Map;
+    expect(book['children'], hasLength(1));
   });
 
   test('a deck with cards is created in one call and can be read', () async {

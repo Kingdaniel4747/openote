@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../flashcards/flashcard_store.dart';
+import '../flashcards/flow_store.dart';
 import '../flashcards/learning.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -242,6 +243,9 @@ class AppState extends ChangeNotifier
 
   /// Flashcard folders and card sets (table in each notebook container).
   late final FlashcardStore flashcards = FlashcardStore(_repo);
+
+  /// Flows (card selections that renew themselves), kept in the same tables.
+  late final FlowStore flows = FlowStore(flashcards);
   final DocumentEngine engine;
 
   LearningAccess? _learning;
