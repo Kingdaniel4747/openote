@@ -2,6 +2,7 @@
 // (front / back, add, edit, move up and down, remove) and the set's settings.
 // Edits stay in the text fields until "Save" (like Vokora), then go through
 // FlashcardStore.saveCards.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../core/ids.dart';
@@ -198,10 +199,13 @@ class _DeckViewState extends State<DeckView> {
     final defaults = app.flashcardDefaults;
     final value = await showStudySettingsDialog(context,
         title: 'Deck settings',
-        actions: [
-          StudyDialogAction('Export', Icons.file_upload_outlined,
-              () => exportDeck(context, widget.deck)),
-        ],
+        // File dialogs do not exist in the browser view.
+        actions: kIsWeb
+            ? const []
+            : [
+                StudyDialogAction('Export', Icons.file_upload_outlined,
+                    () => exportDeck(context, widget.deck)),
+              ],
         initial: widget.deck.effectiveSettings(defaults));
     if (value == null || !mounted) return;
     try {
@@ -218,7 +222,7 @@ class _DeckViewState extends State<DeckView> {
   Widget build(BuildContext context) {
     final s = context.surfaces;
     final scheme = Theme.of(context).colorScheme;
-    final ro = app.readOnly;
+    final ro = !app.flashcardsWritable;
     final q = _q;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -360,7 +364,7 @@ class _DeckViewState extends State<DeckView> {
   Widget _field(BuildContext context, int i, bool front) {
     final r = _rows[i];
     final key = front ? 'card-front-$i' : 'card-back-$i';
-    if (app.readOnly) {
+    if (!app.flashcardsWritable) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: OnoteSpace.x3),
         child: SelectableText(front ? r.front.text : r.back.text,
@@ -388,7 +392,7 @@ class _DeckViewState extends State<DeckView> {
     final s = context.surfaces;
     final n = i + 1;
     String t(String key) => tr(context, key).replaceAll('{n}', '$n');
-    final actions = app.readOnly
+    final actions = !app.flashcardsWritable
         ? const <Widget>[]
         : [
             IconButton(

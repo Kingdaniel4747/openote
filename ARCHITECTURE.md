@@ -298,6 +298,15 @@ denselben Block, bleibt der neuere stehen und der andere als Kopie daneben.
 Eingespielte Seiten laufen über `AppState.applySyncedPage`; eine gerade
 bearbeitete Seite wird übersprungen und im nächsten Lauf nachgeholt.
 
+Karteikarten sind die Art `flashcard`: eine Zeile aus `flashcard_items` (Ordner,
+Kartensatz, Runde, Flow) als kanonisches JSON `{kind, parentId, name, json,
+updatedAt, deletedAt}`, Löschen als Grabstein (`deletedAt`, kein `data: null`).
+`mergeFlashcardJson` führt automatisch zusammen wie bei Seiten: Felder dreiwegig,
+Karten nach `id` (Bearbeiten schlägt Löschen, bei Streit bleibt die neuere, die
+andere als Kopie dahinter); Runden und Flows: ganzer Stand der neueren Seite.
+Der Browser sendet nur diese Art (`sendFlashcards`), nie Bücher, Abschnitte, Seiten.
+Server: `items.kind` erlaubt `flashcard` (alte Datenbanken werden beim Start umgebaut).
+
 ### Browser-Ansicht (Flutter Web, nur lesen)
 
 Der Sync-Server liefert unter `/` die Web-App aus (`ONOTE_WEB_DIR`,
@@ -314,8 +323,9 @@ schreibt über ein eigenes VFS in dasselbe. Alle 3 Sekunden und beim Verlassen
 wird es in IndexedDB (`openote-files`) gesichert und beim Start geladen. So
 bleibt `Repository` unverändert.
 
-`AppState.readOnly` ist im Browser wahr: nichts wird gespeichert, der
-`SyncService` läuft mit `sendChanges: false` und sendet nie. Er holt nur
+`AppState.readOnly` ist im Browser wahr: Seiten werden nicht gespeichert, der
+`SyncService` läuft mit `sendChanges: false` und sendet nie Seiten (nur Karteikarten,
+siehe oben; `AppState.flashcardsWritable` ist dort wahr, solange man angemeldet ist). Er holt nur
 Seitentexte; Bilder holt `SyncService.fetchFile`, sobald `AppState.blob` sie
 nicht findet. Sie bleiben nur im Arbeitsspeicher (`AppState._downloaded`,
 höchstens 96 MB) und im HTTP-Cache des Browsers (der Server schickt

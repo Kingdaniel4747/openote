@@ -36,13 +36,13 @@ class FlowsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (flows.isEmpty && app.readOnly) return const SizedBox.shrink();
+    if (flows.isEmpty && !app.flashcardsWritable) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: OnoteSpace.x9),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Expanded(child: AppText('Your flows', style: OnoteType.display)),
-          if (!app.readOnly)
+          if (app.flashcardsWritable)
             FilledButton.icon(
                 key: const ValueKey('create-flow'),
                 icon: const Icon(Icons.add, size: OnoteIcon.md),
@@ -187,7 +187,7 @@ class _FlowTile extends StatelessWidget {
                   style: OnoteType.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis)),
-          if (!app.readOnly)
+          if (app.flashcardsWritable)
             IconButton(
                 key: ValueKey('flow-edit-${flow.id}'),
                 tooltip: tr(context, 'Edit {name}').replaceAll('{name}', flow.name),
@@ -217,7 +217,7 @@ class _FlowTile extends StatelessWidget {
               onPressed: flow.cards.isEmpty ? null : () => onStart(flow, mode),
             ),
         ]),
-        if (!app.readOnly) ...[
+        if (app.flashcardsWritable) ...[
           const SizedBox(height: OnoteSpace.x4),
           Row(children: [
             TextButton.icon(
