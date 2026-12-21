@@ -5,7 +5,7 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 
 **Als Nächstes (Daniel, 17.12.2026 abends), in dieser Reihenfolge, jeweils erst brainstormen:**
 1. Stufe 4: Karteikarten/Vokabeln (Daniel wichtiger als Bearbeiten).
-2. Stufe 3b: Bearbeiten im Browser.
+2. Stufe 3b: Bearbeiten im Browser (zurückgestellt 21.12.2026: erst nach den Karteikarten neu entscheiden).
 3. Hinweis „Als App installieren“ am Handy: wie man Openote auf den Startbildschirm legt (noch gewünscht? fragen).
 
 ## Grundsätze (Daniel, 16.12.2026)
@@ -36,9 +36,17 @@ Reihenfolge laut Daniel: erst Paket 1 fertig und getestet, dann Server/Sync, Web
 - Kalender online ansehen oder den Kalender ganz streichen: noch offen.
 
 ## Stufe 4: Karteikarten wie Vokora
-- Vokora (React + Docker, Repo Dokumente\GitHub\Vokora) geht in Openote auf. Der Name Vokora fällt weg.
-- Karteikarten sind kein eingefügter Block. Sie öffnen sich als Fenster rechts, als Pop-up oder als eigene Lernseite. Lernen geht am Desktop und auf dem Handy, der Lernstand wird synchronisiert.
-- Das Study-Panel von upstream wird nicht übernommen, Daniel hat eine eigene Idee.
+**Beschlossen 21.12.2026 (Daniel), wird gebaut.**
+- Vokora kommt 1:1 in Openote: Abläufe, Ansichten, Lernmodi und Regeln wie dort. Vorgabe sind die Vokora-Referenzen (Repo Dokumente\GitHub\Vokora, `.agents/skills/vokora/references/`: product, learning, flows, sync, import). Nur Farben, Schrift und Knöpfe kommen aus Openote; kein Logo, kein Name, kein Konto-Knopf. Der Name Vokora fällt weg.
+- Knopf „Karteikarten“ im Navigator unter der Suche, immer an derselben Stelle (egal ob Abschnitte über der Seite oder daneben stehen). Er öffnet eine ganze Seite im Inhaltsbereich, der Navigator bleibt sichtbar, und zeigt direkt das aktuelle Buch.
+- Leiste oben: Start, Sammlung, Suche (nur Karten), Erstellen, Einstellungen.
+- Sammlung: oberste Ebene sind die Bücher, darunter nur freie Ordner und Kartensätze. Abschnitte spielen keine Rolle. Kartensätze stehen nicht in der Seitenliste.
+- Karten nur Text. Keine Streaks, Fälligkeiten oder Lernhistorie (wie Vokora).
+- Fällt weg: Konten, Anmeldung, Admin und Backups von Vokora (hat Openote). Import nur eigener Formate (JSON aus Chatbot-Prompt, Kartensatz-JSON, Sammlungs-ZIP). Anki, Quizlet, CSV fallen weg: KI/MCP wandelt um (Daniel, 21.12.2026). Neu: Vokora-Sammlung (ZIP-Export) importieren.
+- Handy: dieselbe Seite in der Browser-Ansicht; dort werden Lernrunden gespeichert.
+- Speicher: eigene Tabelle im Buch-Container, keine Knoten in `nodes`. Für den Sync braucht der Server eine neue Art (heute nur notebook/node/page, `rust/onote_server/src/sync.rs`).
+- Reihenfolge: (1) Lernlogik, Speicher, Knopf, Sammlung, Kartensatz, Lernmodi · (2) Import/Export · (3) Flows · (4) Browser/Handy.
+- Ideen für später, nicht bauen: Handschrift oder Bild auf Karten (nur Modus Karteikarten), Vokabel-Block in einer Seite.
 
 ## Stufe 5: MCP bedient Openote
 **Stand 16.12.2026: größtenteils vorgezogen und gebaut** (Commit 7ffaa0e plus Feinschliff, Details in docs/features.md):

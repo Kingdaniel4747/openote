@@ -349,6 +349,18 @@ void _ensureSchema(CommonDatabase db) {
       dst_page_id TEXT NOT NULL, dst_notebook TEXT, dst_target TEXT,
       PRIMARY KEY (src_page_id, src_block_id, kind));
     CREATE INDEX IF NOT EXISTS idx_refs_dst ON refs(dst_page_id);
+    -- Flashcards (folders and card sets) live beside, not inside, `nodes`.
+    -- `kind` is checked in Dart on purpose: a CHECK would force a table
+    -- rebuild for every new kind. Deleted rows stay (soft delete) for sync.
+    CREATE TABLE IF NOT EXISTS flashcard_items (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      parent_id TEXT,
+      name TEXT NOT NULL,
+      json TEXT NOT NULL DEFAULT '{}',
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_flashcard_parent ON flashcard_items(parent_id);
   ''');
   db.execute('''
     DROP TABLE IF EXISTS page_docs;

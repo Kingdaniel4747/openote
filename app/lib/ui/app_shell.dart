@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show HitTestResult;
 
 import '../canvas/media_drop.dart';
+import '../flashcards/flashcards_page.dart';
 import '../canvas/page_canvas.dart';
 import '../canvas/page_title_view.dart';
 import '../canvas/windows_pen_buttons.dart';
@@ -536,7 +537,7 @@ class _AppShellState extends State<AppShell> {
     // lands, so what you get is what the anchor said.
     if ((k == LogicalKeyboardKey.f10 && shift) ||
         k == LogicalKeyboardKey.contextMenu) {
-      if (_routeOnTop) return false;
+      if (_routeOnTop || app.flashcardsOpen) return false;
       final box = _canvasFocus.context?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) return false;
       final b = app.selectedIds.length == 1
@@ -563,6 +564,7 @@ class _AppShellState extends State<AppShell> {
         !ctrl &&
         _isEqualsKey(k) &&
         !_routeOnTop &&
+        !app.flashcardsOpen &&
         !_mathFieldFocused()) {
       // Shift keeps the old behaviour: a display equation in a block of its
       // own. Plain Alt+= now wraps a selection where it stands.
@@ -605,6 +607,11 @@ class _AppShellState extends State<AppShell> {
         return true;
       }
     }
+
+    // The flashcards are open: the page tools (formatting, undo, paste, tool
+    // letters, find, delete) are not on screen, so none of their keys may act
+    // on the hidden page. The study view has its own keys.
+    if (app.flashcardsOpen) return false;
 
     // While typing: allow only formatting accelerators; everything else
     // flows to the field untouched.
@@ -1391,7 +1398,9 @@ class _AppShellState extends State<AppShell> {
           }
         }
         if (app.writingMode) {
-          final writingSurface = page == null
+          final writingSurface = app.flashcardsOpen
+              ? FlashcardsPage(app: app)
+              : page == null
               ? _EmptyState(app: app)
               : app.isLocked(page.id)
                   ? _LockedPage(app: app, page: page)
@@ -1708,7 +1717,16 @@ class _AppShellState extends State<AppShell> {
                       Expanded(
                         child: Column(
                           children: [
-                            _regionWrap(_Region.toolbar, CommandBar(app: app)),
+                            // With the flashcards open nothing here belongs to
+                            // a note page: no ribbon, object row, find bar,
+                            // breadcrumb, section tabs or side panel. The slim
+                            // app bar (sync, calendar, settings) stays; with the
+                            // custom Windows frame it already sits on top.
+                            if (!app.flashcardsOpen)
+                              _regionWrap(_Region.toolbar, CommandBar(app: app))
+                            else if (WindowsWindowFrame.of(context)?.customChrome !=
+                                true)
+                              CommandBar(app: app, titlebarOnly: true),
                             // **The object row**, permanent and always 36 px.
                             //
                             // Permanent because a band that appeared with the
@@ -1718,18 +1736,21 @@ class _AppShellState extends State<AppShell> {
                             // where a student most often starts an equation. See
                             // `object_row.dart`; the chrome is 112 px in every state
                             // of the app and the canvas box never moves.
-                            if (!app.readOnly)
+                            if (!app.readOnly && !app.flashcardsOpen)
                               _regionWrap(_Region.object, ObjectRow(app: app)),
-                            if (app.findOpen) _FindBar(app: app),
+                            if (app.findOpen && !app.flashcardsOpen)
+                              _FindBar(app: app),
                             // The breadcrumb is CONTEXT, not a second navigator
                             // (§7d). With the navigator expanded it repeats what is
                             // already on screen two inches to the left, so it spends a
                             // full-width row saying nothing. Collapsed — or on the
                             // rail — it is the only place the notebook and section are
                             // named, and it earns the row.
-                            if (page != null && app.navCollapsed)
+                            if (page != null &&
+                                app.navCollapsed &&
+                                !app.flashcardsOpen)
                               _PageHeader(app: app, page: page),
-                            if (app.sectionTabsAbovePage)
+                            if (app.sectionTabsAbovePage && !app.flashcardsOpen)
                               _SectionTabs(app: app),
                             Expanded(
                               child: Row(
@@ -1737,7 +1758,9 @@ class _AppShellState extends State<AppShell> {
                                   Expanded(
                                     child: _regionWrap(
                                       _Region.page,
-                                      _splitEditor != null
+                                      app.flashcardsOpen
+                                          ? FlashcardsPage(app: app)
+                                          : _splitEditor != null
                                           ? _canvasKeys(Row(children: [
                                               _editorPane(widget.app, 'Left'),
                                               const VerticalDivider(width: 3),
@@ -1754,7 +1777,7 @@ class _AppShellState extends State<AppShell> {
                                                       state: app)),
                                     ),
                                   ),
-                                  if (panel != null) ...[
+                                  if (panel != null && !app.flashcardsOpen) ...[
                                     const VerticalDivider(width: 1),
                                     PanelEntryFocus(
                                       node: _panelEntry,

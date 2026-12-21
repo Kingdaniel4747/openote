@@ -380,7 +380,7 @@ class _CommandBarState extends State<CommandBar> {
             ),
             SyncCloudButton(app: app),
             _PlannerButton(app: app),
-            HandwritingButton(app: app),
+            if (!app.flashcardsOpen) HandwritingButton(app: app),
             IconButton(
               icon: const Icon(Icons.settings_outlined, size: 18),
               tooltip: tr(context, 'Settings…'),
