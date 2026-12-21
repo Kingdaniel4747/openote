@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show HitTestResult;
 
 import '../canvas/media_drop.dart';
+import '../flashcards/flashcards_page.dart';
 import '../canvas/page_canvas.dart';
 import '../canvas/page_title_view.dart';
 import '../canvas/windows_pen_buttons.dart';
@@ -1391,7 +1392,9 @@ class _AppShellState extends State<AppShell> {
           }
         }
         if (app.writingMode) {
-          final writingSurface = page == null
+          final writingSurface = app.flashcardsOpen
+              ? FlashcardsPage(app: app)
+              : page == null
               ? _EmptyState(app: app)
               : app.isLocked(page.id)
                   ? _LockedPage(app: app, page: page)
@@ -1737,7 +1740,9 @@ class _AppShellState extends State<AppShell> {
                                   Expanded(
                                     child: _regionWrap(
                                       _Region.page,
-                                      _splitEditor != null
+                                      app.flashcardsOpen
+                                          ? FlashcardsPage(app: app)
+                                          : _splitEditor != null
                                           ? _canvasKeys(Row(children: [
                                               _editorPane(widget.app, 'Left'),
                                               const VerticalDivider(width: 3),

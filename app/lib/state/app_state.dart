@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../flashcards/flashcard_store.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -237,6 +238,9 @@ class AppState extends ChangeNotifier
   }
 
   final Repository _repo;
+
+  /// Flashcard folders and card sets (table in each notebook container).
+  late final FlashcardStore flashcards = FlashcardStore(_repo);
   final DocumentEngine engine;
 
   LearningAccess? _learning;
@@ -1393,6 +1397,25 @@ class AppState extends ChangeNotifier
   /// replace the list, so the setter above wouldn't notice.
   void bumpNodes() => nodesRevision++;
 
+  /// The flashcard collection is open in place of the page. Navigator picks
+  /// close it again.
+  bool flashcardsOpen = false;
+
+  /// The notebook the flashcard page starts in (the current one when opened).
+  String? flashcardsNotebookId;
+
+  void openFlashcards() {
+    flashcardsNotebookId = notebookId;
+    flashcardsOpen = true;
+    notifyListeners();
+  }
+
+  void closeFlashcards() {
+    if (!flashcardsOpen) return;
+    flashcardsOpen = false;
+    notifyListeners();
+  }
+
   String? pageId;
   final Set<String> collapsedGroups = {};
 
@@ -1496,6 +1519,7 @@ class AppState extends ChangeNotifier
   /// flush — fire-and-forget here let two quick section clicks interleave
   /// their page loads and land on the loser's page.
   Future<void> activateSection(String id) async {
+    flashcardsOpen = false;
     activeSectionId = id;
     final cur = node(pageId);
     if (cur == null || cur.parentId != id) {
@@ -4632,6 +4656,7 @@ class AppState extends ChangeNotifier
   /// folds the navigator away on this, so the page gets the whole screen.
   Future<void> pickPage(String id) {
     pagesPicked++;
+    flashcardsOpen = false;
     return selectPage(id);
   }
 
@@ -4641,6 +4666,7 @@ class AppState extends ChangeNotifier
       other.activateEditor?.call();
       return;
     }
+    if (id != pageId) flashcardsOpen = false;
     _rememberView(); // keep your place when flicking between pages (§7a.5)
     await flushSave();
     if (pageId != id) _endVisit();

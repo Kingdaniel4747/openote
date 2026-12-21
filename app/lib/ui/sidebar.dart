@@ -350,6 +350,7 @@ class _SidebarState extends State<Sidebar> {
             children: [
               _NotebookHeader(app: app),
               _searchRow(context),
+              _FlashcardsRow(app: app),
               const Divider(height: 1),
               Expanded(
                 child: searching
@@ -1043,6 +1044,47 @@ class _NavFoot extends StatelessWidget {
 
 /// The collapsed navigator: a 44px rail that keeps every destination one
 /// click away — expand, notebooks, and a chip per section.
+/// The flashcards button: a full row under the search field, always there.
+class _FlashcardsRow extends StatelessWidget {
+  const _FlashcardsRow({required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final open = app.flashcardsOpen;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 4, 6),
+      child: Material(
+        color: open
+            ? scheme.primary.withValues(alpha: OnoteAlpha.selected)
+            : Colors.transparent,
+        borderRadius: OnoteRadius.lgAll,
+        child: InkWell(
+          borderRadius: OnoteRadius.lgAll,
+          onTap: open ? app.closeFlashcards : app.openFlashcards,
+          child: SizedBox(
+            height: 32,
+            child: Row(children: [
+              const SizedBox(width: 8),
+              Icon(open ? Icons.style : Icons.style_outlined,
+                  size: 16, color: open ? scheme.primary : null),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(tr(context, 'Flashcards'),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: open ? FontWeight.w600 : null,
+                        color: open ? scheme.primary : null)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NavRail extends StatelessWidget {
   const _NavRail({required this.app, required this.dark});
   final AppState app;
@@ -1095,6 +1137,14 @@ class _NavRail extends StatelessWidget {
             ),
           ),
           const Divider(height: 10, indent: 10, endIndent: 10),
+          IconButton(
+            tooltip: tr(context, 'Flashcards'),
+            icon: const Icon(Icons.style_outlined, size: 20),
+            isSelected: app.flashcardsOpen,
+            selectedIcon: Icon(Icons.style, size: 20, color: scheme.primary),
+            onPressed:
+                app.flashcardsOpen ? app.closeFlashcards : app.openFlashcards,
+          ),
           // Page icons complement the section tabs. In the two-column layout,
           // section initials remain scannable even without section colours.
           Expanded(

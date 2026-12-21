@@ -1,0 +1,548 @@
+// The flashcard collection as a whole page in the content area (Vokora's
+// "Start" and "Sammlung"): top bar, breadcrumbs and tiles for notebooks,
+// folders and card sets. Opened from the navigator's "Flashcards" button.
+import 'package:flutter/material.dart';
+
+import '../l10n/app_strings.dart';
+import '../model/models.dart';
+import '../state/app_state.dart';
+import '../theme/tokens.dart';
+import '../ui/text_context_menu.dart';
+import '../ui/toast.dart';
+import 'flashcard_store.dart';
+import 'ui/dialogs.dart';
+
+class FlashcardsPage extends StatefulWidget {
+  const FlashcardsPage({super.key, required this.app});
+  final AppState app;
+  @override
+  State<FlashcardsPage> createState() => _FlashcardsPageState();
+}
+
+class _FlashcardsPageState extends State<FlashcardsPage> {
+  AppState get app => widget.app;
+  FlashcardStore get store => app.flashcards;
+
+  /// null = top level (all notebooks).
+  late String? _nb = app.flashcardsNotebookId ?? app.notebookId;
+  String? _folder;
+  FlashcardItem? _deck;
+  bool _home = false;
+  bool _searchOpen = false;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String get _q => _search.text.trim();
+
+  NotebookRef? _book(String? id) =>
+      app.notebooks.where((n) => n.id == id).firstOrNull;
+
+  void _go({String? nb, String? folder, FlashcardItem? deck, bool home = false}) =>
+      setState(() {
+        _nb = nb;
+        _folder = folder;
+        _deck = deck;
+        _home = home;
+        _search.clear();
+        _searchOpen = false;
+      });
+
+  void _say(String key) => ScaffoldMessenger.of(context)
+      .showToast(SnackBar(content: Text(tr(context, key))));
+
+  // ── Actions ───────────────────────────────────────────────────────────
+
+  Future<void> _create(FlashcardKind kind) async {
+    final nb = _nb ?? app.notebookId ?? app.notebooks.firstOrNull?.id;
+    if (nb == null) return;
+    final parent = _nb == null ? null : _folder;
+    final isFolder = kind == FlashcardKind.folder;
+    final made = await showNameDialog<FlashcardItem>(context,
+        title: isFolder ? 'New folder' : 'New deck',
+        okLabel: 'Create',
+        action: (n) => isFolder
+            ? store.createFolder(nb, parent, n)
+            : store.createDeck(nb, parent, n));
+    if (made == null || !mounted) return;
+    _say(isFolder ? 'Folder created.' : 'Deck created.');
+    if (isFolder) {
+      setState(() {});
+    } else {
+      _go(nb: nb, folder: parent, deck: made);
+    }
+  }
+
+  Future<void> _menu(String action, FlashcardItem item) async {
+    switch (action) {
+      case 'rename':
+        final r = await showNameDialog<FlashcardItem>(context,
+            title: 'Rename',
+            okLabel: 'Save',
+            initial: item.name,
+            action: (n) => store.rename(item, n));
+        if (r != null) _say('Renamed.');
+      case 'move':
+        final r = await showMoveDialog(context, store, app.notebooks, item);
+        if (r != null) _say('Moved.');
+      case 'delete':
+        final ok = await confirmDelete(context, item,
+            deckCount: item.isFolder ? store.deckCount(item) : 0);
+        if (ok) {
+          store.delete(item);
+          _say('Deleted.');
+        }
+    }
+    if (mounted) setState(() {});
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.surfaces;
+    return ColoredBox(
+      color: s.canvas,
+      child: LayoutBuilder(builder: (context, c) {
+        final compact = c.maxWidth < 600;
+        return Column(children: [
+          _bar(context, compact),
+          Expanded(child: _body(context, c.maxWidth)),
+        ]);
+      }),
+    );
+  }
+
+  Widget _bar(BuildContext context, bool compact) {
+    final s = context.surfaces;
+    final scheme = Theme.of(context).colorScheme;
+    Widget tab(String label, IconData icon, bool active, VoidCallback onTap) =>
+        InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+                horizontal: compact ? OnoteSpace.x3 : OnoteSpace.x5),
+            decoration: BoxDecoration(
+                border: Border(
+                    bottom: BorderSide(
+                        width: 3,
+                        color: active ? scheme.primary : Colors.transparent))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!compact) ...[
+                Icon(icon,
+                    size: OnoteIcon.md,
+                    color: active ? scheme.primary : s.textSecondary),
+                const SizedBox(width: OnoteSpace.x3),
+              ],
+              AppText(label,
+                  style: OnoteType.ui.copyWith(
+                      fontWeight: active ? FontWeight.w600 : null,
+                      color: active ? scheme.primary : s.textSecondary)),
+            ]),
+          ),
+        );
+    final tabs = Row(mainAxisSize: MainAxisSize.min, children: [
+      tab('Home', Icons.home_outlined, _home, () => _go(home: true, nb: null)),
+      tab('Collection', Icons.menu_book_outlined, !_home,
+          () => _go(nb: null)),
+    ]);
+    final field = SizedBox(
+      height: 36,
+      child: TextField(
+        contextMenuBuilder: onoteDefaultTextContextMenu,
+        controller: _search,
+        autofocus: compact,
+        onChanged: (_) => setState(() {}),
+        style: OnoteType.ui,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          hintText: tr(context, 'Search collection'),
+          prefixIcon: const Icon(Icons.search, size: OnoteIcon.md),
+          suffixIcon: (_q.isEmpty && !_searchOpen)
+              ? null
+              : IconButton(
+                  tooltip: tr(context, 'Close search'),
+                  icon: const Icon(Icons.close, size: OnoteIcon.sm),
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _searchOpen = false;
+                  })),
+        ),
+      ),
+    );
+    final create = app.readOnly
+        ? const SizedBox.shrink()
+        : PopupMenuButton<FlashcardKind>(
+            tooltip: tr(context, 'Create'),
+            onSelected: _create,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                  value: FlashcardKind.deck,
+                  child: _menuRow(Icons.style_outlined, 'Deck')),
+              PopupMenuItem(
+                  value: FlashcardKind.folder,
+                  child: _menuRow(Icons.folder_outlined, 'Folder')),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: OnoteSpace.x5, vertical: OnoteSpace.x4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.add, size: OnoteIcon.lg, color: scheme.primary),
+                if (!compact) ...[
+                  const SizedBox(width: OnoteSpace.x4),
+                  AppText('Create',
+                      style: OnoteType.uiStrong
+                          .copyWith(color: scheme.primary)),
+                ],
+              ]),
+            ),
+          );
+    return Container(
+      decoration: BoxDecoration(
+          color: s.chrome,
+          border: Border(bottom: BorderSide(color: s.border))),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? OnoteSpace.x5 : OnoteSpace.x8),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          height: 48,
+          child: Row(children: [
+            tabs,
+            SizedBox(width: compact ? OnoteSpace.x2 : OnoteSpace.x6),
+            if (compact)
+              const Spacer()
+            else
+              Expanded(child: Center(child: field)),
+            if (compact)
+              IconButton(
+                  tooltip: tr(context, 'Search'),
+                  icon: const Icon(Icons.search, size: OnoteIcon.lg),
+                  onPressed: () => setState(() => _searchOpen = !_searchOpen)),
+            create,
+          ]),
+        ),
+        if (compact && (_searchOpen || _q.isNotEmpty))
+          Padding(
+              padding: const EdgeInsets.only(bottom: OnoteSpace.x4),
+              child: field),
+      ]),
+    );
+  }
+
+  Widget _menuRow(IconData icon, String label) => Row(children: [
+        Icon(icon, size: OnoteIcon.md),
+        const SizedBox(width: OnoteSpace.x5),
+        AppText(label),
+      ]);
+
+  Widget _body(BuildContext context, double width) {
+    final pad = width < 600 ? OnoteSpace.x6 : OnoteSpace.x9;
+    final children = <Widget>[];
+    final s = context.surfaces;
+
+    if (_q.isNotEmpty) {
+      final hits = store.search(_q);
+      children.add(_title(context, 'Your collection'));
+      children.add(hits.isEmpty
+          ? _empty(context, searching: true)
+          : _grid(width, [for (final h in hits) _itemTile(context, h, search: true)]));
+    } else if (_deck != null) {
+      final d = store.get(_deck!.notebookId, _deck!.id);
+      if (d == null) {
+        children.add(_notFound(context, 'Deck not found'));
+      } else {
+        children.add(_crumbs(context, d.notebookId, d.parentId, current: d.name));
+        children.add(_title(context, d.name, raw: true));
+        children.add(Text(
+            tr(context, '{n} cards').replaceAll('{n}', '${d.cards.length}'),
+            style: OnoteType.small.copyWith(color: s.textSecondary)));
+        children.add(const SizedBox(height: OnoteSpace.x7));
+        children.add(Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.arrow_back, size: OnoteIcon.md),
+            label: const AppText('Back'),
+            onPressed: () => _go(nb: d.notebookId, folder: d.parentId),
+          ),
+        ));
+      }
+    } else if (_nb == null) {
+      children.add(_title(context, 'Your collection'));
+      final books = app.notebooks;
+      children.add(_grid(width, [
+        for (final b in books) _bookTile(context, b),
+      ]));
+    } else {
+      final book = _book(_nb);
+      final folder = _folder == null ? null : store.get(_nb!, _folder!);
+      if (book == null || (_folder != null && folder == null)) {
+        children.add(_notFound(context, 'Folder not found'));
+      } else {
+        children.add(_crumbs(context, _nb!, _folder));
+        final items = store.children(_nb!, _folder);
+        final folders = items.where((i) => i.isFolder).length;
+        final decks = items.length - folders;
+        children.add(_title(context, folder?.name ?? book.title, raw: true));
+        children.add(Text(_counts(context, folders, decks),
+            style: OnoteType.small.copyWith(color: s.textSecondary)));
+        children.add(const SizedBox(height: OnoteSpace.x7));
+        children.add(items.isEmpty
+            ? _empty(context)
+            : _grid(width, [for (final i in items) _itemTile(context, i)]));
+      }
+    }
+    return ListView(
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: OnoteSpace.x8),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _counts(BuildContext context, int folders, int decks) =>
+      '${tr(context, '{n} folders').replaceAll('{n}', '$folders')} · '
+      '${tr(context, decks == 1 ? '{n} deck' : '{n} decks').replaceAll('{n}', '$decks')}';
+
+  Widget _title(BuildContext context, String text, {bool raw = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: OnoteSpace.x3),
+        child: raw
+            ? Text(text, style: OnoteType.display)
+            : AppText(text, style: OnoteType.display),
+      );
+
+  Widget _notFound(BuildContext context, String key) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _title(context, key),
+            TextButton(
+                onPressed: () => _go(nb: null), child: const AppText('To collection')),
+          ]);
+
+  Widget _crumbs(BuildContext context, String nb, String? folderId,
+      {String? current}) {
+    final s = context.surfaces;
+    final chain = store.path(nb, folderId);
+    Widget link(String label, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Text(label,
+            style: OnoteType.small.copyWith(color: s.textSecondary)));
+    Widget sep() => Icon(Icons.chevron_right,
+        size: OnoteIcon.sm, color: s.textSecondary);
+    final parts = <Widget>[
+      Semantics(
+          label: tr(context, 'Folder path'),
+          child: link(tr(context, 'Collection'), () => _go(nb: null))),
+      sep(),
+      link(_book(nb)?.title ?? '', () => _go(nb: nb)),
+      for (final f in chain) ...[
+        sep(),
+        if (current == null && f.id == folderId)
+          Text(f.name, style: OnoteType.small)
+        else
+          link(f.name, () => _go(nb: nb, folder: f.id)),
+      ],
+      if (current != null) ...[sep(), Text(current, style: OnoteType.small)],
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: OnoteSpace.x6),
+      child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: OnoteSpace.x3,
+          runSpacing: OnoteSpace.x2,
+          children: parts),
+    );
+  }
+
+  Widget _empty(BuildContext context, {bool searching = false}) {
+    final s = context.surfaces;
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 240),
+      padding: const EdgeInsets.all(OnoteSpace.x9),
+      decoration: BoxDecoration(
+          color: s.chrome,
+          borderRadius: OnoteRadius.xlAll,
+          border: Border.all(color: s.border)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(searching ? Icons.search : Icons.style_outlined,
+            size: OnoteIcon.xl, color: scheme.primary),
+        const SizedBox(height: OnoteSpace.x6),
+        AppText(searching ? 'No results' : 'No decks yet',
+            style: OnoteType.headline),
+        if (!searching && !app.readOnly) ...[
+          const SizedBox(height: OnoteSpace.x7),
+          FilledButton.icon(
+              icon: const Icon(Icons.add, size: OnoteIcon.md),
+              label: const AppText('Create deck'),
+              onPressed: () => _create(FlashcardKind.deck)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _grid(double width, List<Widget> tiles) {
+    final inner = width - (width < 600 ? OnoteSpace.x6 : OnoteSpace.x9) * 2;
+    final cols = inner >= 760 ? 3 : (inner >= 460 ? 2 : 1);
+    return GridView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        mainAxisSpacing: OnoteSpace.x7,
+        crossAxisSpacing: OnoteSpace.x7,
+        mainAxisExtent: 156,
+      ),
+      children: tiles,
+    );
+  }
+
+  Widget _bookTile(BuildContext context, NotebookRef b) {
+    final items = store.children(b.id, null);
+    final folders = items.where((i) => i.isFolder).length;
+    return _Tile(
+      icon: Icons.menu_book_outlined,
+      title: b.title,
+      subtitle: _counts(context, folders, items.length - folders),
+      onTap: () => _go(nb: b.id),
+    );
+  }
+
+  Widget _itemTile(BuildContext context, FlashcardItem i,
+      {bool search = false}) {
+    final n = i.isFolder
+        ? tr(context, store.deckCount(i) == 1 ? '{n} deck' : '{n} decks')
+            .replaceAll('{n}', '${store.deckCount(i)}')
+        : tr(context, '{n} cards').replaceAll('{n}', '${i.cards.length}');
+    final where = !search
+        ? null
+        : [
+            _book(i.notebookId)?.title ?? '',
+            ...store.path(i.notebookId, i.parentId).map((f) => f.name)
+          ].join(' / ');
+    return _Tile(
+      icon: i.isFolder ? Icons.folder_outlined : Icons.style_outlined,
+      folder: i.isFolder,
+      title: i.name,
+      subtitle: where == null ? n : '$where · $n',
+      onTap: () => i.isFolder
+          ? _go(nb: i.notebookId, folder: i.id)
+          : _go(nb: i.notebookId, folder: i.parentId, deck: i),
+      menu: app.readOnly
+          ? null
+          : PopupMenuButton<String>(
+              tooltip: tr(context, 'Actions'),
+              icon: const Icon(Icons.more_horiz, size: OnoteIcon.lg),
+              onSelected: (a) => _menu(a, i),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                    value: 'rename',
+                    child: _menuRow(Icons.edit_outlined, 'Rename')),
+                PopupMenuItem(
+                    value: 'move',
+                    child: _menuRow(Icons.drive_file_move_outlined, 'Move')),
+                PopupMenuItem(
+                    value: 'delete',
+                    child: _menuRow(Icons.delete_outline, 'Delete')),
+              ],
+            ),
+    );
+  }
+}
+
+class _Tile extends StatefulWidget {
+  const _Tile(
+      {required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.onTap,
+      this.menu,
+      this.folder = false});
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+  final Widget? menu;
+  final bool folder;
+  @override
+  State<_Tile> createState() => _TileState();
+}
+
+class _TileState extends State<_Tile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.surfaces;
+    final scheme = Theme.of(context).colorScheme;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: OnoteMotion.standard,
+        curve: OnoteMotion.curve,
+        transform: Matrix4.translationValues(0, _hover ? -2 : 0, 0),
+        decoration: BoxDecoration(
+          color: s.raised,
+          borderRadius: OnoteRadius.xlAll,
+          border: Border.all(color: _hover ? scheme.primary : s.border),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: OnoteRadius.xlAll,
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(OnoteSpace.x6),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                            color: widget.folder
+                                ? scheme.primary
+                                    .withValues(alpha: OnoteAlpha.selectedStrong)
+                                : s.chrome2,
+                            borderRadius: OnoteRadius.lgAll),
+                        child: Icon(widget.icon,
+                            size: OnoteIcon.lg,
+                            color: widget.folder
+                                ? scheme.primary
+                                : s.textSecondary),
+                      ),
+                      const Spacer(),
+                      if (widget.menu != null) widget.menu!,
+                    ]),
+                    const Spacer(),
+                    Text(widget.title,
+                        style: OnoteType.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: OnoteSpace.x2),
+                    Text(widget.subtitle,
+                        style: OnoteType.small.copyWith(color: s.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
