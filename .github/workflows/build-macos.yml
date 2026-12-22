@@ -23,7 +23,8 @@ env:
 jobs:
   macos:
     name: Build macOS universal DMG
-    runs-on: macos-15
+    # Intel: Apple-Silicon-Runner waren am 22.12.2026 nicht verfügbar. Das Paket bleibt universal.
+    runs-on: macos-15-intel
     steps:
       - name: Check out the source
         uses: actions/checkout@v6
