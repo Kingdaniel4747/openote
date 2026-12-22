@@ -20,7 +20,8 @@ fully without it.
   running on the fast disk.
 - **Read in the browser.** The server also serves Openote itself: open
   `https://your-domain` on any phone or computer, sign in, and read your
-  notebooks. The browser only reads; it never changes anything on the server.
+  notebooks. Notebook pages are read-only there; flashcards can be studied and
+  edited.
   Pictures and PDFs load when a page shows them. On a phone, "Add to home
   screen" installs it like an app.
 - **Light.** One small binary with SQLite. Between requests it does nothing.
@@ -106,7 +107,8 @@ Run these as user `10001` (as shown) so new files belong to the server.
 ## What is synced
 
 Notebooks (name, recycle bin), sections, pages and everything on them,
-including handwriting, images, PDFs and attachments.
+including handwriting, images, PDFs and attachments. Flashcards sync too: decks,
+study rounds and flows.
 
 The app only signs in over `https://` (plain `http://` is allowed for
 `localhost` only), so passwords never cross the network unencrypted.

@@ -1,19 +1,21 @@
 # Status
-Stand: 21.12.2026
+Stand: 22.12.2026 · Letztes Release: **v0.8.131** (21.12.2026; Windows, macOS, Linux und Server-Image)
+
 ## Zuletzt gemacht
-- 21.12.2026: Karteikarten (Stufe 4) fertig und gemergt (PR #20–#24): Sammlung pro Buch, Kartensätze, 4 Lernmodi, fortsetzbare Runden, Flows, Import per Chatbot-JSON, Sammlungs-ZIP, 5 MCP-Werkzeuge, Sync (Server-Art `flashcard`, automatisches Zusammenführen), Browser lernt und bearbeitet Karteikarten. Kein Vokora-Bezug, eigenes Format `openote-flashcards`. Einstellungen neu gegliedert. **Release v0.8.131** angestoßen (Server-Image baut die Tabelle `items` beim ersten Start um).
-- 17.12.2026: Browser-Ansicht (Stufe 3a) und Release v0.8.130.
+- 22.12.2026: Alle Projekt-Dokumente aufgeräumt; Release-Anleitung neu in docs/release.md.
+- 21.12.2026: Karteikarten (Stufe 4) fertig, mit Flows, Import, MCP, Sync und Browser (PR #20–#24). Einstellungen neu gegliedert.
+- 17.12.2026: Browser-Ansicht zum Lesen (Stufe 3a), v0.8.130.
+
 ## Nächste Schritte
-1. Daniel: Server-Backup, dann Image aktualisieren; Karteikarten-Sync mit Handy prüfen.
+1. Daniel: Server-Backup machen, dann das Image aktualisieren (die Tabelle `items` wird beim ersten Start umgebaut). Karteikarten-Sync mit dem Handy prüfen.
 2. Karteikarten-Kleinigkeiten: Auswahlleiste am Handy kleiner (~190 px hoch), „1 Kartensätze ausgewählt“ → Einzahl.
-3. (zurückgestellt) Stufe 3b: Notizseiten im Browser bearbeiten.
-- Daneben: echte Notizen am Sync-Server anmelden und Nextcloud abschalten. Paket 1 und Geräteprüfungen aus TASKS.md.
-- Hinweis „Als App installieren“ am Handy: gestrichen (Daniel, 21.12.2026).
+3. Daniel: echte Notizen am Sync-Server anmelden, danach Nextcloud für den Ordner abschalten.
+4. Daniel: Geräteprüfungen aus TASKS.md.
+5. Zurückgestellt: Notizseiten im Browser bearbeiten (Stufe 3b, docs/ideen.md).
 
 ## Offene Probleme
-- Lokale Build-Reste (pubspec.lock, Plugin-Registranten) liegen im git stash; `flutter run` erzeugt sie neu.
-- MCP `create_notebook` ohne `pageTitle` meldet nur „Unsupported argument“.
-- Browser: Kalender, Code ausführen und Videos gibt es dort nicht. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App geöffnet wurde.
-- Browser-Konsole: „ImageDescriptor.width is not supported on web“ (`[openote] could not inspect image`), harmlos, noch nicht untersucht.
-- `media_import_layout_test` („picked images continue the phone scan stack“) wackelig in der Gesamtsuite.
-- Lokales Flutter 3.50.3, CI baut mit 3.44.8. macOS-Pakete nur ad-hoc signiert.
+- MCP: `create_notebook` ohne `pageTitle` meldet nur „Unsupported argument“.
+- Browser: Kalender, Code ausführen und Videos fehlen dort. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App offen war.
+- Browser-Konsole: „ImageDescriptor.width is not supported on web“, harmlos, nicht untersucht.
+- Test `media_import_layout_test` („picked images continue the phone scan stack“) ist in der Gesamtsuite wackelig. `school_input_test` scheiterte am 22.12.2026 im Sammellauf an einer gesperrten Temp-Datei, einzeln läuft er durch.
+- Lokal Flutter 3.50.3, CI 3.44.8. `flutter run` ändert dadurch `pubspec.lock` und Plugin-Registranten; ein alter Stand davon liegt im git stash.
