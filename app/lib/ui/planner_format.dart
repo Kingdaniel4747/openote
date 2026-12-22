@@ -20,15 +20,6 @@ String formatDayFull(DateTime d) =>
 /// `Aug`, `Sep`.
 String monthName(int month) => _months[month - 1];
 
-/// `12 Aug`, or `12 Aug 2027` when it isn't the year we're in.
-///
-/// Matches `formatExamDate` in `study_stats.dart`, so the countdown in the
-/// study panel and the row in the planner say the date the same way.
-String formatDayCompact(DateTime d, DateTime now) {
-  final base = '${d.day} ${_months[d.month - 1]}';
-  return d.year == now.year ? base : '$base ${d.year}';
-}
-
 /// Same calendar day? By fields rather than by subtracting instants, which is
 /// off by one on the two days a year the clocks change.
 bool daysEqual(DateTime a, DateTime b) =>

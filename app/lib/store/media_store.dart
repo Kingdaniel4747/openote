@@ -133,30 +133,6 @@ abstract final class MediaStore {
     return name;
   }
 
-  /// Total bytes held by this notebook's external media.
-  ///
-  /// There is deliberately no sweep yet. Deleting a block does NOT delete its
-  /// file — undo has to be able to bring the video back, and a page can be
-  /// restored from the recycle bin days later — so files outlive their
-  /// references on purpose and the space has to be reclaimed deliberately.
-  /// Doing that safely means enumerating every reference across live and
-  /// trashed pages, and getting that scan wrong deletes a
-  /// lecture that undo cannot bring back. Showing the number is honest;
-  /// acting on it without that scan would not be.
-  static int totalBytes(NotebookRef ref) {
-    final dir = dirFor(ref);
-    if (!dir.existsSync()) return 0;
-    var n = 0;
-    for (final e in dir.listSync()) {
-      if (e is File) {
-        try {
-          n += e.lengthSync();
-        } catch (_) {}
-      }
-    }
-    return n;
-  }
-
   /// The source file's extension if it is a plausible one, else nothing.
   ///
   /// Kept because it is what makes "Open with the default app" and "Save a

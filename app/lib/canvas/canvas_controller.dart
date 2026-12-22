@@ -112,23 +112,6 @@ class CanvasController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Apply a two-finger zoom around the fingers. This uses the same focal-point
-  /// invariant as mouse-wheel zoom; the previous special top/left pinning made
-  /// every zoom-in push content down and every zoom-out pull it up.
-  void transformPinchAt(
-    Offset previousFocal,
-    double factor,
-    Offset currentFocal,
-  ) {
-    final pageFocal = screenToPage(previousFocal);
-    final newScale = (scale * factor).clamp(_minimumScale, maxScale);
-    scale = newScale;
-    offset = currentFocal - pageFocal * newScale;
-    _trimRunwayAtMinimumZoom();
-    clampToPage();
-    notifyListeners();
-  }
-
   /// Resolve a touch pinch from one immutable gesture-start snapshot.
   ///
   /// Touchscreens report the two contacts as separate pointer events. Applying

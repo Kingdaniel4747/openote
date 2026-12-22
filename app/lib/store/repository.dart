@@ -1878,42 +1878,6 @@ class Repository {
 
   static final _blockIdRe = RegExp(r'"id":"([0-9a-f-]{36})"');
 
-  /// Every scrap of page content this container holds, as raw JSON text.
-  ///
-  /// For the video sweep, which has to answer "does anything anywhere still
-  /// name this file?" and where a missed reference deletes a lecture. Three
-  /// deliberate choices, each of which is a way the obvious query would be
-  /// wrong:
-  ///
-  ///  * **No `deleted_at` filter.** A page in the recycle bin keeps its
-  ///    `page_mirror` row untouched — only `nodes.deleted_at` is stamped — and
-  ///    it can be restored for thirty days. The usual
-  ///    `WHERE deleted_at IS NULL` would hide precisely the pages whose videos
-  ///    look unused, which is the deleted-page-comes-back-empty shape.
-  ///  * **No `page_versions` any more, and that is a reduction in pinning
-  ///    rather than a hole.** This used to yield up to thirty autosnapshots per
-  ///    page as well, so a video removed from a page this morning was still
-  ///    named by every snapshot taken before that — for ever, on a single-device
-  ///    notebook, because a snapshot is only evicted when thirty newer ones of
-  ///    the *same* page exist. Plan decision 1 dropped the table and put
-  ///    `recent_deletions`' ten-deep list in its place as an explicit, bounded
-  ///    garbage-collection root: [MediaGc] reads its `pins` column, so a video
-  ///    in the last ten notable deletions is still safe and one that has fallen
-  ///    off the end becomes reclaimable after `kVideoReclaimMinimumAge` — which
-  ///    is what that constant was written to be.
-  ///  * **Raw text, not decoded pages.** Decoding asks the schema's question;
-  ///    the sweep needs the bytes' question. It is also what keeps this from
-  ///    materialising a notebook's worth of `Block` objects to look for one
-  ///    string.
-  ///
-  /// Lazy: the caller stops as soon as every candidate has been accounted for.
-  Iterable<String> everyStoredPageText(String notebookId) sync* {
-    final db = _db(notebookId);
-    for (final r in db.select('SELECT json FROM page_mirror')) {
-      yield r['json'] as String;
-    }
-  }
-
   /// Run [fn] in ONE transaction on [notebookId]'s database. [writePage] uses
   /// savepoints so it nests; imports batch hundreds of page writes into a
   /// single commit instead of paying per-page transaction overhead.

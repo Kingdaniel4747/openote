@@ -116,22 +116,6 @@ void main() {
     expect(triangle?.kind, 'triangle');
     expect(rectangle?.kind, 'rectangle');
   });
-  test('old two-point lines expose their middle to area erasing', () {
-    final s = Stroke(
-        tool: 'pen',
-        colorHex: '#000000',
-        size: 2,
-        x: [0, 300],
-        y: [100, 100],
-        p: [.2, .8],
-        t: [0, 1000]);
-    final sampled = sampleStroke(s, 2);
-    expect(sampled.x.any((x) => (x - 150).abs() < 2), isTrue);
-    expect(sampled.p.length, sampled.x.length);
-    expect(sampled.t.last, 1000);
-    expect(s.x.length, 2, reason: 'the input/cache stays unchanged');
-  });
-
   var haveSqlite = false;
   setUpAll(() => haveSqlite = initSqliteForTests());
   group('drawing surfaces', () {

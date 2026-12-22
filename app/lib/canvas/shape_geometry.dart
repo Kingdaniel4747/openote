@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:ui';
-import '../model/models.dart';
 
 /// A recognised outline in the original page coordinates.
 class RecognisedShape {
@@ -200,47 +199,6 @@ List<Offset> sampleOutline(List<Offset> points, double spacing) {
         math.max(1, ((points[i] - points[i - 1]).distance / spacing).ceil());
     for (var j = 1; j <= count; j++) {
       result.add(Offset.lerp(points[i - 1], points[i], j / count)!);
-    }
-  }
-  return result;
-}
-
-Stroke sampleStroke(Stroke source, double spacing) {
-  if (source.x.length < 2) return source;
-  final points = [
-    for (var i = 0; i < source.x.length; i++) Offset(source.x[i], source.y[i])
-  ];
-  if (!List.generate(
-          points.length - 1, (i) => (points[i + 1] - points[i]).distance)
-      .any((d) => d > spacing)) {
-    return source;
-  }
-  final result = Stroke(
-      id: source.id,
-      tool: source.tool,
-      colorHex: source.colorHex,
-      size: source.size,
-      opacity: source.opacity,
-      strokeStart: source.strokeStart);
-  void add(int a, int b, double t) {
-    double value(List<double> channel) =>
-        channel[a] + (channel[b] - channel[a]) * t;
-    result.x.add(value(source.x));
-    result.y.add(value(source.y));
-    if (source.p.length == points.length) result.p.add(value(source.p));
-    if (source.tx.length == points.length) result.tx.add(value(source.tx));
-    if (source.ty.length == points.length) result.ty.add(value(source.ty));
-    result.t.add(source.t.length == points.length
-        ? (source.t[a] + (source.t[b] - source.t[a]) * t).round()
-        : 0);
-  }
-
-  add(0, 0, 0);
-  for (var i = 1; i < points.length; i++) {
-    final n =
-        math.max(1, ((points[i] - points[i - 1]).distance / spacing).ceil());
-    for (var j = 1; j <= n; j++) {
-      add(i - 1, i, j / n);
     }
   }
   return result;

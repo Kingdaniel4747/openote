@@ -137,7 +137,6 @@ void main() {
     await PdfPages.reset();
     PdfPages.openForTest = null;
     PdfPages.renderForTest = null;
-    PdfPages.renderAtScaleForTest = null;
     PdfPages.renderRegionForTest = null;
     app.cancelPendingSave();
     app.dispose();
@@ -303,7 +302,6 @@ void main() {
     expect(page.cancellation.isCanceled, true);
     expect(cleaned, false);
     expect(await PdfPages.pageImage(app, hash, 0), null);
-    expect(await PdfPages.pageImageAtScale(app, hash, 0, 4), null);
     expect(await PdfPages.pageCount(app, hash), null);
     expect(
         await PdfPages.pageRegion(

@@ -1776,14 +1776,6 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  void setCustomPenColor(String? value) {
-    final raw = value?.replaceFirst('#', '').toUpperCase();
-    penCustomColor =
-        raw != null && RegExp(r'^[0-9A-F]{6}$').hasMatch(raw) ? raw : null;
-    _repo.setSetting('penCustomColor', penCustomColor);
-    notifyListeners();
-  }
-
   int inkColorFor(Tool value) =>
       value == Tool.highlighter ? highlighterColor : penColor;
 

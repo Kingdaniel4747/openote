@@ -30,22 +30,6 @@ void main() {
     expect(c2.scale, 1.0);
   });
 
-  test('finger pinch preserves its focal point exactly like mouse zoom', () {
-    final touch = CanvasController()
-      ..viewport = const Size(900, 700)
-      ..pageSize = const Size(2400, 1800);
-    final mouse = CanvasController()
-      ..viewport = const Size(900, 700)
-      ..pageSize = const Size(2400, 1800);
-    const focal = Offset(360, 280);
-    final pageUnderFinger = touch.screenToPage(focal);
-    touch.transformPinchAt(focal, 1.35, focal);
-    mouse.zoomAt(focal, 1.35);
-    expect(touch.scale, mouse.scale);
-    expect(touch.offset, mouse.offset);
-    expect(touch.pageToScreen(pageUnderFinger), focal);
-  });
-
   test('touch pinch is stable when contacts update in alternating events', () {
     final c = CanvasController()
       ..viewport = const Size(900, 700)
@@ -153,7 +137,7 @@ void main() {
     expect(c.scale, closeTo(0.3, 0.0001));
     expect(c.offset.dx, closeTo((1000 - 1200 * 0.3) / 2, 0.0001));
     expect(c.offset.dy, closeTo(CanvasController.pdfTopMargin * 0.3, 0.0001));
-    c.transformPinchAt(const Offset(500, 300), 0.1, const Offset(500, 300));
+    c.zoomAt(const Offset(500, 300), 0.1);
     expect(c.scale, CanvasController.minScale);
 
     c.setZoom(fit * 1.5);

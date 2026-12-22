@@ -2,6 +2,7 @@
 Stand: 22.12.2026 · Letztes Release: **v0.8.131** (21.12.2026; Windows, macOS, Linux und Server-Image)
 
 ## Zuletzt gemacht
+- 22.12.2026: Toten Code entfernt (PR #29).
 - 22.12.2026: PDF-Export an Foliengrenzen, dazu 2 und 4 pro Blatt (PR #27).
 - 22.12.2026: Alle Projekt-Dokumente aufgeräumt; Release-Anleitung neu in docs/release.md.
 - 21.12.2026: Karteikarten (Stufe 4) fertig, mit Flows, Import, MCP, Sync und Browser (PR #20–#24). Einstellungen neu gegliedert.

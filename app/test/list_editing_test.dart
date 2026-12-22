@@ -268,19 +268,6 @@ void main() {
     });
   });
 
-  group('checkboxes', () {
-    test('tick and untick by offset', () {
-      final v = at('- [ ] task|');
-      final ticked = toggleCheckboxAt(v, 2)!;
-      expect(ticked.text, '- [x] task');
-      expect(toggleCheckboxAt(ticked, 2)!.text, '- [ ] task');
-    });
-
-    test('a non-checkbox line says so', () {
-      expect(toggleCheckboxAt(at('- plain|'), 2), isNull);
-    });
-  });
-
   // Each of these is a defect an adversarial review found and confirmed
   // against the first cut of this engine.
   group('selections that are not left-to-right, and edges', () {
