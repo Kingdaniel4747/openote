@@ -2,7 +2,7 @@
 Stand: 22.12.2026 · Letztes Release: **v0.8.131** (21.12.2026; Windows, macOS, Linux und Server-Image)
 
 ## Zuletzt gemacht
-- 22.12.2026: PDF-Export an Foliengrenzen, dazu 2 und 4 pro Blatt (Branch `feat/pdf-export-foliengrenzen`).
+- 22.12.2026: PDF-Export an Foliengrenzen, dazu 2 und 4 pro Blatt (PR #27).
 - 22.12.2026: Alle Projekt-Dokumente aufgeräumt; Release-Anleitung neu in docs/release.md.
 - 21.12.2026: Karteikarten (Stufe 4) fertig, mit Flows, Import, MCP, Sync und Browser (PR #20–#24). Einstellungen neu gegliedert.
 - 17.12.2026: Browser-Ansicht zum Lesen (Stufe 3a), v0.8.130.
@@ -19,4 +19,4 @@ Stand: 22.12.2026 · Letztes Release: **v0.8.131** (21.12.2026; Windows, macOS, 
 - Browser: Kalender, Code ausführen und Videos fehlen dort. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App offen war.
 - Browser-Konsole: „ImageDescriptor.width is not supported on web“, harmlos, nicht untersucht.
 - Test `media_import_layout_test` („picked images continue the phone scan stack“) ist in der Gesamtsuite wackelig. `school_input_test` scheiterte am 22.12.2026 im Sammellauf an einer gesperrten Temp-Datei, einzeln läuft er durch.
-- Lokal Flutter 3.50.3, CI 3.44.8. `flutter run` ändert dadurch `pubspec.lock` und Plugin-Registranten; ein alter Stand davon liegt im git stash.
+- Lokal Flutter 3.50.3, CI 3.44.8. `flutter run` ändert dadurch `pubspec.lock` und Plugin-Registranten.

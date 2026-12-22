@@ -4,24 +4,12 @@ Release-Notizen und offene Prüfungen. Erledigtes wird gelöscht (steht in Git),
 
 ## Nächstes Release
 
-Vor jedem „Main release“ den Text zwischen den Markierungen durch die neuen Änderungen aus Nutzersicht ersetzen. Die Markierungen bleiben stehen. Unveränderter Text wird nicht noch einmal veröffentlicht, dann erscheint nur ein Wartungshinweis. **Aktuell steht hier noch der Text von v0.8.131.**
+Vor jedem „Main release“ den Text zwischen den Markierungen durch die neuen Änderungen aus Nutzersicht ersetzen. Die Markierungen bleiben stehen. Unveränderter Text wird nicht noch einmal veröffentlicht, dann erscheint nur ein Wartungshinweis. **Aktuell steht hier der Text von v0.8.132.**
 
 <!-- release-notes:start -->
-- Karteikarten: Neuer Knopf „Karteikarten“ im Navigator. In jedem Buch legst du
-  Ordner und Kartensätze an und lernst mit Karteikarten, Schreiben, Multiple
-  Choice oder Vokabeltest. Angefangene Runden setzt du auf „Start“ fort.
-- Flows: Karten aus mehreren Büchern zusammenstellen, auf Wunsch täglich,
-  wöchentlich oder monatlich neu gemischt.
-- Karten aus einem Foto: Prompt kopieren, mit dem Foto an einen Chatbot geben,
-  Ergebnis einfügen. Die ganze Sammlung lässt sich als ZIP sichern und laden.
-- MCP: Claude kann deine Karteikarten lesen, Kartensätze anlegen und Karten
-  eintragen, zum Beispiel direkt aus einem Foto.
-- Sync: Karteikarten, Runden und Flows werden über deinen Server abgeglichen.
-  Im Browser und am Handy kannst du lernen und Karten bearbeiten.
-- Einstellungen übersichtlicher, mit klaren Gruppen.
-- Server-Update: vorher ein Backup machen, dann `docker compose pull` und
-  `docker compose up -d`. Beim ersten Start baut der Server seine Datenbank
-  einmal für die Karteikarten um.
+- PDF-Export: Importierte Folien werden nicht mehr mitten durchgeschnitten. Jede
+  Folie beginnt auf einem eigenen Blatt, Notizen darüber bekommen ihr eigenes.
+- Neu im Export: 2 oder 4 Blätter pro Seite, zum Beispiel für Handouts.
 <!-- release-notes:end -->
 
 ## Geräteprüfungen (Daniel)
