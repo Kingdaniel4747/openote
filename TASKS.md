@@ -69,6 +69,7 @@ Vor jedem „Main release“ den Text zwischen den Markierungen durch die neuen 
 - [ ] PDF nachschärfen und verschieben ohne Bildsprung; schließen während des Renderns, sofort neu starten
 - [ ] Die früher fehlerhafte Original-PDF erneut importieren
 - [ ] Bilder und PDFs importieren: Reihen wachsen rechts, Spalten unten, 36 px Abstand, auch bei mehreren Scans gleichzeitig und alten PDFs
+- [ ] PDF-Export mit echtem Foliensatz: normal (keine Folie zerschnitten), „2 pro Blatt“, „4 pro Blatt“, mit Handschrift auf und neben den Folien
 - [ ] Fortschrittsanzeige und Zielauswahl; „Save original“ speichert dieselbe PDF nur einmal
 
 ### Start, Update, MCP

@@ -56,7 +56,7 @@ Hier steht, **wie sich Openote verhalten soll**. Welche Funktionen es gibt und w
 - Neue Bilder, PDFs und Scans landen mit 36 Pixel Abstand unter dem Inhalt, 280–760 Pixel breit. Erkennbare Reihen wachsen rechts, Spalten unten. Vorhandenes wird nie umgestellt; feste Papierseiten behalten ihre Grenzen.
 - Jeder ausgelöste Dateiexport fragt nach dem Ziel: eine Quelle per Speichern-Dialog, mehrere per Ordnerauswahl.
 - „Save original“ speichert dieselbe PDF-Quelle nur einmal, auch bei mehreren markierten Blättern.
-- Export liegt im Rechtsklickmenü der Seite: Markdown, Vektor-PDF, Bild-PDF, JSON Canvas, InkML. Ganze Bücher als offene Ordnerstruktur.
+- Export liegt im Rechtsklickmenü der Seite: Markdown, Vektor-PDF (auch 2 oder 4 pro Blatt), Bild-PDF, JSON Canvas, InkML. Ganze Bücher als offene Ordnerstruktur.
 - Fortschritt zeigt Prozent, erledigt, verbleibend und Fehler. Ist die Gesamtzahl unbekannt, steht „Preparing…“ statt einer erfundenen Zahl.
 
 ## Bewusst entfernt (nicht wieder einbauen)

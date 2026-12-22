@@ -291,6 +291,97 @@ void main() {
     expect(hPt / wPt, closeTo(9 / 16, 0.02));
   });
 
+  group('stacked PDF slides', () {
+    // What "PDF printout" import writes: unlocked PDF images stacked down a
+    // canvas page with a small gap, 16:9, narrower than an ISO sheet is tall.
+    Block deckSlide(String id, double y, double w) => Block(
+          id: id,
+          type: BlockType.image,
+          x: 0,
+          y: y,
+          w: w,
+          content: {'pdf': 'sha256:deck', 'page': 0, 'mime': 'application/pdf'},
+        )..h = w * 9 / 16;
+
+    List<({double w, double h})> mediaBoxes(String raw) => [
+          for (final m
+              in RegExp(r'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)')
+                  .allMatches(raw))
+            (w: double.parse(m.group(1)!), h: double.parse(m.group(2)!))
+        ];
+
+    test('every slide gets its own sheet instead of being cut', () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final t = await newApp();
+      final w = t.app.pageProps.pageWidth;
+      final h = w * 9 / 16;
+      t.app.blocks = [
+        for (var i = 0; i < 5; i++) deckSlide('s$i', 120 + i * (h + 24), w),
+      ];
+      expect(snapshotSheetCount(PdfPageSnapshot.capture(t.app, t.pageId)), 5);
+
+      final raw = latin1.decode(
+          await buildPagePdf(t.app, t.pageId, title: 'Deck'),
+          allowInvalid: true);
+      final boxes = mediaBoxes(raw);
+      expect(boxes.length, 5);
+      // No sheet is taller than a slide plus its gap (the first also carries
+      // the title band above it), so no sheet holds two slide halves.
+      for (final b in boxes.skip(1)) {
+        expect(b.h / b.w, inInclusiveRange(h / w - .001, (h + 24) / w + .001));
+      }
+    });
+
+    test('notes above the deck keep their own sheet', () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final t = await newApp();
+      final w = t.app.pageProps.pageWidth;
+      t.app.blocks = [
+        text('n', 120, 'Notes before the slides'),
+        deckSlide('s0', 600, w),
+        deckSlide('s1', 600 + w * 9 / 16 + 24, w),
+      ];
+      expect(snapshotSheetCount(PdfPageSnapshot.capture(t.app, t.pageId)), 3);
+      // The notes sheet ends where the first slide starts, so the slide is
+      // not printed (and cut) a second time below the notes.
+      final boxes = mediaBoxes(latin1.decode(
+          await buildPagePdf(t.app, t.pageId, title: 'Deck'),
+          allowInvalid: true));
+      expect(boxes.first.h / boxes.first.w, closeTo(600 / w, .001));
+    });
+
+    test('a small PDF inside a note does not cut the page', () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final t = await newApp();
+      t.app.blocks = [
+        text('n', 120, 'Notes'),
+        deckSlide('s0', 400, 200),
+      ];
+      expect(snapshotSheetCount(PdfPageSnapshot.capture(t.app, t.pageId)), 1);
+    });
+
+    test('2 and 4 per sheet put the slides on A4 handouts', () async {
+      if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+      final t = await newApp();
+      final w = t.app.pageProps.pageWidth;
+      t.app.blocks = [
+        for (var i = 0; i < 5; i++)
+          deckSlide('s$i', 120 + i * (w * 9 / 16 + 24), w),
+      ];
+      final two = mediaBoxes(latin1.decode(
+          await buildPagePdf(t.app, t.pageId, title: 'D', perSheet: 2),
+          allowInvalid: true));
+      expect(two.length, 3);
+      expect(two.first.h, greaterThan(two.first.w), reason: 'portrait A4');
+
+      final four = mediaBoxes(latin1.decode(
+          await buildPagePdf(t.app, t.pageId, title: 'D', perSheet: 4),
+          allowInvalid: true));
+      expect(four.length, 2);
+      expect(four.first.w, greaterThan(four.first.h), reason: 'landscape A4');
+    });
+  });
+
   test('each page exports independently without including its section siblings',
       () async {
     if (!haveSqlite) return markTestSkipped('sqlite unavailable');

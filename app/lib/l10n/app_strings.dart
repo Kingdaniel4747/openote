@@ -532,6 +532,8 @@ const german = <String, String>{
   'Find on page  (Ctrl+F)': 'Auf dieser Seite suchen  (Strg+F)',
   'Export': 'Exportieren',
   'PDF — picture of the page': 'PDF – Abbild der Seite',
+  'PDF — 2 per sheet': 'PDF – 2 pro Blatt',
+  'PDF — 4 per sheet': 'PDF – 4 pro Blatt',
   'For Obsidian Canvas (.canvas)': 'Für Obsidian Canvas (.canvas)',
   'Just the drawing (.inkml)': 'Nur die Zeichnung (.inkml)',
   'Save the whole notebook as folders and files…':
