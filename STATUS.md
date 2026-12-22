@@ -1,5 +1,5 @@
 # Status
-Stand: 22.12.2026 · Letztes Release: **v0.8.132** (22.12.2026; Windows, macOS, Linux und Server-Image)
+Stand: 22.12.2026 · Letztes Release: **v0.8.131** (21.12.2026; Windows, macOS, Linux und Server-Image)
 
 ## Zuletzt gemacht
 - 22.12.2026: Toten Code entfernt (PR #29).
