@@ -945,35 +945,6 @@ Future<void> importOneNotePackageWithFeedback(
   }
 }
 
-/// Import a single `.one` section into the current notebook.
-///
-/// Still modal: a section is small, and its parse now happens in an isolate
-/// with the decode work, so the dialog is short-lived. [context] must be one
-/// that outlives the caller — the root navigator's, not a dialog's — or the
-/// progress dialog silently does not appear. [messenger] carries the result
-/// even if that context has gone by the time the import finishes.
-Future<void> importOneNoteSectionWithFeedback(
-  BuildContext context,
-  AppState app, {
-  ScaffoldMessengerState? messenger,
-}) async {
-  final m = messenger ?? ScaffoldMessenger.of(context);
-  try {
-    final count = await importOneNoteFile(app, progressContext: context);
-    if (count == null) return;
-    _say(
-      m,
-      count == 0
-          ? "Couldn't read any content from that .one file."
-          : 'Imported '
-              '${importArrivalNote(count, lastImportedImages, lastImportedStrokes, lastImportedTags)}'
-              ' from OneNote.${_strokeNote()}',
-    );
-  } on OneNoteUnavailable {
-    _say(m, _coreMissing, seconds: 8);
-  }
-}
-
 /// Show a snackbar through a messenger that cannot go stale.
 void _say(ScaffoldMessengerState m, String msg, {int seconds = 4}) =>
     m.showToast(
@@ -986,13 +957,3 @@ void _say(ScaffoldMessengerState m, String msg, {int seconds = 4}) =>
 const _coreMissing =
     'OneNote import needs the Rust core — build onote_core.dll '
     '(see README.md: Windows starten).';
-
-/// One sentence when the parser dropped undecodable ink (~0.02 % of strokes on
-/// the reference notebook). The notes LOOK complete when a stroke vanishes,
-/// which is exactly why it has to be said out loud.
-/// What arrived, in the switcher's own terms (P5).
-String _strokeNote() => lastDroppedStrokes == 0
-    ? ''
-    : ' $lastDroppedStrokes ink stroke'
-        '${lastDroppedStrokes == 1 ? '' : 's'} could not be decoded and '
-        '${lastDroppedStrokes == 1 ? 'was' : 'were'} left out.';

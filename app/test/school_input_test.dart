@@ -318,7 +318,7 @@ void main() {
   testWidgets('PDF-only pages reject off-paper ink and split re-entry',
       (t) async {
     app.penColor = 0;
-    app.setCustomPenColor(null);
+    app.penCustomColor = null;
     app.pageProps =
         PageProps(layout: 'pdf', pageWidth: 400, pdfPageHeight: 400);
     await mount(t);

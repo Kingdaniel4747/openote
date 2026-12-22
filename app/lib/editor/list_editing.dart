@@ -561,18 +561,3 @@ TextEditingValue toggleListOverSelection(TextEditingValue v, ListKind kind) {
     composing: TextRange.empty,
   ));
 }
-
-/// Tick or untick the checkbox on the line at [offset]. Returns null when
-/// that line is not a checkbox.
-TextEditingValue? toggleCheckboxAt(TextEditingValue v, int offset) {
-  final ls = lineStartOf(v.text, offset);
-  final le = lineEndOf(v.text, offset);
-  final p = parseListLine(v.text.substring(ls, le));
-  if (p == null || p.kind != ListKind.checkbox) return null;
-  final next = '${p.prefixFor(checked: !p.checked)}${p.body}';
-  return TextEditingValue(
-    text: v.text.replaceRange(ls, le, next),
-    selection: v.selection,
-    composing: TextRange.empty,
-  );
-}

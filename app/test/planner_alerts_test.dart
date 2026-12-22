@@ -346,7 +346,6 @@ void main() {
       addTearDown(() => cleanup(repo, tmp));
       await app.planner.subscribeCalendar(feedFile(tmp, 'COMP1 Lecture', 90));
       expect(app.planner.nextEvent()?.summary, 'COMP1 Lecture');
-      expect(app.planner.currentEvent(), isNull);
     });
   });
 

@@ -10,21 +10,6 @@ int nowMs() => DateTime.now().millisecondsSinceEpoch;
 
 enum NodeKind { sectionGroup, section, page }
 
-/// The name the **published file format** gives [kind].
-///
-/// `kind.name` was used for this, and Dart spells the enumerator
-/// `sectionGroup` — a word that appears nowhere in the CC0 spec (§3 documents
-/// only the snake_case set) and nowhere in the container's own
-/// `CHECK (kind IN ('section_group','section','page'))`. Measured on all four
-/// of the owner's real notebooks: **6 nodes each** written with a spelling the
-/// log reader then failed to recognise, so every section group came back as a
-/// **page** (v0.17 plan, Step 3).
-String nodeKindWire(NodeKind kind) => switch (kind) {
-      NodeKind.sectionGroup => 'section_group',
-      NodeKind.section => 'section',
-      NodeKind.page => 'page',
-    };
-
 class TreeNode {
   TreeNode({
     String? id,

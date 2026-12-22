@@ -585,18 +585,6 @@ class PlannerState extends ChangeNotifier {
     return null;
   }
 
-  /// The event happening right now, if one is. Shown beside [nextEvent] so the
-  /// strip says "in this until 11" rather than jumping to the next thing while
-  /// you are still sitting in a lecture.
-  IcsEvent? currentEvent({DateTime? now}) {
-    final at = now ?? DateTime.now();
-    for (final e in _parsedEvents(at)) {
-      if (e.allDay || e.end == null) continue;
-      if (!e.start.isAfter(at) && e.end!.isAfter(at)) return e;
-    }
-    return null;
-  }
-
   List<DatedItem> _eventItems(DateTime today) {
     final events = _parsedEvents(today);
     if (events.isEmpty) return const [];

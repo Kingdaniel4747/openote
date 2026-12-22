@@ -55,9 +55,6 @@ abstract final class PdfPages {
   @visibleForTesting
   static Future<RenderedPdfPage?> Function(PdfPage)? renderForTest;
   @visibleForTesting
-  static Future<RenderedPdfPage?> Function(PdfPage, double)?
-      renderAtScaleForTest;
-  @visibleForTesting
   static Future<RenderedPdfRegion?> Function(PdfPage, Rect, int)?
       renderRegionForTest;
 
@@ -101,42 +98,9 @@ abstract final class PdfPages {
     });
   }
 
-  /// A transient, zoom-specific raster. The stored 2x preview stays untouched.
-  static Future<Uint8List?> pageImageAtScale(
-      AppState app, String hash, int page, double scale,
-      {bool Function()? isCurrent}) {
-    if (_stopping) return Future.value(null);
-    final key = '$hash#$page#${scale.toStringAsFixed(0)}';
-    final hit = _pages.remove(key);
-    if (hit != null) {
-      _pages[key] = hit;
-      return Future.value(hit);
-    }
-    final pendingKey = '$_generation#${app.notebookId}#$key';
-    _registerInterest(pendingKey, isCurrent);
-    return _renders.putIfAbsent(pendingKey, () {
-      final generation = _generation;
-      final notebook = app.notebookId;
-      final result = (_pageQueue ?? Future<void>.value()).then<Uint8List?>((_) {
-        if (generation != _generation ||
-            notebook != app.notebookId ||
-            !_needed(pendingKey)) {
-          return null;
-        }
-        return _render(app, hash, page, key,
-            scale: scale, isCurrent: () => _needed(pendingKey));
-      }).whenComplete(() {
-        _renders.remove(pendingKey);
-        _interests.remove(pendingKey);
-      });
-      _pageQueue = result.then<void>((_) {}, onError: (Object _) {});
-      return result;
-    });
-  }
-
   static Future<Uint8List?> _render(
       AppState app, String hash, int page, String key,
-      {double scale = kPdfPageScale, bool Function()? isCurrent}) async {
+      {bool Function()? isCurrent}) async {
     final generation = _generation;
     _Doc? entry;
     try {
@@ -146,12 +110,9 @@ abstract final class PdfPages {
       if (generation != _generation) return null;
       if (isCurrent != null && !isCurrent()) return null;
       if (page < 0 || page >= doc.pages.length) return null;
-      final image = scale != kPdfPageScale && renderAtScaleForTest != null
-          ? await renderAtScaleForTest!(doc.pages[page], scale)
-          : scale == kPdfPageScale && renderForTest != null
-              ? await renderForTest!(doc.pages[page])
-              : await renderPdfPageToPng(doc.pages[page],
-                  scale: scale, isCurrent: isCurrent);
+      final image = renderForTest != null
+          ? await renderForTest!(doc.pages[page])
+          : await renderPdfPageToPng(doc.pages[page], isCurrent: isCurrent);
       if (image == null) return null;
       if (generation != _generation || (isCurrent != null && !isCurrent())) {
         return null;

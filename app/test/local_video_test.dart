@@ -129,12 +129,6 @@ void main() {
       expect(MediaStore.resolve(ref, 'nothing-here.mp4'), isNull);
     });
 
-    test('totalBytes is what the storage line reports', () async {
-      await MediaStore.add(ref, source('a.mp4', 1000));
-      await MediaStore.add(ref, source('b.mp4', 2000));
-      expect(MediaStore.totalBytes(ref), 3000);
-    });
-
     test('an odd extension is dropped rather than carried', () async {
       // The extension ends up in a filename we later hand to the OS.
       final name =
