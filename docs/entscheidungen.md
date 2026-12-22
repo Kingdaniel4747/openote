@@ -1,72 +1,87 @@
 # Entscheidungen
-- Windows hat Vorrang für Stift und Touch auf dem Galaxy Book 360.
-- Handy-Scans laufen über einen kurzlebigen QR-Link im lokalen Netz. Der Datei- und Kamera-Picker im Browser funktioniert auf Android und iPhone und ersetzt die Scanner-App.
-- Kein eingebautes KI-Modell. Konto und Server nur freiwillig über den selbst gehosteten Sync-Server; ohne ihn läuft Openote komplett offline (16.12.2026).
-- Bewusst entfernte Funktionen nicht wieder einbauen (Liste in PRODUCT.md).
-- Neue Funktionen und größere Umbauten nur auf konkreten Wunsch.
-- Website und öffentliche README auf Englisch.
-- Openote wird aktiv beworben; Beiträge laufen über CONTRIBUTING.md, Issue-Vorlagen und Discussions (11.12.2026).
-- SQL-Box läuft ohne angehängte Datenbanken (SQLite-Limit); lässt sich das Limit nicht bestätigen, läuft die SQL gar nicht – sonst könnten geteilte Notizbücher Dateien schreiben (15.12.2026).
-- OneNote-Import bleibt lokal über .one und .onepkg, weil keine Microsoft-Anmeldung gewünscht ist (A18/A20, 15.12.2026).
-- Bei Passcodes im Notizbuch zeigen Seitenfenster keine Papierkorbseiten, weil sich deren geerbter Schutz im aktiven Seitenbaum nicht mehr feststellen lässt (A21, 15.12.2026).
-- Seite auf Seite ziehen erzeugt nur einen Seitenlink, kein Live-Fenster: Seitenfenster-Einfügen wurde am 12.09.2026 bewusst entfernt (B9, 15.12.2026).
-- Links verbergen im Editor ihre Adresse wie andere Markierungen; geändert wird sie per Strg+K. Der alte Test „Link zeigt Quelltext“ wurde dafür bewusst umgedreht (C6, 15.12.2026).
-- Tabellen bleiben eigene Kästen statt Teil eines Absatzes; übernommen wurden nur Bedienung (Zelle anklicken, Tab, Zellmenü, Spalten ziehen) (C4, 15.12.2026).
-- SVG wird beim Einfügen in ein PNG (1600 px) umgewandelt statt als Vektor gespeichert: alle Ansichten, Exporte und Kopieren funktionieren ohne Umbau (C12, 15.12.2026).
-- Gruppen als `content['group']` am Block statt eigenem Gruppen-Block: alte Versionen tragen es unverändert mit (C13, 15.12.2026).
-- Ein Bild auf leerer Fläche bleibt ein eigener Bildblock, wird kein Textkasten (C12, Daniel 15.12.2026).
-- Code-Box fragt nur einmal pro Box und Sitzung vor dem Ausführen: Code läuft ohnehin abgeschottet, jedes Mal fragen wäre lästig (C17, 15.12.2026).
-- Lasso teilt eine angeschnittene Zeichnung weiterhin auf (unsere Auswahl kennt nur ganze Blöcke, keine Einzelstriche); ganz gefangene bleiben unverändert (D5, 15.12.2026).
-- Farbige Markierung als `{{=RRGGBB text}}` wie upstream, `==x==` bleibt Gelb: alte Notizen unverändert, Markdown-Export schreibt `==x==` (D8, 15.12.2026).
-- Nur gesperrte Folien verhalten sich wie Hintergrund; ungesperrte PDF-Folien bleiben per Ziehen verschiebbar, weil sie bei uns standardmäßig ungesperrt importiert werden (D9/D10, 15.12.2026).
-- Stift: Stillhalten nach einer Linie/Form macht sie perfekt, Stillhalten ohne Strich tut nichts, Radieren nur per Seitenknopf; Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).
-- Mathe-Dateien 1:1 von upstream übernommen; deren Übersetzungsaufrufe (`L.of`) laufen über einen kleinen Adapter auf unser `tr()` (l10n/l10n.dart) statt upstreams generierter Übersetzung (E1–E5, 15.12.2026).
-- Graph zoomt weiter nur mit Umschalt+Mausrad; Strg+Rad und Rad gehören der Seite (unsere Regel, gegen upstream behalten, 15.12.2026).
-- Upstream-Oberfläche mit kompakten Symbolknöpfen übernommen. Export bleibt im Seitenmenü, Tabellen bleiben eigene Kästen und Sync, Harper sowie Willkommenstour wurden ausgelassen (16.12.2026).
-- Die Verschiebeleiste behält Duplizieren und Löschen. Skalieren und Drehen beginnen am selben rechteckigen Eckgriff (Paket 1, 16.12.2026).
-- Start-Tab von upstream nur nachgebaut, nicht kopiert: gleiche Funktionen und Optik, aber mit unseren Funktionen und `FixedToolbar` (Daniel, 16.12.2026). Fälligkeitsdatum für Tags nicht übernommen.
-- Formelleiste bleibt Zusatzzeile unter der Werkzeugleiste (nicht wie upstream in der Leiste); im Schreibmodus schwebt sie unten über der Seite, damit nichts springt (Daniel, 16.12.2026).
-- Upstream-Abgleich gegen v1.0.3 (4beb706) abgeschlossen; der nächste Abgleich sieht nur Änderungen danach an und fragt nichts aus „Fest bei uns“ neu (16.12.2026).
-- Rust-Merge für Seiten (`mergeMirrors`) bleibt trotz fehlendem Sync, weil Daniel einen eigenen Sync plant (16.12.2026).
-- Wünsche werden erst in docs/ideen.md gesammelt und im neuen Chat brainstormt, bevor gebaut wird (Daniel, 16.12.2026).
-- Der Kalender-Zähler berücksichtigt offene Aufgaben und Prüfungen ab Fälligkeit sowie wartende Erinnerungen. Der Tageswechsel aktualisiert die Anzeige (Paket 1, 16.12.2026).
-- Der Release-Workflow verpackt Windows, macOS und Linux. Der Handy-Scanner ist ein Asset der Desktop-App (Paket 1, 16.12.2026).
-- Freie Objektbewegung mit immer aktiver Ausrichtung an Kanten und Maßen anderer Kästen. Das Hintergrundraster ist weiterhin eine Papieroption.
-- Eine bestätigte Handyaufnahme geht direkt in den Zuschnitt mit Ecklupe. Der Mehrfach-Picker öffnet die Dateiliste.
-- Passcodes gelten für den MCP-Editor. Eine lokal entsperrte Seite bleibt für den Client gesperrt, auch bei geerbtem Schutz (Daniel, 16.12.2026).
-- Die Systemzwischenablage markiert Openote-Kopien mit einer ID. Damit haben ausgewählte Kästen Vorrang vor altem Clipboard-Inhalt und ein später extern kopiertes Bild bleibt als solches einfügbar.
-- MCP startet lokal mit Openote und lädt Notizbuchdaten auf Anfrage. Der Wechsel zu Schreibrechten erneuert bestehende Nur-Lese-Zugangsdaten. Die Verbindung liegt in den Einstellungen (16.12.2026).
-- MCP bearbeitet Seiten anhand einer Inhaltsrevision. Seitenänderungen und neue Blobs werden zusammen gespeichert. Paket-Undo ist an die unveränderte Folgerevision gebunden (16.12.2026).
-- Für MCP-Lernabläufe liefert die Neuanlage von Notizbuch und Startseite sofort IDs und Revision. PDF-Text wird lokal mit Positionen aus dem angeforderten Ausschnitt gelesen. Ein Bildausschnitt bleibt für Scans und optische Kontrolle verfügbar (16.12.2026).
-- Sync-Server in Rust (axum + SQLite), auf Daniels Wunsch statt Dart (16.12.2026).
-- Der Server führt nichts zusammen, er tauscht nur Seiten mit passendem Ausgangsstand (Vergleich-und-Tausch). Zusammengeführt wird in der App in Dart (`sync/sync_merge.dart`), dreiwegig mit dem Ausgangsstand vom Server. `mergeMirrors` aus dem Rust-Kern kennt keine Löschungen und wird deshalb nicht genutzt (16.12.2026).
-- Bearbeiten schlägt Löschen; ein auf einem Gerät gelöschtes Notizbuch landet auf den anderen im Papierkorb, nie endgültig gelöscht (16.12.2026).
-- Sync-Zustand und Anmeldetoken liegen im App-Datenordner, nicht im Notizordner, damit kein Datei-Sync-Programm sie sieht (16.12.2026).
+
+Was gilt und warum, nach Thema. Überholtes wird ersetzt, nicht angehängt. Neue Zeile: Entscheidung + Grund (Datum). Kürzel wie A18 oder C6 stammen aus docs/upstream-abgleich.md.
+
+## Grundsätze
+- Windows hat Vorrang, für Stift und Touch auf dem Galaxy Book 360.
+- Neue Funktionen und größere Umbauten nur auf konkreten Wunsch. Wünsche erst in docs/ideen.md sammeln und brainstormen, dann bauen (Daniel, 16.12.2026).
+- Bewusst entfernte Funktionen bleiben weg (Liste in PRODUCT.md).
+- Kein eingebautes KI-Modell. Konto und Server nur freiwillig über den eigenen Sync-Server; ohne ihn läuft alles offline (16.12.2026).
+- Keine Handy-App: Das Handy scannt über eine Webseite vom Laptop und liest über die Browser-Ansicht (Daniel, 16.12.2026).
+- Website und README auf Englisch. Openote wird aktiv beworben; Beiträge laufen über CONTRIBUTING.md, Issue-Vorlagen und Discussions (11.12.2026).
+
+## Notizbücher und Import
+- OneNote-Import nur lokal über .one und .onepkg, weil keine Microsoft-Anmeldung gewünscht ist (A18/A20, 15.12.2026).
+- Bei Passcodes im Notizbuch zeigen Seitenfenster keine Papierkorbseiten: Ihr geerbter Schutz ist dort nicht mehr feststellbar (A21, 15.12.2026).
+- Seite auf Seite ziehen erzeugt nur einen Link; das Einfügen von Seitenfenstern wurde am 12.09.2026 entfernt (B9, 15.12.2026).
+- Der Kalender-Zähler zählt offene Aufgaben und Prüfungen ab Fälligkeit sowie wartende Erinnerungen (16.12.2026).
+
+## Text und Objekte
+- Tabellen und Bilder bleiben eigene Kästen, nicht Teil eines Absatzes (C4/C12, Daniel 15.12.2026).
+- Links verbergen im Editor ihre Adresse; geändert wird mit Strg+K. Der alte Test „Link zeigt Quelltext“ wurde dafür umgedreht (C6, 15.12.2026).
+- SVG wird beim Einfügen zu PNG (1600 px): Ansichten, Exporte und Kopieren funktionieren ohne Umbau (C12, 15.12.2026).
+- Gruppen stehen als `content['group']` am Block statt als eigener Block: Alte Versionen tragen das unverändert mit (C13, 15.12.2026).
+- Farbige Markierung ist `{{=RRGGBB text}}`, `==x==` bleibt Gelb: Alte Notizen bleiben unverändert. Markdown-Export schreibt `==x==` (D8, 15.12.2026).
+- Code-Box fragt einmal pro Box und Sitzung vor dem Ausführen: Der Code läuft ohnehin abgeschottet (C17, 15.12.2026).
+- SQL-Box läuft ohne angehängte Datenbanken. Lässt sich das Limit nicht bestätigen, läuft sie gar nicht: Geteilte Notizbücher könnten sonst Dateien schreiben (15.12.2026).
+- Objekte frei verschieben, Ausrichtung an anderen Kästen ist immer an. Das Raster ist nur Papierhintergrund.
+- Die Zwischenablage markiert Openote-Kopien mit einer ID: Kopierte Kästen haben Vorrang vor altem Inhalt, später extern kopierte Bilder bleiben einfügbar.
+
+## Stift, Lasso, PDF-Folien
+- Stillhalten nach Linie oder Form macht sie perfekt, ohne Strich passiert nichts. Der Stift radiert nur per Seitenknopf. Der Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).
+- Das Lasso teilt eine angeschnittene Zeichnung, weil die Auswahl nur ganze Blöcke kennt. Ganz gefangene bleiben unverändert (D5, 15.12.2026).
+- Nur gesperrte Folien verhalten sich wie Hintergrund. Ungesperrte lassen sich ziehen, weil PDFs ungesperrt importiert werden (D9/D10, 15.12.2026).
+
+## Mathe
+- Mathe-Dateien 1:1 von upstream übernommen; ihre `L.of`-Aufrufe laufen über einen Adapter auf `tr()` (E1–E5, 15.12.2026).
+- Graph zoomt mit Umschalt+Mausrad; Rad und Strg+Rad gehören der Seite (15.12.2026).
+
+## Oberfläche
+- Kompakte Symbolknöpfe wie upstream; Export bleibt im Seitenmenü (16.12.2026).
+- Start-Tab nur nachgebaut, nicht kopiert, mit unseren Funktionen und `FixedToolbar`. Kein Fälligkeitsdatum für Tags (Daniel, 16.12.2026).
+- Formelleiste ist eine Zusatzzeile unter der Werkzeugleiste. Im Schreibmodus schwebt sie unten, damit nichts springt (Daniel, 16.12.2026).
+- Die Verschiebeleiste behält Duplizieren und Löschen. Skalieren und Drehen beginnen am selben Eckgriff (16.12.2026).
+- Einstellungen und Karteikarten: gemeinsames Gruppen-Muster mit drei Schriftstufen und 44 px hohen Knöpfen, nur dort. Daniel fand es vorher zu gepresst (21.12.2026).
+
+## Handy-Scanner
+- Kurzlebiger QR-Link im lokalen Netz statt Scanner-App: Kamera und Dateiauswahl im Browser funktionieren auf Android und iPhone. Die Seite ist ein Asset der Desktop-App (16.12.2026).
+- Ein Kamerafoto geht direkt in den Zuschnitt mit Ecklupe; der Mehrfach-Picker öffnet die Dateiliste.
+
+## MCP
+- Startet lokal mit Openote und liest Notizbuchdaten erst auf Anfrage. Verbindung in den Einstellungen. Der Wechsel zu Schreibrechten hat alte Nur-Lese-Zugangsdaten erneuert (16.12.2026).
+- Passcodes gelten auch für MCP: Eine lokal entsperrte oder geerbt geschützte Seite bleibt gesperrt (Daniel, 16.12.2026).
+- Bearbeitet wird anhand einer Inhaltsrevision; Seite und neue Blobs werden zusammen gespeichert. Paket-Undo gilt nur, solange die Seite danach unverändert ist (16.12.2026).
+- Neues Notizbuch liefert sofort IDs und Revision, PDF-Text kommt mit Positionen aus dem gewählten Ausschnitt. Bildausschnitte bleiben für Scans (16.12.2026).
+
+## Sync-Server
+- Rust (axum + SQLite) statt Dart, auf Daniels Wunsch (16.12.2026).
+- Der Server führt nichts zusammen, er tauscht nur Elemente mit passendem Ausgangsstand. Zusammengeführt wird dreiwegig in der App (`sync/sync_merge.dart`). `mergeMirrors` aus dem Rust-Kern kennt keine Löschungen und wird nicht benutzt (16.12.2026).
+- Ändern zwei Geräte denselben Block, bleibt der neuere, der ältere steht als Kopie daneben. Bearbeiten schlägt Löschen. Ein gelöschtes Buch landet auf anderen Geräten im Papierkorb, nie endgültig weg (16.12.2026).
+- Sync-Zustand und Token liegen im App-Datenordner, damit kein Datei-Sync-Programm sie sieht (16.12.2026).
 - Videos, Erinnerungen und App-Einstellungen werden vorerst nicht synchronisiert (16.12.2026).
-- Ändern zwei Geräte denselben Block, bleibt der neuere stehen und der ältere als Kopie daneben (Plan Punkt 4: nichts überschreiben) (16.12.2026).
-- Die App meldet sich nur über https an (http nur für localhost); die Login-Sperre gilt je Name und Absender, damit Fremde den Admin nicht aussperren können (16.12.2026).
-- Nutzerverwaltung für den Admin bleibt auch in den Einstellungen, zusätzlich zum Befehl im Container (Daniel, 16.12.2026).
-- 17.12.2026: `server.yml` darf als einziger Workflow bei Push/PR laufen (Servertests); das Image wird weiterhin nur von Hand veröffentlicht. Der Release-Test prüft das.
-- Browser-Ansicht mit Flutter Web statt eigener Web-Seite: eine Codebasis, Seiten sehen aus wie in der App (Daniel, 17.12.2026).
-- Im Browser leitet `IOOverrides` alle Dateizugriffe in ein Speicher-Dateisystem, das in IndexedDB gesichert wird; SQLite läuft als WebAssembly darauf. So bleibt der Speichercode unverändert (17.12.2026).
-- Browser lädt bei PDFs nur die Vorschaubilder, nie das Original-PDF, und hält Dateien nur im Speicher und Browser-Cache: Ein Schulbuch-PDF fror die Seite sonst 30 s ein (17.12.2026).
-- Browser holt Handschrift-Dateien gleich mit der Seite, Bilder erst beim Anzeigen: ohne Striche kann die Seite nicht gezeichnet werden, und die Dateien sind klein (17.12.2026).
-- Browser-Ansicht 100 % vom eigenen Server: nichts von Google oder anderen laden, alles ins Image, Größe egal (Daniel, 17.12.2026).
-- Nicht bauen: „Zuletzt synchronisiert“ (steht schon in den Einstellungen), Browserspeicher anzeigen oder leeren (macht das Abmelden) (Daniel, 17.12.2026).
-- Browser-Anmeldung ist eine HTML-Seite statt Flutter: nur echte Eingabefelder erkennen Passwortmanager zuverlässig, und die Seite steht sofort (Daniel, 17.12.2026).
-- Kein Flutter-Service-Worker mehr in der Browser-Ansicht: er lieferte alte App-Dateien aus; `boot.js` entfernt ihn (17.12.2026).
-- Konten verwaltet der Admin nur in der Browser-Ansicht; die App verweist dorthin. Ein Ort ist einfacher (Daniel, 17.12.2026).
-- Jedes Main release veröffentlicht das Server-Image mit derselben Version (`:X.Y.Z` und `:latest`), damit Server und Apps zusammenpassen (Daniel, 17.12.2026).
-- Browser ohne Anmeldung startet leer an der Anmeldeseite: übrige Bücher und Sync-Stand werden beim Start gelöscht (sie sind nur eine Kopie vom Server). Kein Löschen der ganzen IndexedDB, das hängt bei einem zweiten offenen Tab (17.12.2026).
-- Der Browser sendet nie etwas an den Server: ein unvollständiger Browserspeicher darf dort nichts löschen. Bearbeiten im Browser erst mit Stufe 3b (17.12.2026).
-- Browser-Ansicht 100 % lokal: Zeichenmotor und alle Ersatzschriften (~37 MB) liegen im Image, CSP nur `'self'`. Nichts soll an Google gehen, die Größe ist egal (Daniel, 17.12.2026).
-- Anmeldeseite „dunkel & schlicht“: neutrale Flächen, Violett nur im Logo und Fokusrahmen, kein Leuchten/Glas (wirkte wie KI-Look; Daniel, 17.12.2026).
-- Karteikarten = Vokora 1:1 als ganze Seite in Openote; die Vokora-Referenzen sind die Vorgabe (21.12.2026).
-- Kartensätze liegen pro Buch in einer eigenen Tabelle des Containers, nicht in `nodes`: `nodes.kind` erlaubt nur section_group/section/page, und die Seitenliste bleibt für Notizen.
-- Lernrunden liegen in derselben Tabelle wie Ordner und Kartensätze (`kind = session`, `parent_id` = Quelle, bei mehreren Quellen NULL im Buch des ersten Elements): kein Schemawechsel, löschen mit der Quelle geht über den Teilbaum. Alle Listen blenden `session` aus (21.12.2026).
-- Kartensatz-Einstellungen speichern nur Abweichungen von den persönlichen Standards, damit geänderte Standards weiter wirken (Vokora: Standards gelten für neue Sätze; hier bewusst auch für nicht überschriebene Werte).
-- Karteikarten importieren nur eigene Formate (JSON, Sammlungs-ZIP); Anki (.apkg, Klartext), Quizlet und CSV fallen weg, weil eine KI/MCP alles in unser Format umwandeln kann und das Code, zstd-Abhängigkeit und Tests spart (Daniel, 21.12.2026).
-- Flows: Erneuerung lokal und Gerätezeit statt Server und IANA-Zone, Grund: kein Server nötig, kein neues Paket (21.12.2026).
-- Karteikarten-Konflikte automatisch wie Notizseiten statt Auswahl wie Vokora, Grund: kein Dialog, nichts geht verloren (Daniel, 21.12.2026).
-- Keine Vokora-Kompatibilität (Formate, Import), nur eigene Formate (`openote-flashcards`); Grund: Daniel will nichts mehr mit Vokora zu tun haben (21.12.2026).
-- Einstellungen und Karteikarten: ein gemeinsames Gruppen-Muster (3 Schriftstufen: Überschrift, Zeilentitel, Hilfetext) und eine höhere Knopfgröße (44 px) nur dort, nicht global, Grund: Daniel fand beides zu schmal und zu zusammengepresst (21.12.2026).
+- Anmeldung nur über https (http nur für localhost). Die Sperre gilt je Name und Absender, damit Fremde den Admin nicht aussperren (16.12.2026).
+- Konten verwaltet der Admin nur in der Browser-Ansicht oder per Befehl im Container; die App verweist dorthin (Daniel, 17.12.2026).
+- Nicht bauen: „Zuletzt synchronisiert“ (steht in den Einstellungen), Browserspeicher anzeigen oder leeren (macht das Abmelden) (Daniel, 17.12.2026).
+
+## Browser-Ansicht
+- Flutter Web statt eigener Web-Seite: eine Codebasis, gleiches Aussehen (Daniel, 17.12.2026).
+- `IOOverrides` leitet Dateizugriffe in ein Speicher-Dateisystem mit Sicherung in IndexedDB; SQLite läuft als WebAssembly. Der Speichercode bleibt unverändert (17.12.2026).
+- Der Browser sendet nur Karteikarten, nie Bücher oder Seiten: Ein unvollständiger Browserspeicher darf auf dem Server nichts löschen (17.12.2026, Karteikarten seit 21.12.2026).
+- Bei PDFs nur Vorschaubilder, nie das Original: Ein Schulbuch-PDF fror die Seite 30 s ein. Handschrift kommt mit der Seite, Bilder erst beim Anzeigen (17.12.2026).
+- Alles kommt vom eigenen Server, nichts von Google: Zeichenmotor und Ersatzschriften (~37 MB) liegen im Image, CSP nur `'self'`. Größe egal (Daniel, 17.12.2026).
+- Anmeldung als HTML-Seite statt Flutter: Passwortmanager erkennen sie, und sie steht sofort. Stil „dunkel & schlicht“, Violett nur im Logo und Fokusrahmen (Daniel, 17.12.2026).
+- Kein Flutter-Service-Worker: Er lieferte alte App-Dateien aus; `boot.js` entfernt ihn (17.12.2026).
+- Ohne Anmeldung startet der Browser leer: Übrige Bücher und Sync-Stand werden gelöscht, sie sind nur eine Kopie. Nicht die ganze IndexedDB löschen, das hängt bei einem zweiten Tab (17.12.2026).
+
+## Karteikarten
+- Ganze Seite in Openote, Abläufe ursprünglich nach Vokora. Nur eigene Formate (`openote-flashcards`), keine Vokora-Kompatibilität (Daniel, 21.12.2026).
+- Import nur aus eigenem JSON und Sammlungs-ZIP. Anki, Quizlet und CSV wandelt eine KI um; das spart Code und Abhängigkeiten (Daniel, 21.12.2026).
+- Eigene Tabelle im Buch-Container statt `nodes`: `nodes.kind` erlaubt keine Kartensätze, und die Seitenliste bleibt für Notizen.
+- Runden liegen in derselben Tabelle (`kind = session`, `parent_id` = Quelle, bei mehreren Quellen NULL im Buch des ersten Elements): kein Schemawechsel, Löschen läuft über den Teilbaum (21.12.2026).
+- Kartensätze speichern nur Abweichungen von den persönlichen Standards, damit geänderte Standards weiter wirken.
+- Flows erneuern sich lokal nach Gerätezeit: kein Server und kein neues Paket nötig (21.12.2026).
+- Sync-Konflikte werden automatisch zusammengeführt wie bei Seiten: kein Dialog, nichts geht verloren (Daniel, 21.12.2026).
+
+## Release und CI
+- Main release verpackt Windows, macOS und Linux und veröffentlicht das Server-Image mit derselben Version, damit Server und Apps zusammenpassen (Daniel, 17.12.2026).
+- Nur `server.yml` darf bei Push und PR laufen (Tests); der Release-Test prüft das (17.12.2026).

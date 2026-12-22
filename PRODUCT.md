@@ -1,163 +1,80 @@
 # Produkt
 
-Openote ist eine lokale Schreib- und Notizapp für Schule und Studium.
-Windows hat Vorrang, besonders Stift und Touch auf einem Galaxy Book 360.
-Handy-Scans gehen per QR-Link aus dem Browser direkt an Openote.
+Openote ist eine lokale Schreib- und Notizapp für Schule und Studium. Windows mit Stift und Touch (Galaxy Book 360) hat Vorrang; macOS und Linux laufen mit. Neue Funktionen und größere Umbauten nur auf Daniels konkreten Wunsch.
 
-## Was erhalten bleiben soll
+Hier steht, **wie sich Openote verhalten soll**. Welche Funktionen es gibt und wo ihr Code liegt: docs/features.md. Warum: docs/entscheidungen.md.
 
-- Notizbücher, Abschnitte und Seiten mit zuverlässigem lokalem Speichern.
-- Freie Seitenfläche: Text, Handschrift, Formeln, Tabellen, Bilder, PDFs,
-  Videos, Dateien und Aufgabenboards. Alte Dateiverweise bleiben lesbar.
-- PDF-Import, Beschriften, Leser mit Textauswahl und PDF-Export.
-- Gemeinsames Verhalten von Maus, Tastatur, Touch und Stift; Undo/Redo.
+## Muss immer funktionieren
+- Notizbücher, Sektionen und Seiten speichern zuverlässig lokal, ohne Konto und ohne Server.
+- Freie Seitenfläche mit Text, Handschrift, Formeln, Tabellen, Bildern, PDFs, Videos, Dateien und Aufgabenboards.
+- PDF importieren, beschriften, lesen (mit Textauswahl) und exportieren.
+- Maus, Tastatur, Touch und Stift verhalten sich einheitlich; Undo/Redo überall.
 - Planer für Hausaufgaben, Aufgaben, Erinnerungen, Prüfungen und Lesekalender.
-- Sicherung und Wiederherstellung der vollständigen Notizbücher.
-- QR-Kopplung, Fotozuschnitt und direkter Bild-/PDF-Import vom Android-Handy oder iPhone im lokalen Netz.
-- OneNote-Import über den optionalen Rust-Kern.
-- Lokaler MCP-Dienst zum Lesen und Bearbeiten ungeschützter Seiten aus allen Notizbüchern.
+- Vollständige Sicherung und Wiederherstellung.
+- Handy-Scan per QR-Code, OneNote-Import (mit Rust-Kern), lokaler MCP-Dienst, Karteikarten.
+- Alte Notizbücher, Dateiverweise und unbekannte Blöcke bleiben lesbar und erhalten.
 
-## Aktuelle Bedienung
+## Bedienregeln
 
-- „Meine Handschrift · Beta“ neben den Einstellungen: geführte Einrichtung aller
-  84 Klein-/Großbuchstaben, Zahlen und Satzzeichen. Ein Zeichen mit Stift oder Maus
-  schreiben, bestätigen und automatisch zum nächsten wechseln; Fortschritt lokal
-  speichern und beim ersten fehlenden Zeichen fortsetzen. Die Textumwandlung ist
-  bis zum vollständigen Profil gesperrt und öffnet danach automatisch. Bestätigen
-  und Einfügen bleiben unten erreichbar; Größe/Abstände sind aufklappbar. Danach
-  bis zu fünf Varianten je Zeichen ergänzen und weitere Sonderzeichen direkt aus
-  dem Text einlernen. Das Schreibfeld samt blassem Größenbeispiel ist auf 160
-  statt 300 Pixel verkleinert; gespeicherte Schriftgröße und Ausgabe bleiben
-  gleich. Unter dem Feld steht nur ein mittiger Kreis-Pfeil zum Leeren und
-  Neuschreiben; Werkzeugauswahl, Undo-Stroke und doppelter Retry-Knopf entfallen.
-  Beim Hover ist der Cursor unsichtbar, die Stifttaste radiert weiterhin.
-  Einlernen und Bearbeiten verwenden stets die feste mittlere Dicke 2,5 ohne
-  Druckempfindlichkeit, auch für ältere Vorlagen. Erzeugte Handschrift bleibt
-  druckunabhängig; ihre Dicke lässt sich weiterhin nachträglich ändern.
-  Text als Handschrift wird mit Abstand unter vorhandenen Inhalten eingefügt;
-  wiederholtes Einfügen überlagert keine bisherigen Notizen.
-  Verlorene Stift-Endmeldungen, Geräteentfernung, Fokusverlust und Hot Reload
-  schließen den offenen Entwurfskontakt ab, statt das Schreibfeld zu blockieren.
-  „Schrift bearbeiten“ zeigt alle Zeichen mit eigener Schrift und Größenbeispiel;
-  je Zeichen sind die bis zu fünf Varianten nebeneinander auswählbar. Gezielt
-  ersetzen oder hinzufügen, ohne die Zeichenansicht nach dem Speichern zu verlassen.
-  „Gespeichert“ bestätigt den Vorgang und wählt automatisch den nächsten leeren
-  Entwurf, solange noch keine fünf Varianten gespeichert sind. Bei fünf bleibt
-  die gespeicherte Variante ausgewählt; der Pfeil führt zurück. Leere gespeicherte
-  Varianten werden beim Wechsel oder Zurückgehen entfernt, neue leere Entwürfe
-  belegen keinen Platz. Es gibt höchstens eine Kachel „Neue Variante“ und maximal
-  fünf gespeicherte Varianten; volle Listen verdrängen nichts.
-  Frische Fingertipps auf Dialogknöpfe funktionieren nach dem Abheben auch bei
-  Stift-Hover; bereits aufliegende Handkontakte bleiben ausgeschlossen.
-  Der Neustart-Knopf neben dem X löscht nach Bestätigung sämtliche Schriftproben
-  und Varianten und beginnt wieder bei „a“. Bereits eingefügte Handschrift auf
-  Notizseiten bleibt erhalten; Umwandeln ist bis zur neuen Einrichtung gesperrt.
-  Vorschau mit Schriftgröße, Zeilenbreite, Wort-/Zeilenabstand. Die bisherigen
-  Standards 28/600/1/1 stehen bei allen vier Reglern mittig; nach links lassen
-  sich alle Werte verkleinern, der Zeilenabstand bis 0,5. Feste Papierbreiten
-  begrenzen die Ausgabe weiterhin.
-  Einfügen als normale radierbare, verschiebbare
-  Stiftstriche mit Undo/Redo. Beta setzt Einzelzeichen zusammen, ohne verbundene
-  Schreibschrift oder automatisches Lernen aus Notizen. Geräte-Workflow noch prüfen.
-- Lasso-Auswahl: Farben einschließlich Farbmischer/Pipette und Strichdicke in
-  „Zeichnen“ ändern die ausgewählten Striche; nicht ausgewählte bleiben erhalten.
-- Kalender: Monatsraster und Tageszähler bleiben der Einstieg. Ein Datum öffnet
-  direkt rechts eine Hausaufgabe ohne Datums-/Uhrzeitdialog. Aufgabe genügt,
-  Notizen, Eintragsart, Farbe und Seitenverknüpfung sind optional. Enter speichert;
-  Speichern/Abbrechen und „Alle anzeigen“ bleiben erreichbar. Einträge öffnen
-  zum vollständigen Lesen/Bearbeiten, verknüpfte Seiten über einen eigenen Knopf.
-  Der Knopf neben dem X kehrt zum aktuellen Monat und zur Übersicht zurück.
-  Entwürfe bleiben beim Wechsel zwischen Tagen/Übersicht innerhalb des Panels
-  erhalten; alte datierte und undatierte Einträge bleiben lesbar/bearbeitbar.
-- Einstellungen: feste Themenleiste links, bei schmalen Fenstern eine kompakte
-  Themenauswahl. Zusammengehörige Optionen stehen in ruhigen Gruppen mit kurzen
-  Erklärungen und einheitlichen Auswahlfeldern. System/Hell/Dunkel sind direkt
-  wählbare Flächen ohne Haken. Ganze Schalterzeilen sind bedienbar; Änderungen
-  werden direkt gespeichert. Handschriftprüfung zeigt ihre Abhängigkeit von der
-  Rechtschreibprüfung, statt einen wirkungslosen Schalter anzubieten.
-- Nach dem Löschen der geöffneten Seite folgt die nächste Seite derselben Sektion,
-  am Ende die vorherige. Ist die Sektion leer, bleibt sie ohne geöffnete Seite aktiv.
-- Ruhiges Halten auf Sektionen und Seiten öffnet nach 0,6 Sekunden das Kontextmenü,
-  auch in der eingeklappten Navigation. Bewegung vor Ablauf startet Verschieben.
-- Ein ausdrücklich gewählter Stift, Textmarker oder Radierer bleibt nach dem
-  Abheben aktiv. Nur aus dem Auswahlmodus vorübergehend aktiviertes Schreiben
-  kehrt danach zur Auswahl zurück.
-- Notizbuchauswahl: anpassbares Bücher-Raster mit mehrzeiligen Titeln,
-  deutlicher Markierung des aktuellen Buchs und direkt sichtbarer Suche.
-  Die Farbpalette markiert auch automatisch vergebene Farben. „Backup“ öffnet
-  eine durchsuchbare Auswahl für ein Buch oder alle Bücher; die Auswahl bleibt
-  beim Filtern erhalten. Danach wird der Speicherort der ZIP-Sicherung gewählt.
-- Sektionen oben und links sowie Seiten werden direkt an ihrer Position mit
-  Maus oder Finger verschoben, Seiten auch im eingeklappten Navigator.
-  Nachbarn weichen animiert aus; kein schwebendes
-  Drag-Pop-up, keine Einfügestriche. Griffpunkt und Begrenzung bleiben in der
-  Leiste; lange Listen scrollen am Rand. Obere Sektionstabs sind 130 × 36 Pixel.
-- Eine Seite 0,5 Sekunden über einer anderen halten zeigt die Unterseiten-
-  Vorschau; Loslassen übernimmt sie. Wegziehen oder Abbrechen verwirft sie.
-  Beim Umordnen bleiben vorhandene Unterseiten bei ihrer Hauptseite.
-- „Exportieren …“ im Rechtsklickmenü öffnet die Formatauswahl für die
-  angeklickte Seite. Formate: Markdown, Vektor-PDF, Bild-PDF, JSON Canvas und
-  InkML; zusätzlich Export des ganzen Buchs als offene Ordnerstruktur.
-- „Verschieben nach …“ im Rechtsklickmenü verschiebt Sektionen samt Seiten in
-  ein anderes Notizbuch; Seiten samt Unterseiten in eine gewählte Sektion des
-  aktuellen oder eines anderen Buchs. Inhalte, Medien und Passcodes bleiben erhalten.
-- Sektionsmenüs enthalten Farbpunkte, Umbenennen, Gruppenzuordnung, Sperren und
-  Löschen. Reihenfolgen werden manuell gesetzt; Prüfungen nur im Kalender.
-- Import und Export verwenden Fortschrittsbalken, Prozent, erledigte und
-  verbleibende Dateien/Seiten bzw. Arbeitsschritte. Fehler werden gesondert
-  gezählt. Solange die Gesamtzahl unbekannt ist, erscheint „Preparing…“;
-  mehrere PDFs zeigen zusätzlich Seitenfortschritt der aktuellen Datei.
-- Jeder ausdrücklich ausgelöste Dateiexport fragt nach einem Ziel, auch
-  „Save original“/„Save a copy“. Eine eindeutige Quelle verwendet einen
-  Speichern-Dialog, mehrere Originale eine Ordnerauswahl. Mehrere markierte
-  Blätter derselben PDF ergeben ein vollständiges Original; andere Quellen
-  werden zusätzlich gespeichert. Das ändert weder Autosave noch Clipboard-Copy.
-- Neue Bilder/PDFs und Handy-Scans landen standardmäßig unter bestehendem Inhalt
-  mit 36 Pixel Abstand; Standardbreite 280–760 Pixel. Erkennbare horizontale
-  Medienreihen werden rechts, vertikale Spalten unten fortgesetzt, ohne alte
-  Blätter umzustellen. Bei unklarer Anordnung wird unter allem angehängt.
-  Auf festen Papierseiten gelten weiterhin die Papiergrenzen.
+### Navigator
+- Sektionen und Seiten werden direkt an ihrer Position verschoben, mit Maus oder Finger, Seiten auch eingeklappt. Nachbarn weichen animiert aus, lange Listen scrollen am Rand. Kein schwebendes Element, kein Einfügestrich.
+- Eine Seite 0,5 s über einer anderen halten zeigt die Vorschau als Unterseite. Loslassen übernimmt, Wegziehen verwirft. Unterseiten bleiben beim Umordnen bei ihrer Hauptseite.
+- 0,6 s ruhig halten öffnet das Kontextmenü, auch eingeklappt. Bewegung vorher startet das Verschieben.
+- Nach dem Löschen der offenen Seite folgt die nächste derselben Sektion, am Ende die vorherige. Eine leere Sektion bleibt aktiv.
+- „Verschieben nach …“ nimmt Sektionen samt Seiten und Seiten samt Unterseiten mit, auch in ein anderes Buch. Inhalte, Medien und Passcodes bleiben.
+- Sektionsmenü: Farbpunkte, Umbenennen, Duplizieren, Gruppe, Verschieben, Sperren, Löschen. Die Reihenfolge ist immer manuell.
+- Obere Sektionstabs sind 130 × 36 Pixel groß.
 
-## Bewusst entfernte Funktionen
+### Stift und Auswahl
+- Ein ausdrücklich gewählter Stift, Textmarker oder Radierer bleibt nach dem Abheben aktiv. Nur vorübergehendes Schreiben aus dem Auswahlmodus kehrt zur Auswahl zurück.
+- Stillhalten nach einer Linie oder Form macht sie perfekt. Radieren mit dem Stift geht über die Stifttaste oder das Werkzeug. Der Finger zeichnet in „Automatisch“ nie.
+- Farbe (mit Mischer und Pipette) und Dicke in „Zeichnen“ ändern die mit dem Lasso gewählten Striche, die anderen nicht.
 
-Keine Move-up/down-Befehle, Favoriten/Sterne, native Druckfunktion, automatischen
-Sektionssortierungen, Sektions-PDF-Exporte oder Prüfungsdialoge im Sektionsmenü.
-Kein separater Share-as-PDF-Eintrag und kein Exportknopf oben.
-draw.io-Einfügen und Spezialeditor, Anki-/Browser-Start, Anki-Export sowie
-ungenutzte Lernkarten-Erstellung, Wiederholungsplanung und Study-Panel sind
-entfernt. Die MCP-Verbindung steht in den Einstellungen. Der KI-Knopf in der Kopfzeile entfällt.
+### Meine Handschrift (Beta)
+- Die Einrichtung führt durch alle 84 Pflichtzeichen (Buchstaben, Zahlen, Satzzeichen): schreiben, bestätigen, automatisch weiter. Sie setzt beim ersten fehlenden Zeichen fort. Umwandeln ist bis dahin gesperrt.
+- Je Zeichen höchstens fünf Varianten. Nach dem Speichern folgt der nächste leere Entwurf; bei fünf bleibt die gespeicherte ausgewählt. Nichts wird verdrängt, leere Varianten verschwinden, es gibt höchstens eine Kachel „Neue Variante“.
+- Weitere Sonderzeichen lassen sich direkt aus dem Text einlernen.
+- Das Schreibfeld ist 160 Pixel breit, der Cursor darin unsichtbar, darunter nur ein Kreis-Pfeil zum Leeren. Die Stifttaste radiert. Verlorene Stiftmeldungen dürfen das Feld nie blockieren.
+- Einlernen und Ausgabe sind druckunabhängig, Einlernen mit fester Dicke 2,5. Die Dicke der Ausgabe bleibt nachträglich änderbar.
+- Regler für Größe, Zeilenbreite, Wort- und Zeilenabstand: Standard 28/600/1/1 steht mittig. Feste Papierbreiten begrenzen die Ausgabe.
+- Eingefügt wird unter vorhandenem Inhalt, als normale Striche mit Undo.
+- Der Neustart-Knopf löscht nach Bestätigung alle Schriftproben. Eingefügte Handschrift auf Seiten bleibt.
+- Einzelzeichen, keine verbundene Schreibschrift, kein Lernen aus Notizen.
 
-Bestehende Lernkartenblöcke und Inline-Karten bleiben lesbar/bearbeitbar;
-alte draw.io-Dateien bleiben gewöhnliche Anhänge. Unbekannte Metadaten,
-Originaldateien und alte Prüfungsdaten werden nicht beim Aufräumen gelöscht.
+### Kalender
+- Ein Klick auf einen Tag öffnet rechts direkt eine neue Hausaufgabe, ohne Datums- oder Uhrzeitdialog. Nur der Text ist Pflicht; Notizen, Art, Farbe und Seitenlink sind optional. Enter speichert.
+- Speichern, Abbrechen und „Alle anzeigen“ bleiben immer sichtbar. Der Knopf neben dem X führt zum aktuellen Monat.
+- Entwürfe bleiben beim Tageswechsel erhalten. Alte Einträge mit Uhrzeit oder ohne Datum bleiben lesbar und bearbeitbar.
+- Prüfungen werden nur hier gepflegt.
+
+### Einstellungen und Bücher
+- Themenleiste links, bei schmalem Fenster eine Auswahl. Ganze Schalterzeilen sind bedienbar, Änderungen gelten sofort. Die Handschriftprüfung zeigt, dass sie die Rechtschreibprüfung braucht.
+- Bücher als Raster mit mehrzeiligen Titeln, markiertem aktuellem Buch und sichtbarer Suche.
+- „Backup“ sichert ein Buch oder alle Bücher. Die Auswahl bleibt beim Filtern erhalten; danach wird der Speicherort der ZIP gewählt.
+
+### Import und Export
+- Neue Bilder, PDFs und Scans landen mit 36 Pixel Abstand unter dem Inhalt, 280–760 Pixel breit. Erkennbare Reihen wachsen rechts, Spalten unten. Vorhandenes wird nie umgestellt; feste Papierseiten behalten ihre Grenzen.
+- Jeder ausgelöste Dateiexport fragt nach dem Ziel: eine Quelle per Speichern-Dialog, mehrere per Ordnerauswahl.
+- „Save original“ speichert dieselbe PDF-Quelle nur einmal, auch bei mehreren markierten Blättern.
+- Export liegt im Rechtsklickmenü der Seite: Markdown, Vektor-PDF, Bild-PDF, JSON Canvas, InkML. Ganze Bücher als offene Ordnerstruktur.
+- Fortschritt zeigt Prozent, erledigt, verbleibend und Fehler. Ist die Gesamtzahl unbekannt, steht „Preparing…“ statt einer erfundenen Zahl.
+
+## Bewusst entfernt (nicht wieder einbauen)
+- Move up/down, Favoriten, automatische Sortierung, Prüfungsdialog im Sektionsmenü
+- Druckfunktion, Sektions-PDF-Export, eigener Eintrag „Share as PDF“, Exportknopf oben
+- Wortzahl, Seitenübersicht (Gliederung, Tags, Links), „Zuletzt“ im Navigator
+- draw.io-Editor, Einfügen von Seitenfenstern
+- Anki-Start und -Export, das alte Study-Panel mit Wiederholungsplanung (Karteikarten sind seit 21.12.2026 neu gebaut)
+- KI-Knopf in der Kopfzeile (MCP steht in den Einstellungen), Android-Scanner-App
+
+Alte Lernkartenblöcke, Inline-Karten und Seitenfenster bleiben nutzbar, draw.io-Dateien bleiben Anhänge, alte Prüfungsdaten bleiben erhalten.
 
 ## Grenzen
+- Der Sync-Server ist freiwillig und selbst gehostet. Im Browser sind Notizseiten nur lesbar, Karteikarten auch bearbeitbar.
+- Kein eingebautes KI-Modell. MCP verbindet einen externen Client.
+- Passcodes sperren in der App, sie verschlüsseln die Datei nicht.
 
-Kein benötigtes Benutzerkonto und kein benötigter Cloudserver; der selbst gehostete
-Sync-Server (`rust/onote_server/`) ist freiwillig. Die öffentliche Projektwebsite
-erklärt Funktionen und Bedienung und verlinkt Desktop-Downloads;
-sie speichert keine Notizbücher und ist für die Apps nicht erforderlich.
-Website und öffentliche README sind Englisch. Die Produktdarstellung verwendet
-Ansichten der echten Oberfläche mit Beispieldaten; keine gezeichneten App-Mockups.
-MCP verbindet einen externen Desktop-KI-Client mit Openote. Der Dienst läuft beim App-Start lokal an. Ein Client kann Lernkarten als Seitenkästen anlegen. Ein eingebautes KI-Modell gehört nicht zum Produkt.
-Alte Sync-, CRDT- oder Plattformpläne sind keine aktuellen Anforderungen.
-Kompatibilitätsleser für ältere Notizbücher bleiben erhalten.
-Zusätzliche macOS- und Linux-Pakete werden im gemeinsamen Release-Workflow gebaut;
-erste erfolgreiche Builds und Geräteprüfungen stehen noch aus. Linux erhält
-x64-DEB/RPM mit Menüeintrag, macOS eine Universal-DMG. Windows behält Vorrang.
-
-## Arbeitspriorität
-
-Zuerst die Windows-App zuverlässig und angenehm benutzbar machen.
-Der Nutzer prüft Bedienung, Stiftgefühl und Scanner am echten Gerät.
-Neue Funktionen oder größere Umbauten nur nach konkreter Anforderung.
-
-## Öffentliche Positionierung
-
-Kostenlose Open-Source-Alternative zu OneNote für handschriftliches Arbeiten
-unter Windows mit Stift und Touch. Schule, Studium, PDF-Aufgabenblätter und
-Lernmaterialien stehen im Mittelpunkt. Der Handy-Scanner läuft im Browser.
-Kein universeller Plattform-Support und keine vollständige OneNote-Kompatibilität
-versprechen. Lokale `.one`/`.onepkg`-Importe brauchen den nativen Kern; Originale
-behalten und importierte Inhalte prüfen. Keine Aussage über einen Alleinstatus
-unter Alternativen, garantierte Suchplatzierungen oder KI-Empfehlungen.
+## Öffentliche Darstellung
+- Website und README sind Englisch und zeigen die echte Oberfläche mit Beispieldaten, keine Mockups.
+- Kernaussage: kostenlose Open-Source-Alternative zu OneNote für handschriftliches Arbeiten unter Windows mit Stift und Touch.
+- Nur Belegbares versprechen: keine vollständige OneNote-Kompatibilität, kein universeller Plattform-Support, kein Alleinstellungsanspruch, keine Suchplatzierungen oder KI-Empfehlungen. Beim OneNote-Import raten, die Originale zu behalten.

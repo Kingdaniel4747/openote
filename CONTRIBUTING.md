@@ -1,7 +1,8 @@
 # Contributing to Openote
 
-Openote is a free, local note app for pen and touch on Windows, with phone scanning in Android and iPhone browsers. Bug reports, ideas, device tests, translations and focused
-code changes are all welcome. English and German are both fine.
+Openote is a free, local note app for pen and touch on Windows, with macOS and
+Linux builds. Bug reports, ideas, device tests, translations and focused code
+changes are all welcome. English and German are both fine.
 
 ## Report a bug
 
@@ -13,9 +14,9 @@ private notebooks, school material, backups or passwords.
 ## Suggest an idea
 
 Describe what you want to do in class or while studying before proposing a
-solution. Questions and open ideas go to
-[Discussions](https://github.com/Kingdaniel4747/openote/discussions). Talk about
-larger changes there before writing a big pull request.
+solution. Post questions, open ideas and larger changes in
+[Discussions](https://github.com/Kingdaniel4747/openote/discussions) before you
+write a big pull request.
 
 ## Your first contribution
 
@@ -25,21 +26,54 @@ Comment on the issue so nobody works on it twice.
 
 ## Set up the project
 
-You need Flutter 3.44.8 (the version CI uses) and, on Windows, Visual Studio with
-the "Desktop development with C++" workload. Rust is optional; without it the
-OneNote import is disabled.
+You need Flutter 3.44.8 (the version CI uses) and the tools for your system:
+
+| System | Also needed |
+|---|---|
+| Windows | Visual Studio with the "Desktop development with C++" workload |
+| macOS | Xcode and CocoaPods |
+| Linux | [Flutter Linux toolchain](https://docs.flutter.dev/platform-integration/linux/setup) and the libraries listed in [build-linux.yml](.github/workflows/build-linux.yml) |
+
+Rust is optional. Without Cargo the app builds with its Dart core and has no
+OneNote import.
 
 ```sh
-cd app        # Windows/macOS/Linux app
+cd app
 flutter pub get
 flutter run
-flutter analyze
-flutter test
 ```
 
-Start with [ARCHITECTURE.md](ARCHITECTURE.md) for entry points and data flow, and
-[LEARNINGS.md](LEARNINGS.md) when a Windows build fails. Interface changes follow
-[DESIGN.md](DESIGN.md): colours, fonts and spacing come from `app/lib/theme/`.
+While the app runs, `r` reloads, `R` restarts and `q` quits. C++ and Rust changes
+need a new build. Keep the plugin overrides in `app/pubspec.yaml`; do not patch
+the global Pub cache.
+
+## Check your change
+
+| Changed | Run | In |
+|---|---|---|
+| App | `flutter analyze` and `flutter test test/<file>_test.dart` | `app/` |
+| Rust core or sync server | `cargo test` | `rust/onote_core/` or `rust/onote_server/` |
+| Workflows or release scripts | `node --test .github/scripts/*.test.mjs` | repository root |
+
+`flutter build windows --release` creates a release build. Linux packages: run
+`flutter build linux --release` in `app/`, then
+`bash packaging/linux/build-packages.sh <version> app/build/linux/x64/release/bundle`
+from the root (needs `dpkg-deb` and `rpmbuild`).
+
+## Find your way
+
+| Path | Purpose |
+|---|---|
+| `app/` | Desktop app and browser view |
+| `rust/onote_core/` | Optional native core with the OneNote import |
+| `rust/onote_server/` | Optional [sync server](rust/onote_server/README.md) |
+| `packaging/` | Windows, macOS and Linux packages |
+| `website/` | Project website |
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains entry points and data flow,
+[PRODUCT.md](PRODUCT.md) the intended behaviour, [LEARNINGS.md](LEARNINGS.md)
+known pitfalls, for example when a Windows build fails. These notes are in German.
+Colours, fonts and spacing come from `app/lib/theme/`.
 
 ## Rules for changes
 

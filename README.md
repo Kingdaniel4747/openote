@@ -33,6 +33,7 @@
   <a href="https://kingdaniel4747.github.io/openote/features.html">Features &amp; guide</a> ·
   <a href="#features">Features</a> ·
   <a href="#phone-scanner">Phone scanner</a> ·
+  <a href="#sync-and-browser-view-optional">Sync server</a> ·
   <a href="#learn-with-your-ai-client">AI connection</a> ·
   <a href="#importing-from-onenote">OneNote import</a> ·
   <a href="https://github.com/Kingdaniel4747/openote/releases">What’s new</a> ·
@@ -46,14 +47,10 @@
 Write down the lecture. Solve the exercise on the PDF. Keep the explanation,
 your working and the next question together.
 
-Openote is a workspace for **handwriting, documents and learning on Windows**.
-It is built for the way you use a pen-enabled laptop or convertible at school,
-university or your desk. The browser scanner brings paper and phone files
-straight onto the page you already have open.
-
-**Local notebooks. No required account. No subscription.** If you want a
-GoodNotes-like way to study on Windows, try Openote. It has its own feature set
-and is independent of Microsoft and GoodNotes.
+Openote is a workspace for **handwriting, documents and learning on Windows**,
+built for pen-enabled laptops and convertibles. If you want a GoodNotes-like way
+to study on Windows, try it. Openote has its own feature set and is independent
+of Microsoft and GoodNotes.
 
 If Openote helps you study, a [GitHub star](https://github.com/Kingdaniel4747/openote)
 helps other pen-and-paper thinkers discover the project.
@@ -67,9 +64,14 @@ helps other pen-and-paper thinkers discover the project.
     <td width="33%" valign="top"><h3>Organize the semester</h3>Notebooks, sections, pages and subpages, with a planner for assignments, tasks and exams. Text, formulas, tables, pictures and attachments can live together.</td>
   </tr>
   <tr>
-    <td valign="top"><h3>Keep your own files</h3>Local storage, complete notebook backups and exports including PDF, Markdown, JSON Canvas and InkML. No cloud server required for your notebooks.</td>
+    <td valign="top"><h3>Keep your own files</h3>Local storage, complete notebook backups and exports including PDF, Markdown, JSON Canvas and InkML. No server required.</td>
     <td valign="top"><h3>Bring paper along</h3>Open the scanner in your phone browser with a QR code. Capture and crop a photo or choose images and PDFs, then send them to the selected page over the local network.</td>
     <td valign="top"><h3>Study with a local MCP client</h3>Read and edit unprotected pages across your notebooks. Add worked solutions, PDF annotations, graphs and flashcards.</td>
+  </tr>
+  <tr>
+    <td valign="top"><h3>Learn with flashcards</h3>Build decks in every notebook and practise with cards, writing, multiple choice or a vocabulary test. Pick up unfinished rounds later, or mix cards from several notebooks into a flow.</td>
+    <td valign="top"><h3>Sync on your own server</h3>Optional and self-hosted: keep computers in step, back up every night, and read your notes in any browser.</td>
+    <td valign="top"><h3>Solve and plot</h3>Type formulas, evaluate them with your own values and draw graphs next to your notes.</td>
   </tr>
 </table>
 
@@ -93,70 +95,65 @@ from the app’s widgets. They are not conceptual mockups or personal notebooks.
 
 ## Downloads
 
-| App | Get it | What to choose under release Assets |
+Get the file for your system from the
+[latest release](https://github.com/Kingdaniel4747/openote/releases/latest), under **Assets**.
+
+| System | File | Status |
 |---|---|---|
-| **Openote for Windows** | [Latest Windows release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-windows-x64-setup.exe` |
-| **Openote for macOS** | [Latest macOS release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-macos-universal.dmg` |
-| **Openote for Linux (x64)** | [Latest Linux release](https://github.com/Kingdaniel4747/openote/releases/latest) | `openote-<version>-linux-amd64.deb` or `openote-<version>-linux-x86_64.rpm` |
+| **Windows** (x64) | `openote-<version>-windows-x64-setup.exe` | Main platform |
+| **macOS** 12 or later (Intel and Apple Silicon) | `openote-<version>-macos-universal.dmg` | Initial support, device checks pending |
+| **Linux** (x64) | `openote-<version>-linux-amd64.deb` or `openote-<version>-linux-x86_64.rpm` | Initial support, device checks pending |
 
-**Windows:** download and run the setup. The published desktop package is x64,
-not a native Arm64 build. Use a compatible pen-enabled device for handwriting:
-for example a Surface, Galaxy Book 360, or a Yoga or ThinkPad model with pen
-support. The writing experience depends on the hardware; not every model is tested.
+**Windows:** run the setup. For handwriting, use a device with pen support, for
+example a Surface, a Galaxy Book 360, or a Yoga or ThinkPad model with a pen.
+The writing experience depends on the hardware; not every model is tested. There
+is no native Arm64 build.
 
-**macOS (initial support, macOS 12 or later):** the release workflow now builds a
-universal DMG for Apple Silicon (M-series) and Intel Macs. Open the downloaded
-DMG and drag Openote into Applications. The package
-is ad-hoc signed, without an Apple Developer ID or notarization. If macOS blocks
-it, try opening the installed app once, then use **System Settings → Privacy &
-Security → Open Anyway** if offered. Only approve a package you downloaded from
-this repository. macOS device checks are still pending.
+**macOS:** open the DMG and drag Openote into Applications. The app is ad-hoc
+signed, without an Apple Developer ID or notarization. If macOS blocks it, try
+opening it once, then use **System Settings → Privacy & Security → Open Anyway**.
+Only approve a package you downloaded from this repository.
 
-**Linux (initial support, x64):** the workflow builds DEB and RPM packages with
-a menu entry, icon and notebook file associations. The build uses Debian 12;
-the packages require glibc 2.36 or later and libmpv.so.2. Choose the format for
-your distribution and let its package manager install dependencies. For DEB,
-run `sudo apt install ./openote-<version>-linux-amd64.deb`; for RPM, run
-`sudo dnf install ./openote-<version>-linux-x86_64.rpm`, replacing `<version>`
-with the exact downloaded version. Run the command from the folder containing
-the file. After installation, launch **Openote** from the applications menu or
-run `openote` in a terminal. If the file is not found, drag the downloaded RPM
-or DEB into the terminal after `sudo dnf install ` or `sudo apt install `.
-ARM Linux packages are not provided; Linux device checks are still pending.
+**Linux:** requires glibc 2.36 or later and libmpv.so.2. In the download folder,
+run the line for your distribution with the real version number:
 
-All apps check GitHub for newer releases. On macOS and Linux, the update button
-opens the release page. Quit Openote before replacing it in Applications or
-installing a newer Linux package.
+```sh
+sudo apt install ./openote-<version>-linux-amd64.deb
+sudo dnf install ./openote-<version>-linux-x86_64.rpm
+```
+
+Then start **Openote** from the applications menu or run `openote`. There are no
+ARM packages.
+
+**Updates:** Openote checks GitHub for new releases. Windows installs them from
+the app. On macOS and Linux the update button opens the release page; quit
+Openote before you replace it.
 
 ## Quick start
 
-1. Install the Windows app and open notebook management.
+1. Install the app and open notebook management.
 2. Create a notebook, then a section and a page for your subject.
 3. Open **Draw**, choose a pen, and write. Use **Home** for typed notes or
    **Insert** to bring in a PDF, picture or file.
 4. Drag sections and pages into order. Hold a page over another for about half
    a second to preview a subpage; release to keep it, or move away to cancel.
-5. Open notebook management and choose **Backup**. Select books, save the ZIP
-   and keep another copy on a separate drive. Use **Import** to restore it.
+5. Open notebook management and choose **Backup**. Save the ZIP and keep another
+   copy on a separate drive. Use **Import** to restore it.
 
 | Control | What it does |
 |---|---|
 | **Home** | Write and format typed text |
 | **Insert** | Add PDFs, images, tables, files and other material |
 | **Draw** | Choose a pen, ballpoint, highlighter or eraser |
-| **View** | Change page appearance and zoom |
+| **Flashcards**, in the navigator | Create decks and study |
 | **Calendar icon** | Open the planner; select a day to create an entry |
-| **AI icon**, beside settings | Set up read-only access for an external AI client |
-| **Gear icon** | Open settings |
-| **Right-click a page → Export** | Save that page as PDF, Markdown or another offered format |
-| **Notebook management → Backup / Import** | Back up books, restore a backup or import a supported file |
+| **Gear icon** | Open settings, including the MCP connection and sync server |
+| **Right-click a page → Export** | Save that page as PDF, Markdown or another format |
 
-Every explicit file export asks where to save. **Save original** saves the source:
-several selected sheets of the same PDF produce one complete original PDF.
-UI labels may be translated depending on your app language.
+Every file export asks where to save. **Save original** saves the source file:
+several selected sheets of one PDF produce one complete original.
 
-For the complete feature list and practical guides to screen clips, split screen,
-page modes, PDF editing, theme-aware ink and Windows writing checks, visit the
+For the complete feature list and practical guides, visit
 **[Features & guide](https://kingdaniel4747.github.io/openote/features.html)**.
 
 ## Phone scanner
@@ -173,6 +170,15 @@ Connect both devices to the same Wi-Fi. If your school network blocks device
 connections, use your phone hotspot. Windows Firewall may ask on the first
 connection. Closing the pairing dialog stops the receiver.
 
+## Sync and browser view (optional)
+
+Openote works fully without a server. If you run your own, the Docker image
+`ghcr.io/kingdaniel4747/openote-server` keeps your notebooks in step across
+computers and backs them up every night. It also serves a browser view for
+reading notes and studying flashcards on a phone or any other computer.
+
+Setup, backups and user accounts: [sync server guide](rust/onote_server/README.md).
+
 ## Learn with your AI client
 
 Try **“Explain my current page”** or **“Make a study sheet in my maths notebook.”**
@@ -183,148 +189,39 @@ Try **“Explain my current page”** or **“Make a study sheet in my maths not
    URL and `Authorization` header over Streamable HTTP.
 3. Keep Openote open and ask your client to run `get_context` or `get_openote_guide`.
 
-The server starts with Openote and listens on `127.0.0.1`. The bearer token
-grants read and write access to unprotected pages across the workspace. Pages
-with their own or an inherited passcode stay inaccessible after you unlock
-them in Openote. Keep the token private. Copy the configuration again when
-upgrading from the earlier read-only integration.
+**What a client can do:** create notebooks and pages; add notes, formulas,
+graphs, tables and flashcards; read text from a region of a printed PDF, or an
+image crop for scans; import PDFs up to 8 MiB and 24 sheets; write in your own
+handwriting if you set up a MyHandwrite profile. Each batch on an open page is
+one Undo step.
 
-A connected client can create a notebook with its starting section and page in one request. It can also add notes, formulas, graphs, tables and flashcards.
-Use a configured MyHandwrite profile for personal pen strokes. The client can
-read positioned text from a selected printed PDF region and use image crops for scans. It can place answers on the canvas
-and import supplied PDFs up to 8 MiB and 24 sheets. A batch produces one Undo
-entry on an open page. The client can also revert the most recent small batch
-while Openote is running, provided the page has not changed since that edit.
-
-Openote has no built-in model. A cloud client or provider may receive the notes
-you ask it to use.
+**What stays private:** the server listens only on `127.0.0.1`. Pages with their
+own or an inherited passcode stay inaccessible, even after you unlock them in
+Openote. The token grants read and write access to all other pages, so keep it
+private. Openote has no built-in model; a cloud client or provider may receive
+the notes you ask it to use.
 
 ## Importing from OneNote
 
-Choose **Import** in notebook management to try the **limited local `.one` and
-`.onepkg` importer**. It requires the optional native Rust core, which the GitHub
-release workflow builds. Local builds without Cargo do not include that importer.
+Choose **Import** in notebook management to use the **limited local `.one` and
+`.onepkg` importer**. Not every content type or layout is supported, so **check
+imported pages and keep your originals.** There is no direct OneDrive integration.
 
-Not every content type or layout is supported. **Check imported pages and keep
-your originals.** Full migration and faithful editing are not guaranteed. There
-is no direct OneDrive integration.
+The importer is part of all release packages. If you build Openote yourself, it
+needs Rust.
 
-## Development
+## Move notebooks by hand
 
-Start with [PRODUCT.md](PRODUCT.md) for scope and UI behavior,
-[ARCHITECTURE.md](ARCHITECTURE.md) for entry points, [TASKS.md](TASKS.md) for open
-work, and [LEARNINGS.md](LEARNINGS.md) for pitfalls. [AGENTS.md](AGENTS.md) contains
-the repository rules. These internal project notes are in German. Preserve
-existing local changes and inspect Git status before working.
-
-<details>
-<summary><strong>Build from source and run checks</strong></summary>
-
-For macOS, use a Mac with Xcode, CocoaPods and Flutter. Run `flutter pub get`
-and `flutter run -d macos` from `app/`. The release workflow also builds the Rust
-core for both Mac architectures and packages a universal DMG.
-
-For Linux, use the [Flutter Linux toolchain](https://docs.flutter.dev/platform-integration/linux/setup),
-Rust and the native development libraries listed in the Linux release job. Run
-`flutter pub get` and `flutter build linux --release` from `app/`, then run
-`bash packaging/linux/build-packages.sh <version> app/build/linux/x64/release/bundle`
-from the repository root with `dpkg-deb` and `rpmbuild` installed.
-
-Windows requirements: Flutter with Windows support and Visual Studio C++ desktop tools.
-Locally verified: Flutter 3.47.7 / Dart 3.13.5, Visual Studio Community 2026
-Insiders and CMake 4.3.1. CI uses the version declared in its workflow. Keep the
-local plugin overrides in `app/pubspec.yaml`; do not patch the global Pub cache.
-
-```powershell
-cd app
-flutter pub get
-flutter run -d windows
-```
-
-`r` reloads, `R` restarts, `q` quits. Native C++/Rust changes require a new build.
-Run Flutter commands in `app/`.
-
-For the OneNote importer, install Rust/Cargo, run `cargo build --release` in
-`rust/onote_core/`, then rebuild Windows. Without Cargo, the app uses the Dart
-core. End users do not need a Rust installation.
-
-In the Flutter package, run `flutter analyze` and relevant
-`flutter test test/<file>_test.dart`. Build Windows with
-`flutter build windows --release`.
-Rust changes: `cargo test` in `rust/onote_core/`. Release scripts:
-`node --test .github/scripts/*.test.mjs` from the root.
-The entire historical test suite is not green; see TASKS.md. Manual pen,
-touch and device checks are performed by the project owner.
-
-Public images are reproducible with disposable data: set
-`OPENOTE_PUBLICATION_SHOTS=1` and `FLUTTER_ROOT` to your Flutter SDK, then run
-`flutter test test/publication_screenshots_test.dart --update-goldens` in
-`app/`. This renders current widgets with disposable sample notebooks. Review the PNGs before committing them.
-
-</details>
-
-<details>
-<summary><strong>Project layout and notebook portability</strong></summary>
-
-| Path | Purpose |
-|---|---|
-| `app/` | Windows, macOS and Linux desktop app |
-| `rust/onote_core/` | Optional native core and OneNote import |
-| `packaging/` | Windows installer, macOS DMG and Linux DEB/RPM packages |
-| `website/` | English static website and shared public screenshots |
-| `.github/workflows/` | Shared releases and independent Pages deployment |
-
-Copy complete `.onotebook` folders only while the app is closed. Startup and
-notebook management discover added books and reconstruct a missing
-`workspace.json`. Books in `Recycle Bin` remain deleted. Backups include
-consistent database snapshots and media from older layouts. Imported copies
-receive unique names such as `Physics 2.onotebook/Physics 2.onote`. Renaming in
-the app changes folder and container names together; Explorer changes are
-reconciled at the next scan. Generated files under `app/build/` are rebuilt.
-
-</details>
-
-<details>
-<summary><strong>Publish the website and prepare a release</strong></summary>
-
-The site is plain HTML/CSS/JS: serve `website/` locally to preview it. In GitHub
-Settings → Pages, select **GitHub Actions**. Start **Publish website → Run workflow** in GitHub Actions to deploy to <https://kingdaniel4747.github.io/openote/>.
-The old `/en/` URL redirects to the English root; there is no German site.
-
-Download links resolve current GitHub assets, with a fallback to the latest
-release page when the API is unavailable. Visible content, metadata, structured
-software data and the sitemap help discovery. Link the site in GitHub About;
-after publication you can verify the URL prefix in Search Console and submit
-`https://kingdaniel4747.github.io/openote/sitemap.xml`. Rankings and AI
-recommendations cannot be guaranteed. Google applies its normal
-[SEO foundations to AI features](https://developers.google.com/search/docs/appearance/ai-features).
-There are no website analytics or external fonts. A `robots.txt` under this
-project subpath would not control crawlers for the domain.
-
-**Pushes do not start builds, releases or website deployment.**
-Use GitHub **Actions → Build Windows package / Build macOS package / Build Linux
-package → Run workflow** to test one platform. Enter an X.Y.Z test version; the
-result is under the run’s **Artifacts** (available for 7 days). These builds do
-not publish a GitHub release.
-
-For a public release, start **Actions → Main release → Run workflow**. It runs
-the same three desktop builds. All three builds must
-succeed before publication. The next patch version is calculated
-from existing version tags and the Pubspec baseline. Enter a version override and optional notes in the manual release form if needed. Existing version tags are rejected. Runs are serialized; GitHub can
-replace an older pending run when several releases are started quickly.
-
-Before starting Main release, update the marked **Nächstes Release** section in TASKS.md
-with short user-facing changes. The workflow publishes new notes, a date and
-commit history. Unchanged notes are not presented as new features again; a
-maintenance summary is used instead. The in-app updater reads this release body.
-Agents must not push or publish without an explicit instruction.
-
-</details>
+Each notebook is an `.onotebook` folder. Copy complete folders, and only while
+Openote is closed; the app finds added notebooks at the next start. You can
+rename folders in the file explorer, the notebook follows. For regular copies,
+use **Backup**.
 
 ## Contributing
 
-Bug reports, ideas, device tests and pull requests are welcome. Read
-[CONTRIBUTING.md](CONTRIBUTING.md), ask questions in
+Bug reports, ideas, device tests and pull requests are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, building from source and
+the project layout. Ask questions in
 [Discussions](https://github.com/Kingdaniel4747/openote/discussions) or pick a
 [good first issue](https://github.com/Kingdaniel4747/openote/labels/good%20first%20issue).
 

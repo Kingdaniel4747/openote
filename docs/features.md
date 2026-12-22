@@ -1,61 +1,82 @@
 # Features
-- Notizbücher, Abschnitte, Seiten mit lokalem Speichern (`app/lib/store/`, `app/lib/model/`)
-- Freie Seite mit Text, Handschrift, Formeln, Tabellen, Medien (`app/lib/canvas/`, `ink/`, `editor/`, `math/`, `media/`)
-- PDF importieren, beschriften, exportieren; weitere Exportformate (`app/lib/export/`)
-- Planer und Kalender mit Zähler für heute fällige oder überfällige Aufgaben und Prüfungen sowie wartende Erinnerungen (`app/lib/state/planner_state.dart`, `app/lib/ui/command_bar.dart`)
-- Eigene Handschrift (Beta), Rechtschreibprüfung (`app/lib/ink/`, `spell/`)
-- Handy-Scanner per QR-Link für Android und iPhone. Kamerafotos öffnen direkt den perspektivischen Zuschnitt mit Ecklupe. Bilder und PDFs lassen sich gemeinsam an die gekoppelte Seite senden (`app/assets/scanner.html`, `app/lib/api/scanner_receiver.dart`, `app/lib/api/scanner_import.dart`)
-- Lokaler OneNote-Import aus `.one` und `.onepkg` erhält verschachtelte Nummerierungen und passt Bilder an die Tabellenzelle an (`rust/onote_core/src/onenote.rs`, `app/lib/export/onenote_import.dart`, `app/lib/editor/table_block_view.dart`).
-- Der lokale MCP-Dienst startet mit Openote. Verbundene Clients können ungeschützte Seiten aus allen Notizbüchern lesen und bearbeiten, PDFs und MyHandwrite-Tinte einfügen, Lernseiten erstellen und Änderungen gebündelt zurücknehmen. Passcodes und geerbter Schutz gelten auch nach lokalem Entsperren (`app/lib/api/`, `app/lib/state/app_state.dart`).
-- MCP legt Notizbuch, Abschnitt und erste Seite in einem Aufruf an. Der Lern-Skill nutzt Seitenlisten ohne Vorschauen, blockgenauen Text und positionierten PDF-Text im gewählten Ausschnitt (`app/lib/api/learning_access.dart`, `app/lib/api/pdf_region_text.dart`).
-- „Bei jedem Öffnen“ entsperrt die Seite bis zum Seitenwechsel. Jedes Seitenfenster fragt separat. Geschützte Fenster in einer Vorschau bleiben gesperrt (`app/lib/canvas/portal_view.dart`, `app/lib/state/app_state.dart`).
-- Navigator merkt eingeklappte Seiten und Gruppen über Neustarts (`state/app_state.dart`, Einstellungen `collapsedPages`/`collapsedGroups`)
-- Strg+Z/Strg+Y nimmt Löschen und Anlegen von Seiten, Abschnitten, Gruppen zurück; „Undo“ in der Lösch-Meldung (`state/app_state.dart` `_navUndo`, `ui/sidebar.dart`)
-- Abschnitte und Gruppen in ein anderes Notizbuch verschieben, mit Strg+Z/Strg+Y (`ui/node_move_dialog.dart`, `Repository.moveNodesToNotebook`, `_moveUndo` in app_state.dart)
-- Notizbuch-Verwaltung: Größe je Notizbuch (Seiten / Bilder & Dateien), Speicherort und „Ordner öffnen“ (`ui/notebook_manager.dart`, `Repository.notebookStorage`)
-- Abschnitte gruppieren: Abschnitt 0,5 s über einem anderen halten oder „In Gruppe verschieben“ ▸ „Neue Gruppe“ (`AppState.groupSections`, `moveSectionToNewGroup`, ui/sidebar.dart)
-- Navigator mit quadratischen, voneinander abgesetzten Seitenkacheln im eingeklappten Zustand, „Neue Seite“ direkt unter der Seitenliste und Papierkorb im Fuß (`app/lib/ui/sidebar.dart`)
-- Rechtsklick auf leere Fläche: Abschnittsliste → neuer Abschnitt/Gruppe, Seitenliste → neue Seite (`_blankMenu` in ui/sidebar.dart)
-- Seite aus dem Navigator auf die offene Seite ziehen legt dort einen Seitenlink an (`DragTarget` in canvas/page_canvas.dart, `insertPageLink(at:)`)
-- Duplizieren im Rechtsklickmenü: Seite mit Unterseiten oder Abschnitt samt Seiten, direkt darunter; nicht bei eigenem Passcode (`AppState.duplicateNode`)
-- Neue Seite übernimmt Linien/Raster, Rastergröße und Breite der vorigen Seite (`AppState.addPage`)
-- Strg+B/I/U ohne Wort gilt für das, was man als Nächstes tippt; der Knopf leuchtet (`pendingMarks`, `PendingMarksFormatter` in editor/live_markdown_engine.dart)
-- Links zeigen im Editor nur ihre Wörter; Strg+K setzt, ändert oder entfernt einen Link (ui/link_dialog.dart, `AppState.linkAtCaret/setLink`)
-- Tabellen: Klick in eine Zelle setzt dort den Cursor, Tab in der letzten Zelle fügt eine Zeile an, Rechtsklick fügt Zeilen/Spalten ein oder löscht sie, Spaltenränder lassen sich jederzeit ziehen (editor/table_block_view.dart)
-- Strg+V auf der Seite landet unter dem zuletzt bearbeiteten Kasten (`AppState.pastePointUnderLastEdited`)
-- Strg+C und Strg+V kopieren ausgewählte Kästen als Openote-Objekte auf eine andere Seite. Das gilt auch für gemischte Auswahlen und neue Seiten mit fokussiertem Titel. Markdown und HTML bleiben für Text und andere Programme in der Zwischenablage (`ui/app_shell.dart`, `state/app_state.dart`, `export/clipboard_export.dart`).
-- Bild im Text: Rücktaste/Entf daneben löscht es ganz, Rechtsklick ▸ „Bild speichern unter…“ (editor/live_markdown_controller.dart `imageAwareDelete`)
-- SVG-Dateien werden beim Einfügen als Bild übernommen (canvas/media_drop.dart `svgToPng`)
-- Gruppieren: Strg+G / Strg+Umschalt+G oder Rechtsklick; Gruppe steht in `content['group']` (AppState.groupSelected)
-- Strg+Y wiederholt in jedem Textfeld (ui/app_shell.dart `redoInFocusedField`)
-- Seite rollt beim Tippen mit, wenn der Cursor den Fensterrand erreicht (canvas/canvas_controller.dart `reveal`)
-- Code-Box: Kommentare grün, Strings warm, neue Box in zuletzt gewählter Sprache, Nachfrage vor dem ersten Ausführen (editor/code_block_view.dart)
-- Leertaste halten + Maus ziehen verschiebt die Seite (canvas/page_canvas.dart `spacePanHeld`)
-- Lasso wählt Handschrift, Kästen, Bilder und Graphen; ganz gefangene Handschrift bleibt unverändert (page_canvas.dart `_gatherLassoedStrokes`)
-- Strg+Umschalt+C wechselt die Auswahl zwischen den letzten zwei Textfarben (AppState.toggleTextColor)
-- Markieren in beliebiger Farbe: Knopf markiert/entfernt, Pfeil öffnet Farbwahl; Format `{{=RRGGBB text}}` (AppState.toggleHighlight, md_render.dart `inlineHighlightColour`)
-- Gesperrte Bilder/PDF-Folien sind Hintergrund: Auswahlrechteck startet darauf, Klick wählt sie nicht aus; Rechtsklick sperrt/entsperrt die ganze PDF (AppState.setPdfLocked)
-- Auswahlrechteck nimmt nur, was mindestens zur Hälfte drin liegt (page_canvas.dart `marqueeCatches`)
-- Einstellungen ▸ Stift und Touch ▸ „Test öffnen“: zeigt, was Stift, Finger und Tasten melden (ui/pen_test_dialog.dart)
-- Handschrift-Format beschrieben in docs/handschrift-format.md (Test: app/test/ink_format_spec_test.dart)
-- Mathe-Kern von upstream: Auswerten mit mehreren Variablen (`v=u+a*t` fragt u, a, t ab), vorbefüllte Summe/Integral, Teil markieren + `(`/`[`/`{` umklammert, Screenreader liest Formeln, Fehler als Code + Satz in der Sprache des Lesers (math/substitute.dart, math/math_problem.dart, l10n/l10n.dart)
-- Adaptive Werkzeuge, Start-Tab und Formelleiste mit direktem Auswerten. Die Formelleiste erscheint beim Öffnen einer Formel auch im Schreibmodus. Im Splitscreen behält die linke Navigatorleiste ihren Zustand (`app/lib/ui/command_bar.dart`, `app/lib/ui/app_shell.dart`, `AppState.adoptNavigatorView`).
-- Kastenrahmen mit exakt zentrierten, deckenden Seitengriffen. Der äußere Eckgriff skaliert beim geraden Zug und dreht Bilder bei einer Bewegung um die Bildmitte (`app/lib/canvas/block_view.dart`).
-- Objekte lassen sich frei verschieben. Hilfslinien richten nahe Kanten beim Verschieben und passende Breiten oder Höhen beim Skalieren aus (`app/lib/canvas/align_guides.dart`, `app/lib/state/app_state.dart`).
-- Kompakte Schreibleiste mit Werkzeugen und Stiftdicke in zwei waagerechten Zeilen. Links bleiben die Beschriftungen aufrecht und die Farben stehen in Dreierspalten (`app/lib/ui/command_bar.dart`, `app/lib/ui/app_shell.dart`).
-- Oberflächengröße, „Midnight“, Systemstandard für die Sprache und ein gemeinsames Exportfenster (`app/lib/ui/settings_dialog.dart`, `app/lib/ui/page_export_menu.dart`).
-- Optionaler Sync-Server (Docker, selbst gehostet): Konten mit 2FA und Sperre, seitenweiser Sync mit Dreiwege-Zusammenführung, Dateien nach SHA-256, tägliche Backups auf ein zweites Volume (HDD), Wiederherstellen per Befehl (`rust/onote_server/`, Anleitung in dessen README.md).
-- Einstellungen ▸ Sync-Server: Anmelden, 2FA einrichten, Nutzerverwaltung für den Admin; Sync-Wolke neben Suche und Kalender (`app/lib/sync/`, `app/lib/ui/sync_settings_panel.dart`, `app/lib/ui/sync_cloud_button.dart`).
-- Browser-Ansicht: Der Sync-Server liefert Openote unter seiner Adresse aus. Im Browser anmelden und Notizbücher lesen, auch auf dem Handy und als App auf dem Startbildschirm. Nur lesen, Bilder/PDF-Vorschauen erst bei Bedarf (nächste PDF-Seiten vorab, Original-PDF nie), offline aus dem Browserspeicher (`app/web/`, `app/lib/core/browser_files_web.dart`, `app/lib/ui/web_first_sign_in.dart`, `rust/onote_server/src/web.rs`). Anmeldung als eigene HTML-Seite mit Logo, schlichter Karte (ruhige Flächen, kein Leuchten) und Zwei-Faktor-Schritt; Passwortmanager füllen sie aus (`app/web/boot.js`, `app/web/login.css`). Lädt nichts von Google oder anderen: Zeichenmotor und Ersatzschriften liegen im Image (`.github/workflows/server.yml`).
-- Nur bei `flutter run`: Schalter Einstellungen ▸ Sync-Server ▸ „Test-Ordner“ nutzt nach Neustart `Dokumente\Openote Test` mit eigenem Sync-Zustand, getrennt von den echten Notizen (`app/lib/core/test_workspace.dart`).
-- Karteikarten-Lernlogik (Runde, Wiedereinreihen, Antwortvergleich, Multiple Choice, Zeichenvergleich), 1:1 aus Vokora: `app/lib/flashcards/learning.dart`
-- Karteikarten-Sammlung: Ordner und Kartensätze pro Buch (Tabelle `flashcard_items`), Knopf „Flashcards“ unter der Suche im Navigator, ganze Seite mit Start, Sammlung, Suche, Erstellen, Umbenennen, Verschieben, Löschen: `app/lib/flashcards/flashcard_store.dart`, `flashcards_page.dart`, `ui/dialogs.dart`; Knopf in `app/lib/ui/sidebar.dart`, Zustand `flashcardsOpen` in `app_state.dart`
-- Karteikarten-Kartensatz-Seite (Vokora-Editor): Modusknöpfe, Kartenliste mit Eintragen, Bearbeiten, Umordnen, Entfernen, Suche, Einstellungen je Kartensatz (nur Abweichungen), persönliche Standards über das Zahnrad der Karteikarten-Leiste (App-Einstellung `flashcardDefaults`): `app/lib/flashcards/ui/deck_view.dart`, `ui/study_settings.dart`, `FlashcardStore.saveCards/saveDeckSettings`
-- Karteikarten-Lernmodi (Karteikarten, Schreiben, Multiple Choice, Vokabeltest mit Abgabe und Ergebnis), mehrere Kartensätze/Ordner gemeinsam lernen (Häkchen + Lernleiste), fortsetzbare Runden (Tabelle `flashcard_items`, `kind = session`) und Start-Tab mit Fortsetzen, Neu starten, Beenden: `app/lib/flashcards/ui/study_view.dart`, `flashcards_page.dart`, `study_source.dart`, `FlashcardStore.startSession/saveSession`
-- Karteikarten aufgeräumt: bei offenen Karteikarten verschwinden Ribbon, Objektzeile, Suchleiste, Brotkrumen, Abschnitts-Tabs, Seitenpanels und die Seiten-Tastenkürzel; Navigator und schmale App-Leiste (Sync, Kalender, Einstellungen, Fensterknöpfe) bleiben: `app/lib/ui/app_shell.dart`
-- Karteikarten-Import: nur eigenes JSON (Chat-Prompt-Ergebnis, Kartensatz-Export, auch in Markdown-Codeblock) mit bearbeitbarer Vorschau und Duplikat-Überspringen, über „Erstellen → Import“ (neuer Kartensatz) und den Importknopf im Kartensatz: `app/lib/flashcards/import/`, `ui/import_dialog.dart`
-- Karteikarten-Export: Kartensatz als JSON (Kartensatz-Einstellungen), ganze Sammlung als ZIP (Format `openote-flashcards`) und ZIP-Import (neuer Ordner „Importierte Sammlung“) über das Zahnrad: `import/collection_archive.dart`, `ui/transfer_actions.dart`, `FlashcardStore.importCollection`
-- Karteikarten-Flows: benannte Kartenauswahl aus beliebigen Ordnern, Kartensätzen und Einzelkarten (eigenständige Kopie, Auswahlgedächtnis), Zeitplan täglich/wöchentlich/monatlich (Erneuerung lokal beim Öffnen und alle 30 s), Neu mischen mit Warnung, Runden in Karteikarten/Schreiben/Multiple Choice, „Deine Flows“ auf dem Start-Tab: `app/lib/flashcards/flow_store.dart`, `flow_selection.dart`, `flow_schedule.dart`, `ui/flows_section.dart`, `ui/flow_editor.dart`
-- Karteikarten per MCP: Sammlung lesen, Ordner/Kartensatz mit Karten anlegen, Karten ergänzen/ändern/löschen (Duplikate übersprungen), offene Seite aktualisiert sich: `app/lib/api/flashcard_tools.dart`, Anleitung in `page_edit.dart`
-- Karteikarten-Sync: Art `flashcard` (Zeile aus `flashcard_items`, Grabsteine), automatisches Zusammenführen, Browser bearbeitet und sendet Karteikarten: `app/lib/sync/sync_service.dart`, `sync_merge.dart` (`mergeFlashcardJson`), `FlashcardStore.syncRows/applySyncedRow`, `AppState.flashcardsWritable`
-- Gemeinsame Darstellung: `SettingsGroup`/`SettingsLabel` (Gruppen mit Überschrift und Karte) für Einstellungen, Sync- und MCP-Bereich und Karteikarten-Dialoge; `RoomyButtons`/`showRoomyDialog` (Knöpfe 44 px hoch) für Karteikarten-Seite und Einstellungen: `app/lib/ui/settings_group.dart`, `ui/roomy_buttons.dart`, Token `OnoteSize.buttonRoomy` u. a. in `theme/tokens.dart`
+
+Was es gibt und wo der Code liegt. Pfade ab `app/lib/`, außer sie beginnen mit `app/`, `rust/` oder `.github/`. Neues Feature: 1–3 Zeilen im passenden Abschnitt.
+
+## Notizbücher und Navigator
+- **Grundlage:** Notizbücher, Abschnitte, Gruppen, Seiten und Unterseiten mit lokalem Speichern (`store/`, `model/`).
+- **Verwaltung:** Suche, Farben, Größe je Buch (Seiten / Bilder & Dateien), Speicherort, „Ordner öffnen“, Backup und Import (`ui/notebook_manager.dart`, `Repository.notebookStorage`).
+- **Navigator:** eingeklappt mit quadratischen Seitenkacheln, „Neue Seite“ unter der Liste, Papierkorb im Fuß; merkt eingeklappte Seiten und Gruppen (`ui/sidebar.dart`, Einstellungen `collapsedPages`/`collapsedGroups`).
+- **Gruppieren:** Abschnitt 0,5 s über einem anderen halten oder „In Gruppe verschieben“ ▸ „Neue Gruppe“ (`AppState.groupSections`, `moveSectionToNewGroup`).
+- **Verschieben** von Seiten, Abschnitten und Gruppen in ein anderes Buch, mit Strg+Z/Y (`ui/node_move_dialog.dart`, `Repository.moveNodesToNotebook`, `_moveUndo`).
+- **Duplizieren** im Rechtsklickmenü, Seite mit Unterseiten oder Abschnitt mit Seiten; nicht bei eigenem Passcode (`AppState.duplicateNode`).
+- **Rückgängig** für Löschen und Anlegen von Seiten, Abschnitten, Gruppen; „Undo“ in der Lösch-Meldung (`_navUndo` in `state/app_state.dart`).
+- **Rechtsklick auf leere Fläche:** neuer Abschnitt, neue Gruppe oder neue Seite (`_blankMenu` in `ui/sidebar.dart`).
+- **Seite auf die offene Seite ziehen** legt einen Seitenlink an (`insertPageLink(at:)`, `canvas/page_canvas.dart`).
+- **Neue Seite** übernimmt Linien, Raster und Breite der vorigen (`AppState.addPage`).
+- **Passcodes:** „Bei jedem Öffnen“ entsperrt bis zum Seitenwechsel. Jedes Seitenfenster fragt separat, in einer Vorschau bleibt es gesperrt (`canvas/portal_view.dart`, `state/page_protection.dart`).
+
+## Seite und Objekte
+- **Freie Seite** mit Text, Handschrift, Formeln, Tabellen und Medien (`canvas/`, `editor/`).
+- **Verschieben** frei, mit Hilfslinien an Kanten, Breiten und Höhen (`canvas/align_guides.dart`).
+- **Rahmen:** Seitengriffe skalieren; der Eckgriff skaliert und dreht Bilder (`canvas/block_view.dart`).
+- **Auswahlrechteck** nimmt, was mindestens zur Hälfte drin liegt (`marqueeCatches` in `canvas/page_canvas.dart`).
+- **Gruppieren:** Strg+G / Strg+Umschalt+G oder Rechtsklick; steht in `content['group']` (`AppState.groupSelected`).
+- **Kopieren:** Strg+C/V überträgt Kästen als Openote-Objekte auf andere Seiten, für andere Programme liegen Markdown und HTML bereit (`export/clipboard_export.dart`, `ui/app_shell.dart`). Einfügen landet unter dem zuletzt bearbeiteten Kasten (`pastePointUnderLastEdited`).
+- **Gesperrte Bilder und PDF-Folien** sind Hintergrund; Rechtsklick sperrt oder entsperrt die ganze PDF (`AppState.setPdfLocked`).
+- **Leertaste halten und ziehen** verschiebt die Seite (`spacePanHeld`). Beim Tippen rollt sie mit (`reveal` in `canvas/canvas_controller.dart`).
+
+## Text
+- **Strg+B/I/U ohne Wort** gilt für den nächsten Buchstaben, der Knopf leuchtet (`pendingMarks`, `editor/live_markdown_engine.dart`).
+- **Links** zeigen nur ihre Wörter, Strg+K setzt, ändert oder entfernt sie (`ui/link_dialog.dart`).
+- **Farben:** Strg+Umschalt+C wechselt die letzten zwei Textfarben (`toggleTextColor`). Markieren in beliebiger Farbe als `{{=RRGGBB text}}` (`toggleHighlight`, `markdown/md_render.dart`).
+- **Tabellen:** Klick in die Zelle tippt dort, Tab in der letzten Zelle fügt eine Zeile an, Rechtsklick für Zeilen und Spalten, Ränder ziehbar (`editor/table_block_view.dart`).
+- **Bild im Text:** Rücktaste oder Entf daneben löscht es ganz, Rechtsklick ▸ „Bild speichern unter…“ (`imageAwareDelete`).
+- **Code-Box:** farbige Syntax, merkt die letzte Sprache, fragt vor dem ersten Ausführen (`editor/code_block_view.dart`, `code/`).
+- **Strg+Y** wiederholt in jedem Textfeld (`redoInFocusedField` in `ui/app_shell.dart`).
+- **Rechtschreibprüfung** für Text und Handschrift (`spell/`).
+
+## Stift und Handschrift
+- **Werkzeuge:** Stift, Kugelschreiber, Textmarker, Radierer; kompakte Schreibleiste oben oder links (`ui/command_bar.dart`, `ui/app_shell.dart`).
+- **Lasso** wählt Handschrift, Kästen, Bilder und Graphen (`_gatherLassoedStrokes` in `canvas/page_canvas.dart`).
+- **Eigene Handschrift (Beta):** Text als eigene Schrift einfügen (`ink/handwriting_profile.dart`, `ui/handwriting_dialog.dart`).
+- **Handballenschutz** für Windows (`canvas/writing_touch_guard.dart`, `canvas/windows_touch_input.dart`).
+- **Stift- und Touch-Test:** Einstellungen ▸ Stift und Touch ▸ „Test öffnen“ (`ui/pen_test_dialog.dart`).
+- **Dateiformat** offen beschrieben: docs/handschrift-format.md.
+
+## Mathe
+- **Formeln und Graphen** mit Formelleiste und direktem Auswerten, auch im Schreibmodus (`math/`, `ui/math_bar.dart`).
+- **Auswerten mit mehreren Variablen:** `v=u+a*t` fragt u, a und t ab (`math/substitute.dart`).
+- **Eingabehilfen:** vorbefüllte Summe und Integral, markierter Teil + Klammer umschließt, Screenreader liest vor, Fehler in Lesersprache (`math/math_problem.dart`).
+
+## Import und Export
+- **PDF** importieren, beschriften, exportieren; dazu Markdown, JSON Canvas, InkML und ganze Bücher. Ein gemeinsames Exportfenster (`export/`, `ui/page_export_menu.dart`).
+- **OneNote** lokal aus `.one` und `.onepkg`, mit verschachtelten Nummerierungen und Bildern in Tabellen (`rust/onote_core/src/onenote.rs`, `export/onenote_import.dart`).
+- **CSV und XLSX** werden zu Tabellen, **SVG** zu einem Bild (`export/csv_import.dart`, `export/xlsx_import.dart`, `svgToPng` in `canvas/media_drop.dart`).
+- **Handy-Scanner** per QR-Link für Android und iPhone: Foto mit Zuschnitt und Ecklupe, mehrere Bilder und PDFs (`app/assets/scanner.html`, `api/scanner_receiver.dart`, `api/scanner_import.dart`).
+
+## Planer
+- **Kalender** mit Aufgaben, Prüfungen und Erinnerungen. Der Zähler zeigt heute Fälliges, Überfälliges und wartende Erinnerungen (`planner/`, `state/planner_state.dart`, `ui/planner_panel.dart`).
+
+## Karteikarten
+- **Sammlung:** Ordner und Kartensätze pro Buch, Knopf im Navigator, ganze Seite mit Start, Sammlung, Suche und Erstellen. Ribbon und Seitenleisten verschwinden solange (`flashcards/flashcard_store.dart`, `flashcards/flashcards_page.dart`).
+- **Kartensatz:** Karten eintragen, bearbeiten, umordnen, suchen; Einstellungen je Satz, persönliche Standards über das Zahnrad (`flashcards/ui/deck_view.dart`, `flashcards/ui/study_settings.dart`).
+- **Lernen:** Karteikarten, Schreiben, Multiple Choice, Vokabeltest; mehrere Sätze gemeinsam, Runden fortsetzbar (`flashcards/learning.dart`, `flashcards/ui/study_view.dart`, `flashcards/study_source.dart`).
+- **Flows:** Kartenauswahl aus mehreren Büchern, auf Wunsch täglich, wöchentlich oder monatlich neu gemischt (`flashcards/flow_*.dart`, `flashcards/ui/flow_editor.dart`).
+- **Import/Export:** eigenes JSON (auch aus einem Chatbot-Prompt) mit Vorschau und Duplikatprüfung, ganze Sammlung als ZIP (`flashcards/import/`, `flashcards/ui/import_dialog.dart`, `flashcards/ui/transfer_actions.dart`).
+- **MCP und Sync:** siehe unten.
+
+## MCP
+- **Lokaler Dienst** startet mit Openote: ungeschützte Seiten lesen und bearbeiten, PDFs und eigene Handschrift einfügen, Notizbuch mit Startseite anlegen, Änderungen gebündelt zurücknehmen (`api/mcp_server.dart`, `api/learning_access.dart`, `api/page_edit.dart`).
+- **Sparsames Lesen:** Seitenlisten, einzelne Blöcke, PDF-Text mit Positionen im Ausschnitt (`api/pdf_region_text.dart`).
+- **Karteikarten:** Sammlung lesen, Ordner und Sätze anlegen, Karten ergänzen, ändern, löschen (`api/flashcard_tools.dart`).
+
+## Sync-Server und Browser
+- **Server** (Docker, freiwillig): Konten mit 2FA und Sperre, seitenweiser Sync, tägliche Backups auf ein zweites Volume (`rust/onote_server/`, Anleitung im README dort).
+- **In der App:** Einstellungen ▸ Sync-Server und Sync-Wolke neben Suche und Kalender (`sync/`, `ui/sync_settings_panel.dart`, `ui/sync_cloud_button.dart`). Karteikarten laufen mit.
+- **Browser-Ansicht** unter der Server-Adresse, auch am Handy und offline: Notizen lesen, Karteikarten lernen und bearbeiten, Konten verwalten (`app/web/`, `core/browser_files_web.dart`, `rust/onote_server/src/web.rs`).
+- **Test-Ordner:** nur bei `flutter run`, Schalter in Einstellungen ▸ Sync-Server; nutzt nach Neustart `Dokumente\Openote Test`, getrennt von echten Notizen (`core/test_workspace.dart`).
+
+## Oberfläche
+- **Darstellung:** Hell, Dunkel, „Midnight“, Oberflächengröße, Sprache nach System, Deutsch oder Englisch (`ui/settings_dialog.dart`, `theme/`, `l10n/`).
+- **Splitscreen:** Die linke Navigatorleiste behält ihren Zustand (`AppState.adoptNavigatorView`).
+- **Gemeinsame Bausteine:** `SettingsGroup`/`SettingsLabel` und `RoomyButtons`/`showRoomyDialog` mit 44-px-Knöpfen für Einstellungen und Karteikarten (`ui/settings_group.dart`, `ui/roomy_buttons.dart`).

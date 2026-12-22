@@ -1,30 +1,38 @@
 # Openote
 
-## Brain
-Globale Regeln & Skill-Kompass: Dokumente\brain\AGENTS.md (zuerst lesen)
-Projektkarte: Dokumente\brain\projects\Openote.md
+Freie OneNote-Alternative für Stift und Touch. Flutter-App (`app/`), Rust-Kern (`rust/onote_core/`), Sync-Server (`rust/onote_server/`), Website (`website/`).
 
-## Dieses Projekt
-Nur lesen, was die Aufgabe braucht. Der aktuelle Code ist die technische Wahrheit.
-- Stand & nächste Schritte: STATUS.md
-- Features (Überblick): docs/features.md · Bedienregeln und entfernte Funktionen im Detail: PRODUCT.md
-- Entscheidungen: docs/entscheidungen.md
-- Aktueller Bauauftrag mit Checkliste: docs/paket-1.md · Später: docs/ideen.md · Abgleich mit Upstream und was fest bleibt: docs/upstream-abgleich.md
-- Design (nur bei UI): DESIGN.md
-- Architektur: ARCHITECTURE.md · Stolperstellen (zuerst bei Windows-Buildproblemen): LEARNINGS.md
-- Offene Geräteprüfungen und Release-Notizen: TASKS.md
+Globale Regeln und Skill-Kompass: Dokumente\brain\AGENTS.md · Projektkarte: Dokumente\brain\projects\Openote.md
+
+## Was wann lesen
+Zuerst STATUS.md, danach nur, was die Aufgabe braucht. Bei Widerspruch gilt der Code; die Doku dann mitkorrigieren.
+
+| Aufgabe | Datei |
+|---|---|
+| Stand, nächste Schritte, offene Probleme | STATUS.md |
+| Code finden oder ändern | ARCHITECTURE.md, nur den passenden Abschnitt |
+| Gibt es die Funktion schon, wo liegt sie? | docs/features.md |
+| Verhalten der Bedienung ändern, Funktion hinzufügen oder entfernen | PRODUCT.md |
+| Etwas grundsätzlich anders lösen | docs/entscheidungen.md |
+| UI bauen | DESIGN.md, `app/lib/theme/` |
+| Windows-Build scheitert; PDF, Stift, Import, Tests oder CI ändern | LEARNINGS.md |
+| Release, Paket-Build, Website | docs/release.md |
+| Release-Notizen, Geräteprüfungen | TASKS.md |
+| Neue Idee, nächste Ausbaustufe | docs/ideen.md |
+| Upstream (icmric/openote) vergleichen | docs/upstream-abgleich.md |
+| Handschrift-Bytes lesen | docs/handschrift-format.md |
+| Server aufsetzen oder bedienen | rust/onote_server/README.md |
 
 ## Befehle
-Im Flutter-Paket `app/` ausführen.
-- Starten: flutter run · Prüfen: flutter analyze · Tests: flutter test
+In `app/`: `flutter run` · `flutter analyze` · `flutter test test/<datei>_test.dart`
+In `rust/onote_core/` und `rust/onote_server/`: `cargo test`
+Im Hauptordner (Release-Skripte): `node --test .github/scripts/*.test.mjs`
 
 ## Regeln
-- Bestehende Funktionen, Notizformate, unbekannte Blöcke, Sicherungen und QR-Übertragung erhalten.
-- Kleine, gezielte Änderungen. Vorhandene lokale Änderungen erhalten.
-- Keine globalen SDK-/Pub-Cache-Patches und keine pauschalen Paketupdates.
-- Funktionale Regressionstests behalten; Fehler nicht durch Löschen oder Abschwächen von Tests verstecken.
-- Für reine Dokumentationsänderungen keine vollständige Testsuite starten.
-- Manuelle Geräte- und Bedienprüfungen übernimmt Daniel.
-- Fertige Aufgabe: eigenen Branch pushen und PR öffnen. Merge in `master` nur auf Daniels Ja, Release nur auf ausdrücklichen Auftrag. Nur „Main release“ veröffentlicht.
-- Vor einem Release den markierten Abschnitt „Nächstes Release“ in TASKS.md aktualisieren (Markierungen erhalten).
-- Keine Schlüssel, persönlichen Notizen oder lokalen Testdaten einchecken.
+- **Daten:** Bestehende Notizformate, unbekannte Blöcke, Sicherungen und die QR-Übertragung funktionieren nach jeder Änderung weiter. `Dokumente\Openote` enthält Daniels echte Schulbücher: nie verändern oder löschen.
+- **Umfang:** Kleine, gezielte Änderungen. Vorhandene lokale Änderungen bleiben erhalten.
+- **Pakete:** Fixes als lokale Kopie unter `app/third_party/`. SDK und Pub-Cache bleiben unverändert, Paketupdates nur einzeln und begründet.
+- **Tests:** Regressionstests bleiben. Schlägt einer fehl, den Fehler beheben. Tests entfernter Funktionen dürfen mit weg. Reine Doku-Änderungen brauchen keine Testsuite.
+- **Geräteprüfung:** macht Daniel. Neue Prüfpunkte in TASKS.md eintragen.
+- **Git:** Fertige Aufgabe → eigener Branch, Push, PR. Merge nur auf Daniels Ja, Release nur auf seinen ausdrücklichen Auftrag.
+- **Privates:** Schlüssel, persönliche Notizen und lokale Testdaten gehören nicht ins Repo.

@@ -1,159 +1,67 @@
-# Erkenntnisse
+# Stolperstellen
 
-Nur Erkenntnisse behalten, die künftige Fehler verhindern. Keine Sitzungsprotokolle.
+Nur Erkenntnisse, die künftige Fehler verhindern. Kein Sitzungsprotokoll.
 
 ## Windows-Build
+- Belegt funktionierende Kombination: Flutter 3.47.7 / Dart 3.13.5, Visual Studio Community 2026 Insiders, CMake 4.3.1.
+- Alle Plugin-Fixes sind lokale Kopien unter `app/third_party/`. Vor einem Paketwechsel die `OPENOTE.md` im jeweiligen Ordner lesen:
+  - `media_kit_libs_windows_video` 1.0.12: Entpacken von ANGLE ohne 7-Zip braucht `POST_BUILD`.
+  - `pdfrx_engine` 0.3.9: feste, nicht-nullbare Cache-Referenz im asynchronen Reader. Ein Paketupdate ändert auch PDFium und dessen Paketierung.
+  - Cargokit: `Get-Item -LiteralPath … -Force -ErrorAction Stop` für versteckte Pfade und eckige Klammern. Test: `app/tool/test_windows_symlink_resolver.ps1`.
+- Neuere Paketversionen und beabsichtigte Overrides sind keine Buildfehler.
+- Hot Reload ersetzt keine DLL: Änderungen an C++ oder Rust brauchen einen neuen Build.
+- Nie `flutter create --platforms=web`: Das überschreibt die Desktop-Plugin-Listen.
 
-- Funktionierende Kombination: Flutter 3.47.7 / Dart 3.13.5, Visual Studio
-  Community 2026 Insiders, CMake 4.3.1. Spätere Insiders-Versionen sind damit
-  nicht automatisch geprüft.
-- `media_kit_libs_windows_video` 1.0.12: ANGLE-Entpacken ohne 7-Zip brauchte
-  `POST_BUILD`; CMP0175 für ältere CMake-Versionen abfragen. Funktionierenden
-  MPV-Download und Prüfsumme erhalten.
-- `pdfrx_engine` 0.3.9: Im asynchronen Range-Reader eine feste, nicht-nullbare
-  Cache-Referenz verwenden. Ein pauschales PDF-Update würde auch PDFium und
-  dessen Paketierung ändern. Ressourcen erst nach asynchronem Öffnen freigeben;
-  Rückgaben in try/catch/finally entsprechend abwarten.
-- Cargokit: `Get-Item -LiteralPath ... -Force -ErrorAction Stop` verarbeitet
-  versteckte Pfadteile und eckige Klammern. AppData-Fehler nicht pauschal der
-  Sandbox zuschreiben. Test: `app/tool/test_windows_symlink_resolver.ps1`.
-- Diese Fixes sind lokale Paketkopien. Keine Flutter-Installation oder globale
-  Paketquelle patchen. Bei Paketwechseln die jeweilige OPENOTE.md beachten.
-- Flutter-Befehle im richtigen Paketordner ausführen. Neuere Paketversionen
-  und beabsichtigte Overrides sind keine Buildfehler.
+## Rust
+- FFI braucht `panic = "unwind"` für `catch_unwind`; `opt-level = 3` hält den Import schnell.
+- JSON-Schlüssel bleiben sortiert, sonst ändern sich Hashes. `serde_json` nie auf `preserve_order` stellen.
+- Der lokale `cab`-Patch macht `.onepkg` schnell: `rust/onote_core/vendor/cab/OPENOTE-PATCH.md`.
 
-## Daten und Bedienung
+## Speichern und Beenden
+- Speichern vor dem Schließen abwarten; ein fehlgeschlagenes Speichern nie als Erfolg zeigen.
+- `exit(0)` überspringt den Widget-Abbau. Vorher App und Repository schließen, damit SQLite den WAL-Checkpoint schreibt.
+- `exit(0)` kann auf einen Isolate in einem nativen Aufruf warten. Unter Windows deshalb: speichern, SQLite schließen, Prozess direkt beenden, nicht auf PDF-Cleanup warten.
+- Autosave: nach 1 s Schreibpause, spätestens nach 5 s. Gleichzeitige Speicherungen laufen nacheinander.
+- Bei Formatänderungen alte Dateien erhalten.
 
-- Planer-Tagesansicht nicht zusätzlich mit dem Hinweisbanner für fällige
-  Erinnerungen belegen: Banner + Monatsraster können die Eingabe auf null Höhe
-  verdrängen. Tagesnavigation und Speichern bleiben außerhalb der scrollenden Liste.
-- Tooltips auf Navigationseinträgen beanspruchen standardmäßig Langdruck und
-  können das Kontextmenü verhindern. Dort `TooltipTriggerMode.manual` verwenden:
-  Maus-Hover bleibt erhalten, die Haltegeste gehört dem gemeinsamen Menü-Recognizer.
-- PDF-Bytes im Speicher direkt über PDFiums Speicherpfad öffnen: der bisherige
-  1-MiB-Schwellwert leitete größere Importe unnötig durch native Lese-Callbacks.
-  Bei Windows-Condition-Variables müssen Leser und Schreiber denselben Lock
-  sowie ein Zustandsprädikat verwenden; sonst gehen frühe Signale verloren.
-  Regression: `pdf_memory_loading_test.dart`, einschließlich echtem Worker.
+## Stift und Touch
+- **Radierer:** gegen die ganze Bewegung zwischen zwei Positionen schneiden, nicht gegen einzelne Kreise. Druck, Neigung und Zeit an Schnittpunkten interpolieren. Beim Neuzeichnen auch Änderungen in der Listenmitte erkennen.
+- **Handballenschutz:** muss vor dem Hit-Test greifen, sonst reagieren Scrollbalken und Fensterknöpfe. Bei Stiftkontakt alte Touch-Folgen abbrechen und bis zum Abheben verwerfen. Bestätigte frische Finger weiterreichen; aufliegende Hände zählen nie als Pinch-Finger.
+- **Knöpfe im Handschrift-Dialog:** brauchen eine begrenzte Ausnahme vom Nachlaufschutz, sonst verschwindet der erste Tipp. Mit `WritingTouchBinding` testen, nicht nur mit normalen Widget-Taps.
+- **Verlorenes Pen-up:** kann Schreibfeld und Knöpfe blockieren. Im Schreibfeld und im Handballenschutz bereinigen: bei neuem Kontakt oder Hover desselben Geräts, globalem End-/Removed-Ereignis und Fokusverlust. Striche behalten, nur ausdrückliches Cancel rollt zurück. Kein Zeitlimit: Das würde echte Schreibpausen abschneiden.
+- **Stifttaste:** Hover, Spitzenkontakt und Seitentaste getrennt auswerten. Flutter hält `invertedStylus` manchmal zu lange; das native Loslassen gewinnt. Taste über `GetRawPointerDeviceData` lesen, `PEN_FLAG_BARREL` als Fallback. Eine Radierer-Typkennung ist keine gehaltene Taste. Prüfen: `app/test/native/pen_button_state_test.cpp` mit MSVC `/std:c++20 /Zs`.
+- **Drehen mit Einrasten:** den freien Zeigerwinkel getrennt vom angezeigten weiterführen, sonst löst langsames Drehen die Rastung nie.
 
-- PDF-Blätter referenzieren ein gemeinsames Original: beim Export nach
-  `content['pdf']` deduplizieren, niemals nach Vorschaubild oder Blattnummer.
-  Ein Originalexport muss einen Ziel-Dialog anbieten; Downloads ist kein
-  stillschweigender Ersatz für eine Nutzerauswahl.
-- Medienplatzierung über sichtbare Grenzen berechnen: natürliche Bildmaße,
-  gespeicherte/gemessene Höhe und Rotation berücksichtigen. 60 Pixel als
-  generische Bildhöhe lassen Folgeimporte hinter bestehenden PDFs landen.
-  Ausrichtung aus der vorhandenen Reihe ableiten, nicht aus Auswahl oder Caret.
-- Gleichzeitige Scan-/PDF-Importe vor dem Lesen der Zielseite serialisieren.
-  Nur die Schreiboperation zu serialisieren genügt nicht: zwei zuvor gelesene
-  Off-screen-Kopien können sich gegenseitig überschreiben. Nach jedem neuen
-  PDF-Blatt die nächste Position erneut aus dem aktuellen Inhalt ermitteln.
-- Fortschrittsdialoge über ihre eigene Route schließen. Notifier erst nach
-  `route.completed` freigeben; das Ende des Arbeits-Futures bedeutet noch
-  nicht, dass alle Dialogwidgets abgebaut sind. Abgeschlossene statische
-  Future-Warteschlangen freigeben, damit Widgettests nicht an alten Fake-Uhren
-  hängen bleiben. Fehler dürfen nachfolgende Queue-Einträge nicht blockieren.
-- Entfernte Funktionen einschließlich Befehlen, Hilfsmethoden, Abhängigkeiten
-  und Kürzeln prüfen. Kompatibilitätsdarstellung alter Notizen ist weiterhin
-  gebraucht und darf nicht als toter Code entfernt werden.
+## PDF und Medien
+- PDF-Bytes im Speicher über PDFiums Speicherpfad öffnen, nicht über Lese-Callbacks. Bei Windows-Condition-Variables brauchen Leser und Schreiber denselben Lock und ein Zustandsprädikat. Test: `pdf_memory_loading_test.dart`.
+- Decode-Größe an Zoom und Pixeldichte anpassen, auch unter 100 %. Scharfe Ausschnitte nur im Arbeitsspeicher halten, nie als dauerhafte Vorschau speichern.
+- Ausschnitte vor dem Positionswechsel fertig dekodieren: `gaplessPlayback` zeigt sonst alte Pixel im neuen Rechteck. Alte Bilder erst nach dem Frame freigeben.
+- Veraltete Render-Aufträge vor dem Öffnen verwerfen, außer ein anderer Betrachter braucht sie. Timeouts müssen Warteschlange und Öffnen abdecken; verspätete Ergebnisse nie anzeigen oder speichern.
+- Das zuletzt benutzte große PDF trotz Cache-Budget behalten, sonst wird es für jede Seite neu geöffnet.
+- Beim Originalexport nach `content['pdf']` deduplizieren, nie nach Vorschaubild oder Blattnummer.
+- Medien nach sichtbaren Grenzen platzieren (natürliche Maße, gemessene Höhe, Rotation). Eine pauschale Bildhöhe schiebt Importe hinter vorhandene PDFs. Die Ausrichtung kommt aus der vorhandenen Reihe, nicht aus Auswahl oder Caret.
+- Gleichzeitige Importe schon vor dem Lesen der Zielseite serialisieren, sonst überschreiben sich zwei alte Kopien. Nach jedem PDF-Blatt die Position neu berechnen. Ein Fehler darf die Warteschlange nicht blockieren.
 
-- Radierer gegen die gesamte Bewegung zwischen zwei Stiftpositionen schneiden,
-  nicht nur gegen einzelne Abtastkreise. Schnittpunkte samt Druck/Neigung/Zeit
-  interpolieren; beim Neuzeichnen auch geänderte Striche in der Listenmitte prüfen.
-- Windows-Handballenschutz muss vor dem Hit-Test greifen, nicht nur im Canvas:
-  sonst reagieren Scrollbalken und Fensterknöpfe bereits auf den Kontakt.
-  Bei Stiftkontakt alte Touch-Sequenzen abbrechen und bis zum Abheben verwerfen.
-  Frische, bestätigte Fingergesten separat weiterreichen, auch bei Stift-Hover;
-  aufliegende Handkontakte dürfen nicht als zusätzliche Pinch-Finger zählen.
-- Frische Fingertipps nach Pen-up brauchen an expliziten Handschrift-Dialogknöpfen
-  eine begrenzte Ausnahme vom Hover-/Nachlauf-Schutz; sonst verschwindet der erste
-  Tipp auf „Weiter“. Sichtbarkeit vor dem Hit-Test prüfen, beim Dialogabbau abmelden;
-  aktive Stiftkontakte, große und bereits aufliegende Hände weiter ausschließen.
-  Solche Abläufe mit `WritingTouchBinding` testen, nicht nur mit normalen Widget-Taps.
-- Ein dauerhaft gesetzter Pad-Pointer oder Stiftkontakt im Handballenschutz kann
-  nach verlorenem Pen-up Schreiben und Knöpfe blockieren. Beide Ebenen bereinigen:
-  neue Kontakte/Hover je Gerät, globale End-/Removed-Ereignisse und Fokusverlust.
-  Entwurfsstriche behalten, explizites Cancel zurückrollen; Observer/Pointer-Routen
-  beim Abbau entfernen und verspätete Meldungen ignorieren. Kein Zeitlimit setzen,
-  das einen echten, nur kurz pausierten Strich abschneidet.
-- Planer-Seiten-IDs gehören zu einem Notebook: vor `selectPage` das Ziel dort
-  prüfen und gegebenenfalls das Notebook wechseln. Die Sektion aus der Seite
-  ableiten; beim Bearbeiten niemals die Ziel-Notebook-ID durch die aktuelle ersetzen.
-  Neue ganztägige Erinnerungen speichern `allDay: true` und `at: yyyy-MM-dd`;
-  alte Zeitstempel ohne Migration erhalten.
-- Windows-Stifttaste: Hover-Nähe, Spitzenkontakt und Seitentaste getrennt
-  auswerten. Flutter kann `invertedStylus` bis zum Verlassen der Nähe behalten;
-  das darf ein aktuelles natives Loslassen nicht überstimmen. Physische Taste
-  über `GetRawPointerDeviceData` lesen, `PEN_FLAG_BARREL` als Fallback; keine
-  Radierer-Typkennung als gehaltene Taste speichern. Native Zustandsfolgen:
-  `app/test/native/pen_button_state_test.cpp` mit MSVC `/std:c++20 /Zs` prüfen.
-- Beim Einrasten von Drehgesten den freien Zeigerwinkel getrennt vom angezeigten
-  Winkel weiterführen, damit auch langsames Weiterdrehen die Rastung lösen kann.
-- Rust-FFI braucht `panic = "unwind"` für `catch_unwind`; `opt-level = 3`
-  erhält die Importgeschwindigkeit. Sortierte JSON-Schlüssel für stabile Hashes
-  erhalten (`serde_json` nicht auf `preserve_order` umstellen).
-- Den lokalen `cab`-Patch für effizientes Entpacken von `.onepkg` erhalten;
-  Details stehen direkt in `rust/onote_core/vendor/cab/OPENOTE-PATCH.md`.
-- Speicherungen vor dem Schließen abwarten; fehlgeschlagene Saves nicht als
-  Erfolg anzeigen. `exit(0)` umgeht den Widget-Abbau: nach erfolgreichen Saves
-  App/Repository ausdrücklich schließen, damit SQLite den WAL-Checkpoint
-  ausführt. Autosave: 1 s Schreibpause, spätestens nach 5 s Änderungen;
-  gleichzeitig angeforderte Speicherungen nacheinander ausführen.
-  Bei Formatänderungen alte Dateien erhalten.
-- SQLite-DLLs in Tests aus einer Kopie laden, damit Windows den nächsten
-  App-Build nicht durch gesperrte Runner-Dateien blockiert.
-- Lange Menütexte innerhalb der Zeile begrenzen/umbrechen lassen.
-- Nach `await` die Lebensdauer des verwendeten Dialog-Kontexts prüfen.
-- Beim Löschen von Prüfungsdatum und Uhrzeit beide Maps unabhängig verändern;
-  `remove(date) || remove(time)` überspringt die zweite Operation.
-- Erfolgreicher Hot Reload und saubere Analyse beweisen keine grüne Gesamtsuite.
-  Alte Erwartungen mit dem heutigen Produkt abgleichen.
+## Oberfläche
+- Tooltips im Navigator auf `TooltipTriggerMode.manual`: Sonst beanspruchen sie den Langdruck des Kontextmenüs.
+- Fortschrittsdialoge über ihre eigene Route schließen, Notifier erst nach `route.completed` freigeben.
+- Nach `await` prüfen, ob der Dialog-Kontext noch lebt.
+- Lange Menütexte innerhalb der Zeile umbrechen oder begrenzen.
+- Im Planer kein zusätzliches Erinnerungsbanner in der Tagesansicht: Banner und Monatsraster drücken die Eingabe auf Höhe null.
+- Planer-Seiten-IDs gehören zu einem Notizbuch: vor `selectPage` Ziel prüfen und gegebenenfalls das Buch wechseln; beim Bearbeiten die Ziel-ID nie durch die aktuelle ersetzen. Ganztägig heißt `allDay: true` und `at: yyyy-MM-dd`; alte Zeitstempel nicht migrieren.
+- Zwei Löschungen nie mit `||` verketten (`remove(date) || remove(time)`): Die zweite entfällt.
+- Beim Entfernen einer Funktion auch Befehle, Kürzel, Hilfsmethoden und Abhängigkeiten prüfen. Die Darstellung alter Notizen ist kein toter Code.
 
-## Prüfungen
+## Tests
+- Widgettests haben eine künstliche Uhr: Timer rechtzeitig beenden, echtes Datei-I/O außerhalb ausführen, statische Future-Warteschlangen freigeben.
+- Testdoubles müssen neu benötigte Notifier bereitstellen.
+- SQLite-DLLs aus einer Kopie laden, sonst sperrt der Test den nächsten App-Build.
+- Headless fehlt PDFium: Diese Fälle werden übersprungen, Mocks ersetzen die Prüfung im Programm nicht.
+- Hot Reload und saubere Analyse beweisen keine grüne Suite.
 
-Linux-CI im Debian-Container: Das gecachte Flutter-SDK kann dem Host-Benutzer
-gehören. Nach dem Flutter-Setup und vor dem ersten Flutter-Aufruf nur
-`$FLUTTER_ROOT` über `git config --global --add safe.directory` freigeben;
-keinen pauschalen `*`-Eintrag verwenden.
-
-Linux: `flutter_js` 0.8.7 installiert QuickJS vor der abschließenden Bundle-
-Bereinigung und meldet es unter falschem `bundled_libraries`-Namen. Im eigenen
-Linux-CMake nach der Bereinigung erneut installieren, ohne Pub-Cache-Patch.
-Bei einzelnen Plugin-`ldd`-Prüfungen `LD_LIBRARY_PATH` auf Bundle/lib und Bundle
-setzen: Die Engine ist beim normalen App-Start bereits geladen.
-
-macOS: Bei `lipo <Datei> -verify_arch arm64 x86_64` steht die Eingabedatei
-vor dem Befehl; nach `-verify_arch` werden alle Argumente als Architekturen
-gelesen. Paketierungstests müssen diese Argumentreihenfolge mitprüfen.
-
-Release-Shells laufen mit `bash -e`: `((patch++))` liefert beim alten Wert 0
-einen Fehlerstatus und beendet den Schritt. Versionen mit `patch=$((patch + 1))`
-erhöhen; Nullwerte und Versionsüberläufe in `.github/scripts/version.test.mjs`
-gegen den tatsächlichen Workflow prüfen.
-
-PDF-Anzeige: Decode-Größe an Zoom und Display-Pixeldichte anpassen, auch unter
-100 % Zoom. Scharfe sichtbare Ausschnitte nur transient halten; niemals als
-dauerhafte Vorschau speichern. Veraltete Aufträge vor dem Öffnen überspringen,
-bei geteilten Aufträgen alle noch aktiven Betrachter berücksichtigen. Einen
-zuletzt verwendeten großen PDF-Quellcontainer trotz Cache-Budget behalten,
-sonst wird derselbe Inhalt für jede Seite erneut geöffnet; bei Inaktivität freigeben.
-PDF-Ausschnitte vor dem Positionswechsel vollständig dekodieren: `gaplessPlayback`
-zeigt sonst kurz die alten Pixel im neuen Rechteck. Alte Bildressourcen erst nach
-dem Frame freigeben. Anzeigetimeouts müssen auch Warteschlange/Öffnen abdecken;
-verspätete Resultate dürfen weder angezeigt noch als Vorschau gespeichert werden.
-Auch `exit(0)` kann auf einen Dart-Isolate in einem nativen Aufruf warten.
-Unter Windows erst Änderungen speichern und SQLite schließen, dann den eigenen
-Prozess direkt beenden; nicht auf PDF-Cleanup warten. Regressionstest mit
-blockiertem FFI-Worker und anschließend wieder freier Dateisperre erhalten.
-
-Widgettests nutzen eine künstliche Uhr. Speicher-/Erinnerungs-Timer rechtzeitig
-beenden; echtes Datei-I/O passend außerhalb dieser Uhr ausführen. Testdoubles
-müssen auch neu benötigte Notifier bereitstellen. Die bestehende Headless-
-PDFium-Einschränkung beachten; Mocktests ersetzen keine Prüfung im Programm.
-
-## Docker-Image: Dateirechte
-
-Der Server läuft im Container als eigener Benutzer (uid 10001). Was CI ins
-Image legt, muss für alle lesbar sein: `curl --create-dirs` legt Ordner mit
-`0750` an, der Server bekam dann 404 (Ersatzschriften unter `noto/`). Unter
-Windows fällt das lokal nicht auf.
+## CI und Pakete
+- **Linux:** Das gecachte Flutter-SDK kann dem Host-Benutzer gehören. Vor dem ersten Flutter-Aufruf nur `$FLUTTER_ROOT` als `safe.directory` freigeben, nie `*`.
+- **Linux:** `flutter_js` 0.8.7 meldet QuickJS unter falschem Namen. Das eigene CMake installiert es nach der Bundle-Bereinigung erneut. Für einzelne `ldd`-Prüfungen `LD_LIBRARY_PATH` auf Bundle/lib und Bundle setzen.
+- **macOS:** `lipo <Datei> -verify_arch arm64 x86_64`: Die Datei steht vor dem Befehl.
+- **Release-Shell:** läuft mit `bash -e`; `((patch++))` bricht bei 0 ab. `patch=$((patch + 1))` verwenden.
+- **Docker:** Der Server läuft als uid 10001. `curl --create-dirs` legt Ordner mit `0750` an, der Server liefert dann 404. Dateien im Image für alle lesbar machen; unter Windows fällt das nicht auf.
