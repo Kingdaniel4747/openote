@@ -61,9 +61,78 @@ const double _pxPerPoint = 120.0 / 72.0;
 /// note print without scaling.
 double _sheetHeight(double widthPx) => widthPx * 1.41421356;
 
+/// One output sheet: a vertical band of the page, in page px.
+typedef _Sheet = ({double top, double height});
+
+/// Where the page is cut into sheets.
+///
+/// Imported PDF slides set the cuts: each slide starts a sheet, so a stacked
+/// deck never comes out with a slide sliced across two sheets. Without slides
+/// the page is cut at the ISO height (or at the paper / single-slide size).
+List<_Sheet> _sheetRanges(
+    List<Block> blocks, PageProps props, double Function(Block) heightOf) {
+  final paper = props.isPaged ? props.paper : null;
+  final widthPx = paper?.width ?? props.pageWidth;
+  var bottom = 0.0;
+  for (final b in blocks) {
+    bottom = math.max(bottom, b.y + heightOf(b));
+  }
+  if (bottom <= 0) bottom = _sheetHeight(widthPx);
+
+  List<_Sheet> slice(double from, double to, double height) => [
+        for (var top = from; top < to - .5; top += height)
+          (top: top, height: height)
+      ];
+
+  if (paper != null) return slice(0, bottom, paper.height).take(500).toList();
+  final single = _slideHeight(blocks, widthPx);
+  if (single != null) return [(top: 0, height: math.max(bottom, single))];
+
+  // shortcut: a PDF counts as a slide when it is at least half the page wide,
+  // so a small PDF dropped into a note does not cut the page around it.
+  final slides = [
+    for (final b in blocks)
+      if (b.type == BlockType.image &&
+          b.content['pdf'] is String &&
+          b.w >= widthPx / 2)
+        b
+  ]..sort((a, b) => a.y.compareTo(b.y));
+  if (slides.isEmpty) {
+    if (props.pdfOnly) return [(top: 0, height: props.pdfPageHeight)];
+    return slice(0, bottom, _sheetHeight(widthPx)).take(500).toList();
+  }
+
+  // Slides that overlap vertically (side by side) share one sheet.
+  final starts = <double>[];
+  var slidesBottom = double.negativeInfinity;
+  for (final s in slides) {
+    if (s.y >= slidesBottom - 1) starts.add(s.y);
+    slidesBottom = math.max(slidesBottom, s.y + heightOf(s));
+  }
+  // Notes written above the first slide keep normal sheets; otherwise the
+  // first slide's sheet starts at the top and carries the title band.
+  final slideIds = {for (final s in slides) s.id};
+  final notesAbove = blocks.any(
+      (b) => !slideIds.contains(b.id) && b.y + heightOf(b) <= starts.first);
+  final out = <_Sheet>[
+    // The last notes sheet stops at the slide instead of printing part of it.
+    if (notesAbove)
+      for (final s in slice(0, starts.first, _sheetHeight(widthPx)))
+        (top: s.top, height: math.min(s.height, starts.first - s.top)),
+  ];
+  for (var i = 0; i < starts.length; i++) {
+    final top = i == 0 && !notesAbove ? 0.0 : starts[i];
+    final end = i + 1 < starts.length
+        ? starts[i + 1]
+        : math.max(bottom, slidesBottom);
+    out.add((top: top, height: end - top));
+  }
+  return out.take(500).toList();
+}
+
 /// Export the current page as a vector PDF. Returns the written path.
 Future<String?> exportPagePdfVector(AppState app,
-    {void Function(int done, int total)? onProgress}) async {
+    {int perSheet = 1, void Function(int done, int total)? onProgress}) async {
   final pageId = app.pageId;
   if (pageId == null) return null;
   final page = app.nodes.where((n) => n.id == pageId).firstOrNull;
@@ -85,7 +154,7 @@ Future<String?> exportPagePdfVector(AppState app,
   Uint8List bytes;
   try {
     bytes = await buildPagePdf(app, pageId,
-        title: page.title, onProgress: onProgress);
+        title: page.title, perSheet: perSheet, onProgress: onProgress);
   } catch (_) {
     final fallback = await buildPageRasterPdf(app);
     if (fallback == null) rethrow;
@@ -101,9 +170,10 @@ Future<String?> exportPagePdfVector(AppState app,
 /// re-export can reuse it, and so it is testable without a UI.
 Future<Uint8List> buildPagePdf(AppState app, String pageId,
     {required String title,
+    int perSheet = 1,
     void Function(int done, int total)? onProgress}) async {
   return buildSnapshotPdf(PdfPageSnapshot.capture(app, pageId),
-      title: title, onProgress: onProgress);
+      title: title, perSheet: perSheet, onProgress: onProgress);
 }
 
 /// Frozen input: asynchronous exports never borrow another notebook's blobs
@@ -224,11 +294,12 @@ class PdfPageSnapshot {
 Future<Uint8List> buildSnapshotPdf(PdfPageSnapshot snapshot,
     {required String title,
     int? sheetIndex,
+    int perSheet = 1,
     void Function(int done, int total)? onProgress}) async {
   final doc = pw.Document(title: title, creator: 'Openote');
   final theme = await _theme();
   await _addPageSheets(doc, snapshot, snapshot.pageId, theme,
-      sheetIndex: sheetIndex, onProgress: onProgress);
+      sheetIndex: sheetIndex, perSheet: perSheet, onProgress: onProgress);
   final bytes = await doc.save();
   onProgress?.call(1, 1);
   return bytes;
@@ -236,27 +307,12 @@ Future<Uint8List> buildSnapshotPdf(PdfPageSnapshot snapshot,
 
 int snapshotSheetCount(PdfPageSnapshot snapshot) {
   if (snapshot.region != null) return 1;
-  final props = snapshot.pageProps;
-  if (props.pdfOnly) return 1;
-  final width = props.isPaged ? props.paper.width : props.pageWidth;
-  var bottom = 0.0;
-  for (final b in snapshot.blocks) {
-    bottom = math.max(
-        bottom,
-        b.y +
-            (b.h ??
-                snapshot.renderSizes[b.id]?.height ??
-                snapshot.estimatedHeight(b)));
-  }
-  if (bottom <= 0) bottom = _sheetHeight(width);
-  final slide = props.isPaged ? null : _slideHeight(snapshot.blocks, width);
-  final height = props.isPaged
-      ? props.paper.height
-      : slide == null
-          ? _sheetHeight(width)
-          : math.max(bottom, slide);
-  return (bottom / height).ceil().clamp(1, 500);
+  return _snapshotSheets(snapshot).length;
 }
+
+List<_Sheet> _snapshotSheets(PdfPageSnapshot s) =>
+    _sheetRanges(s.blocks, s.pageProps,
+        (b) => b.h ?? s.renderSizes[b.id]?.height ?? s.estimatedHeight(b));
 
 /// Append one Openote page to [doc] as one or more sheets.
 ///
@@ -264,59 +320,35 @@ int snapshotSheetCount(PdfPageSnapshot snapshot) {
 /// its dimensions instead of borrowing the active page's width.
 Future<void> _addPageSheets(
     pw.Document doc, PdfPageSnapshot app, String pageId, pw.ThemeData? theme,
-    {int? sheetIndex, void Function(int done, int total)? onProgress}) async {
+    {int? sheetIndex,
+    int perSheet = 1,
+    void Function(int done, int total)? onProgress}) async {
   final blocks = app.blocks;
   final props = app.pageProps;
 
-  // Content bounds in page px. The page's own width wins over the content's, so
-  // a note narrower than its page still exports at the page size the user set.
-  //
-  // A PAGED page has a real sheet, and it is not `pageWidth` — that field is
-  // the canvas-mode surface width and nothing keeps the two in step. Exporting
-  // an A4 page at 1100 px wide is how a sheet the user chose came out the
-  // wrong size, and it is why `_sheetHeight`'s root-2 guess is skipped below:
-  // guessing the aspect from the width is right for a canvas note and wrong
-  // for Letter, Legal or anything landscape.
-  final paper = props.isPaged ? props.paper : null;
-  final widthPx = paper?.width ?? props.pageWidth;
-  var bottomPx = 0.0;
-  for (final b in blocks) {
-    final h = b.h ?? app.renderSizes[b.id]?.height ?? app.estimatedHeight(b);
-    if (b.y + h > bottomPx) bottomPx = b.y + h;
-  }
-  if (bottomPx <= 0) bottomPx = _sheetHeight(widthPx);
-
-  // A slide keeps its own shape. An imported deck is one full-width locked
-  // background image per page, and forcing that onto an ISO sheet would print
-  // a 16:9 slide across the top third of a portrait page with a field of white
-  // underneath — which is exactly what makes OneNote's printouts unusable to
-  // hand in. The sheet becomes the slide, and anything written past its edge
-  // extends the sheet rather than starting a second one, so one slide is always
-  // one page of the output.
-  final slide = paper == null ? _slideHeight(blocks, widthPx) : null;
-  final sheetPx = paper?.height ??
-      (slide == null
-          ? _sheetHeight(widthPx)
-          : (bottomPx > slide ? bottomPx : slide));
+  // The page's own width wins over the content's, so a note narrower than its
+  // page still exports at the page size the user set. A PAGED page uses its
+  // real paper, not `pageWidth` (the canvas-mode surface width).
+  final widthPx = props.isPaged ? props.paper.width : props.pageWidth;
+  // Sheet cuts: paper size, one slide per sheet, or ISO height (_sheetRanges).
   final region = app.region;
-  final sheets = props.pdfOnly || region != null
-      ? 1
-      : (bottomPx / sheetPx).ceil().clamp(1, 500);
+  final ranges = region != null
+      ? <_Sheet>[(top: region.top, height: region.height)]
+      : _snapshotSheets(app);
+  final sheets = ranges.length;
   if (sheetIndex != null && (sheetIndex < 0 || sheetIndex >= sheets)) {
     throw RangeError('Sheet outside page (0..${sheets - 1})');
   }
-  final format = PdfPageFormat(
-      (region?.width ?? widthPx) / _pxPerPoint,
-      (region?.height ?? (props.pdfOnly ? props.pdfPageHeight : sheetPx)) /
-          _pxPerPoint);
+  PdfPageFormat formatOf(_Sheet s) => PdfPageFormat(
+      (region?.width ?? widthPx) / _pxPerPoint, s.height / _pxPerPoint);
 
   final renderingBlocks = region != null
       ? blocks.where((b) => app.blockVisualBounds(b).overlaps(region)).toList()
       : sheetIndex == null
           ? blocks
           : blocks
-              .where((b) => _overlaps(
-                  app, b, sheetIndex * sheetPx, (sheetIndex + 1) * sheetPx))
+              .where((b) => _overlaps(app, b, ranges[sheetIndex].top,
+                  ranges[sheetIndex].top + ranges[sheetIndex].height))
               .toList();
   // Equations are painted BEFORE the document is laid out: rasterising a
   // widget is asynchronous and the sheet builder below is not. One image per
@@ -357,11 +389,13 @@ Future<void> _addPageSheets(
     }
   }
 
+  // Built first and laid out after, so several sheets can share one paper.
+  final built = <({PdfPageFormat format, pw.Widget body})>[];
   for (var sheet = 0; sheet < sheets; sheet++) {
     onProgress?.call(++completedSteps, totalSteps);
     if (sheetIndex != null && sheet != sheetIndex) continue;
-    final top = region?.top ?? sheet * sheetPx;
-    final bottom = top + (region?.height ?? sheetPx);
+    final top = ranges[sheet].top;
+    final bottom = top + ranges[sheet].height;
     // Only what this sheet shows. A block straddling the fold is drawn on both
     // sheets and clipped by the page edge, which is how a printout works.
     final visible = [
@@ -375,11 +409,9 @@ Future<void> _addPageSheets(
       });
     if (visible.isEmpty && sheet > 0 && sheetIndex == null) continue;
 
-    doc.addPage(pw.Page(
-      pageFormat: format,
-      theme: theme,
-      margin: pw.EdgeInsets.zero,
-      build: (_) => pw.Stack(
+    built.add((
+      format: formatOf(ranges[sheet]),
+      body: pw.Stack(
         children: [
           // The title band, on the first sheet only — the same place and the
           // same shape the canvas draws it (page_title_view.dart). The exporter
@@ -398,6 +430,59 @@ Future<void> _addPageSheets(
               w,
         ],
       ),
+    ));
+  }
+
+  if (perSheet <= 1) {
+    for (final s in built) {
+      doc.addPage(pw.Page(
+          pageFormat: s.format,
+          theme: theme,
+          margin: pw.EdgeInsets.zero,
+          build: (_) => s.body));
+    }
+    return;
+  }
+
+  // Handout: 2 per sheet stacked on portrait A4, 4 per sheet 2x2 on landscape.
+  final columns = perSheet >= 4 ? 2 : 1;
+  final rows = perSheet >= 4 ? 2 : perSheet;
+  final paper = columns > 1 ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
+  const gap = 12.0;
+  pw.Widget cell(({PdfPageFormat format, pw.Widget body}) s) => pw.Center(
+        child: pw.FittedBox(
+          child: pw.Container(
+            width: s.format.width,
+            height: s.format.height,
+            decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey400, width: .5)),
+            child: pw.ClipRect(child: s.body),
+          ),
+        ),
+      );
+  for (var i = 0; i < built.length; i += columns * rows) {
+    final group = built.skip(i).take(columns * rows).toList();
+    doc.addPage(pw.Page(
+      pageFormat: paper,
+      theme: theme,
+      margin: const pw.EdgeInsets.all(24),
+      build: (_) => pw.Column(children: [
+        for (var r = 0; r < rows; r++) ...[
+          if (r > 0) pw.SizedBox(height: gap),
+          pw.Expanded(
+            child: pw.Row(children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) pw.SizedBox(width: gap),
+                pw.Expanded(
+                  child: r * columns + c < group.length
+                      ? cell(group[r * columns + c])
+                      : pw.SizedBox(),
+                ),
+              ],
+            ]),
+          ),
+        ],
+      ]),
     ));
   }
 }
@@ -452,21 +537,11 @@ PdfPageFormat debugPageFormat(AppState app, String pageId) {
   final data = app.pageId == pageId ? null : app.readPage(pageId);
   final props = data?.props ?? app.pageProps;
   final blocks = data?.blocks ?? app.blocks;
-  final paper = props.isPaged ? props.paper : null;
-  final widthPx = paper?.width ?? props.pageWidth;
-  var bottomPx = 0.0;
-  for (final b in blocks) {
-    final h = b.h ?? app.renderSizes[b.id]?.height ?? app.estimatedHeight(b);
-    if (b.y + h > bottomPx) bottomPx = b.y + h;
-  }
-  if (bottomPx <= 0) bottomPx = _sheetHeight(widthPx);
-  final slide = paper == null ? _slideHeight(blocks, widthPx) : null;
-  final sheetPx = paper?.height ??
-      (slide == null
-          ? _sheetHeight(widthPx)
-          : (bottomPx > slide ? bottomPx : slide));
-  return PdfPageFormat(widthPx / _pxPerPoint,
-      (props.pdfOnly ? props.pdfPageHeight : sheetPx) / _pxPerPoint);
+  final widthPx = props.isPaged ? props.paper.width : props.pageWidth;
+  final first = _sheetRanges(blocks, props,
+          (b) => b.h ?? app.renderSizes[b.id]?.height ?? app.estimatedHeight(b))
+      .first;
+  return PdfPageFormat(widthPx / _pxPerPoint, first.height / _pxPerPoint);
 }
 
 @visibleForTesting

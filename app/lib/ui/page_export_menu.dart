@@ -8,11 +8,22 @@ import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import 'transfer_progress.dart';
 
-enum PageExportFormat { markdown, pdf, picturePdf, canvas, inkml, notebook }
+enum PageExportFormat {
+  markdown,
+  pdf,
+  pdf2,
+  pdf4,
+  picturePdf,
+  canvas,
+  inkml,
+  notebook
+}
 
 const _formats = [
   (PageExportFormat.markdown, Icons.description_outlined, 'Markdown (.md)'),
   (PageExportFormat.pdf, Icons.picture_as_pdf_outlined, 'PDF (.pdf)'),
+  (PageExportFormat.pdf2, Icons.view_agenda_outlined, 'PDF — 2 per sheet'),
+  (PageExportFormat.pdf4, Icons.grid_view_outlined, 'PDF — 4 per sheet'),
   (
     PageExportFormat.picturePdf,
     Icons.image_outlined,
@@ -77,9 +88,17 @@ Future<void> exportPageFromMenu(BuildContext context, AppState app,
         PageExportFormat.markdown => exportPageMarkdown(app,
             onProgress: (done, total) =>
                 progress.update(done: done, total: total)),
-        PageExportFormat.pdf => exportPagePdfVector(app,
-            onProgress: (done, total) =>
-                progress.update(current: .99 * done / total)),
+        PageExportFormat.pdf ||
+        PageExportFormat.pdf2 ||
+        PageExportFormat.pdf4 =>
+          exportPagePdfVector(app,
+              perSheet: switch (format) {
+                PageExportFormat.pdf2 => 2,
+                PageExportFormat.pdf4 => 4,
+                _ => 1,
+              },
+              onProgress: (done, total) =>
+                  progress.update(current: .99 * done / total)),
         PageExportFormat.picturePdf => exportPagePdf(app),
         PageExportFormat.canvas => exportPageJsonCanvas(app),
         PageExportFormat.inkml => exportPageInkML(app),

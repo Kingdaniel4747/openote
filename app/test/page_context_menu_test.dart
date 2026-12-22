@@ -224,6 +224,8 @@ void main() {
       expect(markdown, findsOneWidget);
       for (final label in [
         'PDF (.pdf)',
+        'PDF — 2 per sheet',
+        'PDF — 4 per sheet',
         'PDF — picture of the page',
         'For Obsidian Canvas (.canvas)',
         'Just the drawing (.inkml)',

@@ -31,6 +31,7 @@ Was gilt und warum, nach Thema. Überholtes wird ersetzt, nicht angehängt. Neue
 - Stillhalten nach Linie oder Form macht sie perfekt, ohne Strich passiert nichts. Der Stift radiert nur per Seitenknopf. Der Finger zeichnet in „Automatisch“ nie (D2/D13, Daniel 15.12.2026).
 - Das Lasso teilt eine angeschnittene Zeichnung, weil die Auswahl nur ganze Blöcke kennt. Ganz gefangene bleiben unverändert (D5, 15.12.2026).
 - Nur gesperrte Folien verhalten sich wie Hintergrund. Ungesperrte lassen sich ziehen, weil PDFs ungesperrt importiert werden (D9/D10, 15.12.2026).
+- PDF-Export schneidet auf freien Seiten an Foliengrenzen. Als Folie zählt ein PDF ab halber Seitenbreite, damit ein kleines PDF in einer Notiz die Seite nicht zerteilt (22.12.2026).
 
 ## Mathe
 - Mathe-Dateien 1:1 von upstream übernommen; ihre `L.of`-Aufrufe laufen über einen Adapter auf `tr()` (E1–E5, 15.12.2026).

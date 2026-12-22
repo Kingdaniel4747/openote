@@ -28,6 +28,9 @@ Nach den Karteikarten neu entscheiden (21.12.2026).
 ## Backup ohne Server (Stufe 6, zuletzt)
 Für Klassenkameraden: automatisch als ZIP in einen Ordner wie OneDrive (kostenlos nur 5 GB, Daniel liegt bei fast 4 GB) oder über GitHub.
 
+## Windows für Arm64
+Nativer Installer für Laptops mit Arm-Prozessor samt passendem Updater. Fertig, aber nie gebaut: nur lokal auf Daniels PC im Branch `feat/pdf-export-folien` (Commit 0b6431f). Erst „Build Windows package“ testen: Ein fehlschlagender Arm-Job blockiert das ganze Release.
+
 ## Kalender-Umbau
 Daniel gefällt der Kalender nicht ganz, das Original fand er etwas besser. Der Zähler ist schon repariert.
 

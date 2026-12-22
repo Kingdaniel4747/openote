@@ -50,6 +50,7 @@ Was es gibt und wo der Code liegt. Pfade ab `app/lib/`, außer sie beginnen mit 
 
 ## Import und Export
 - **PDF** importieren, beschriften, exportieren; dazu Markdown, JSON Canvas, InkML und ganze Bücher. Ein gemeinsames Exportfenster (`export/`, `ui/page_export_menu.dart`).
+- **PDF-Export von Folien:** jede importierte PDF-Folie auf eigenem Blatt; dazu „2 pro Blatt“ (A4 hoch) und „4 pro Blatt“ (A4 quer) (`export/pdf_vector_export.dart`).
 - **OneNote** lokal aus `.one` und `.onepkg`, mit verschachtelten Nummerierungen und Bildern in Tabellen (`rust/onote_core/src/onenote.rs`, `export/onenote_import.dart`).
 - **CSV und XLSX** werden zu Tabellen, **SVG** zu einem Bild (`export/csv_import.dart`, `export/xlsx_import.dart`, `svgToPng` in `canvas/media_drop.dart`).
 - **Handy-Scanner** per QR-Link für Android und iPhone: Foto mit Zuschnitt und Ecklupe, mehrere Bilder und PDFs (`app/assets/scanner.html`, `api/scanner_receiver.dart`, `api/scanner_import.dart`).
