@@ -75,7 +75,7 @@ Was es gibt und wo der Code liegt. Pfade ab `app/lib/`, außer sie beginnen mit 
 - **Server** (Docker, freiwillig): Konten mit 2FA und Sperre, seitenweiser Sync, tägliche Backups auf ein zweites Volume (`rust/onote_server/`, Anleitung im README dort).
 - **In der App:** Einstellungen ▸ Sync-Server und Sync-Wolke neben Suche und Kalender (`sync/`, `ui/sync_settings_panel.dart`, `ui/sync_cloud_button.dart`). Karteikarten laufen mit.
 - **Browser-Ansicht** unter der Server-Adresse, auch am Handy und offline: Notizen lesen, Karteikarten lernen und bearbeiten, Konten verwalten (`app/web/`, `core/browser_files_web.dart`, `rust/onote_server/src/web.rs`).
-- **Test-Ordner:** nur bei `flutter run`, Schalter in Einstellungen ▸ Sync-Server; nutzt nach Neustart `Dokumente\Openote Test`, getrennt von echten Notizen (`core/test_workspace.dart`).
+- **Test-Ordner:** `flutter run` nutzt immer `Dokumente\Openote Test` mit eigenem Sync-Stand, nie die echten Notizen (`Repository.workspaceFolder`).
 
 ## Oberfläche
 - **Darstellung:** Hell, Dunkel, „Midnight“, Oberflächengröße, Sprache nach System, Deutsch oder Englisch (`ui/settings_dialog.dart`, `theme/`, `l10n/`).

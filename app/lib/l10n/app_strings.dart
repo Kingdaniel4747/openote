@@ -551,14 +551,6 @@ const german = <String, String>{
       'Sync startet…',
   'Not signed in.':
       'Nicht angemeldet.',
-  'Test folder (development only)':
-      'Test-Ordner (nur Entwicklung)',
-  'Active: notes and sync use Documents\\Openote Test.':
-      'Aktiv: Notizen und Sync nutzen Dokumente\\Openote Test.',
-  'Use Documents\\Openote Test instead of your notes.':
-      'Dokumente\\Openote Test statt deiner Notizen verwenden.',
-  'Restart Openote to switch folders.':
-      'Starte Openote neu, um den Ordner zu wechseln.',
   'There are no notebooks on this server yet. Sign in with the Openote app first and sync your notes.':
       'Auf diesem Server gibt es noch keine Notizbücher. Melde dich zuerst in der Openote-App an und synchronisiere deine Notizen.',
   'Running code is only available in the desktop app.':

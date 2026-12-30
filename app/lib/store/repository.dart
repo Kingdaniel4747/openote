@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb, kReleaseMode, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/common.dart';
@@ -11,7 +11,6 @@ import 'package:sqlite3/common.dart';
 import 'sqlite_backend.dart';
 
 import '../core/ids.dart';
-import '../core/test_workspace.dart';
 import '../ink/ink_codec.dart' show inkMimeType;
 import '../ink/ink_storage.dart';
 import '../model/models.dart';
@@ -87,7 +86,11 @@ class Repository {
     return repo;
   }
 
-  /// Prefer ~/Documents/Openote, but fall back to the app-support directory.
+  /// Only release builds open the real notes. `flutter run` always gets its own
+  /// folder, so development can never damage them.
+  static const workspaceFolder = kReleaseMode ? 'Openote' : 'Openote Test';
+
+  /// Prefer ~/Documents/[workspaceFolder], but fall back to the app-support directory.
   /// On Windows the Documents "known folder" can be redirected (OneDrive) so
   /// the literal path may not exist — creating it then fails with errno 2.
   ///
@@ -103,8 +106,7 @@ class Repository {
     Future<Directory?> tryCreate(Future<Directory> Function() base) async {
       try {
         final root = await base();
-        final dir = Directory(p.join(root.path,
-            TestWorkspace.active ? TestWorkspace.folder : 'Openote'));
+        final dir = Directory(p.join(root.path, workspaceFolder));
         await dir.create(recursive: true);
         return dir;
       } catch (_) {

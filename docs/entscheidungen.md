@@ -11,6 +11,7 @@ Was gilt und warum, nach Thema. Überholtes wird ersetzt, nicht angehängt. Neue
 - Website und README auf Englisch. Openote wird aktiv beworben; Beiträge laufen über CONTRIBUTING.md, Issue-Vorlagen und Discussions (11.12.2026).
 
 ## Notizbücher und Import
+- `flutter run` öffnet immer `Dokumente\Openote Test`. Der frühere Schalter ist weg, weil ohne ihn die echten Notizen offen gewesen wären (Daniel, 30.12.2026).
 - OneNote-Import nur lokal über .one und .onepkg, weil keine Microsoft-Anmeldung gewünscht ist (A18/A20, 15.12.2026).
 - Bei Passcodes im Notizbuch zeigen Seitenfenster keine Papierkorbseiten: Ihr geerbter Schutz ist dort nicht mehr feststellbar (A21, 15.12.2026).
 - Seite auf Seite ziehen erzeugt nur einen Link; das Einfügen von Seitenfenstern wurde am 12.09.2026 entfernt (B9, 15.12.2026).

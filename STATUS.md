@@ -2,6 +2,7 @@
 Stand: 30.12.2026 · Letztes Release: **v0.8.132** (22.12.2026; Windows, macOS, Linux und Server-Image)
 
 ## Zuletzt gemacht
+- 30.12.2026: `flutter run` nimmt immer `Dokumente\Openote Test`, der Schalter ist weg.
 - 30.12.2026: DESIGN.md beschreibt jetzt den heutigen Stil. Am Aussehen ist nichts geändert.
 - 22.12.2026: macOS-Build läuft auf `macos-15-intel`, weil GitHub keine Apple-Silicon-Runner frei hatte (PR #30).
 - 22.12.2026: Toten Code entfernt (PR #29).
@@ -18,6 +19,7 @@ Stand: 30.12.2026 · Letztes Release: **v0.8.132** (22.12.2026; Windows, macOS, 
 5. Zurückgestellt: Notizseiten im Browser bearbeiten (Stufe 3b, docs/ideen.md).
 
 ## Offene Probleme
+- Vier Tests in `planner_panel_test` scheitern an manchen Monatsenden (so am 30.12.2026): Sie tippen auf die erste „30“ im Kalender, und das war der 30. November. Nur der Test ist falsch.
 - MCP: `create_notebook` ohne `pageTitle` meldet nur „Unsupported argument“.
 - Browser: Kalender, Code ausführen und Videos fehlen dort. Alte PDF-Importe ohne Vorschau zeigen einen Hinweis, bis die Seite einmal in der App offen war.
 - Browser-Konsole: „ImageDescriptor.width is not supported on web“, harmlos, nicht untersucht.
