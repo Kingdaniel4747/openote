@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/platform_open.dart';
@@ -8,7 +8,6 @@ import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../update/app_update.dart';
 import 'interface_scale.dart';
-import '../core/test_workspace.dart';
 import 'learning_access_dialog.dart';
 import 'sync_settings_panel.dart';
 import 'onote_dialog.dart';
@@ -43,7 +42,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
   String? _updateNote;
   late String _category = widget.category;
-  bool? _testFolder; // chosen in this dialog, applies after restart
   final _contentScroll = ScrollController();
 
   @override
@@ -451,20 +449,6 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           ],
         'MCP connection' => [LearningConnectionPanel(access: app.learning)],
         'Sync server' => [
-            if (kDebugMode && !kIsWeb)
-              SettingsGroup(children: [
-                _switch('Test folder (development only)',
-                    _testFolder ?? TestWorkspace.active, (on) async {
-                  await TestWorkspace.choose(on);
-                  if (mounted) setState(() => _testFolder = on);
-                },
-                    subtitle: (_testFolder ?? TestWorkspace.active) ==
-                            TestWorkspace.active
-                        ? (TestWorkspace.active
-                            ? 'Active: notes and sync use Documents\\Openote Test.'
-                            : 'Use Documents\\Openote Test instead of your notes.')
-                        : 'Restart Openote to switch folders.'),
-              ]),
             if (app.sync case final sync?)
               SyncSettingsPanel(sync: sync)
             else

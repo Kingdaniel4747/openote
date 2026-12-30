@@ -29,7 +29,7 @@ In `rust/onote_core/` und `rust/onote_server/`: `cargo test`
 Im Hauptordner (Release-Skripte): `node --test .github/scripts/*.test.mjs`
 
 ## Regeln
-- **Daten:** Bestehende Notizformate, unbekannte Blöcke, Sicherungen und die QR-Übertragung funktionieren nach jeder Änderung weiter. `Dokumente\Openote` enthält Daniels echte Schulbücher: nie verändern oder löschen.
+- **Daten:** Bestehende Notizformate, unbekannte Blöcke, Sicherungen und die QR-Übertragung funktionieren nach jeder Änderung weiter. `Dokumente\Openote` enthält Daniels echte Schulbücher: beim Entwickeln und Testen nie öffnen, verändern oder löschen, dafür gibt es `Dokumente\Openote Test`. Zum Testen deshalb nie `--release`. Will Daniel mit seinen Notizen lernen, darf die KI sie über MCP lesen und ergänzen.
 - **Umfang:** Kleine, gezielte Änderungen. Vorhandene lokale Änderungen bleiben erhalten.
 - **Pakete:** Fixes als lokale Kopie unter `app/third_party/`. SDK und Pub-Cache bleiben unverändert, Paketupdates nur einzeln und begründet.
 - **Tests:** Regressionstests bleiben. Schlägt einer fehl, den Fehler beheben. Tests entfernter Funktionen dürfen mit weg. Reine Doku-Änderungen brauchen keine Testsuite.
