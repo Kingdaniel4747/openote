@@ -2,7 +2,7 @@
 
 Freie OneNote-Alternative für Stift und Touch. Flutter-App (`app/`), Rust-Kern (`rust/onote_core/`), Sync-Server (`rust/onote_server/`), Website (`website/`).
 
-Globale Regeln und Skill-Kompass: Dokumente\brain\AGENTS.md · Projektkarte: Dokumente\brain\projects\Openote.md
+Globale Regeln: Dokumente\brain\AGENTS.md
 
 ## Was wann lesen
 Zuerst STATUS.md, danach nur, was die Aufgabe braucht. Bei Widerspruch gilt der Code; die Doku dann mitkorrigieren.
