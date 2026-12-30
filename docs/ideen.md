@@ -31,6 +31,9 @@ Für Klassenkameraden: automatisch als ZIP in einen Ordner wie OneDrive (kostenl
 ## Windows für Arm64
 Nativer Installer für Laptops mit Arm-Prozessor samt passendem Updater. Fertig, aber nie gebaut: nur lokal auf Daniels PC im Branch `feat/pdf-export-folien` (Commit 0b6431f). Erst „Build Windows package“ testen: Ein fehlschlagender Arm-Job blockiert das ganze Release.
 
+## Design leicht überarbeiten
+Daniel möchte das Aussehen bald etwas auffrischen (30.12.2026). Im Grundprinzip bleibt alles gleich, nur Kleinigkeiten wie Rundungen und Verschiebungen. Ausgangspunkt ist DESIGN.md.
+
 ## Kalender-Umbau
 Daniel gefällt der Kalender nicht ganz, das Original fand er etwas besser. Der Zähler ist schon repariert.
 
